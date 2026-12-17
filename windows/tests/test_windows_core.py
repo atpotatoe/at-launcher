@@ -1,0 +1,238 @@
+"""Automated verification suite for AT Launcher — Windows Edition."""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import requests
+
+from atlauncher_win import __version__
+from atlauncher_win.core.doorstop_win import is_doorstop_deployed
+from atlauncher_win.core.system_detect import detect_system, inspect_local_game_target
+from atlauncher_win.games_catalog import slugify
+from atlauncher_win.server import BackendContext, start_api_server
+
+
+class ATLauncherWindowsTests(unittest.TestCase):
+    def test_windows_steam_library_detection_artwork_security_and_local_exe_flow(self) -> None:
+        self.assertEqual(slugify("A.B.C.D."), "abcd")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+
+            # 1. Simulate a Windows Steam installation + libraryfolders.vdf with escaped backslashes
+            steam_root = tmp / "Program Files (x86)" / "Steam"
+            steamapps = steam_root / "steamapps"
+            (steamapps / "common" / "Valheim").mkdir(parents=True)
+            (steamapps / "common" / "Valheim" / "valheim.exe").write_bytes(b"MZ" + b"\x00" * 128)
+            (steam_root / "steam.exe").write_bytes(b"MZ" + b"\x00" * 64)
+
+            escaped_root = str(steam_root).replace("\\", "\\\\")
+            (steamapps / "libraryfolders.vdf").write_text(
+                f'"libraryfolders"\n{{\n  "0"\n  {{\n    "path"\t\t"{escaped_root}"\n  }}\n}}\n',
+                encoding="utf-8",
+            )
+            (steamapps / "appmanifest_892970.acf").write_text(
+                '"AppState"\n{\n  "appid"\t\t"892970"\n  "name"\t\t"Valheim"\n  "installdir"\t\t"Valheim"\n}\n',
+                encoding="utf-8",
+            )
+
+            # Simulate Steam librarycache with SHA-1 hashed subfolder (modern Windows Steam client format)
+            sha_dir = steam_root / "appcache" / "librarycache" / "892970" / "1eebc7e077ee345f126df35cd99c124273c4e4e3"
+            sha_dir.mkdir(parents=True)
+            fake_jpg = b"\xff\xd8\xff\xe0" + (b"\x11" * 2048) + b"\xff\xd9"
+            (sha_dir / "library_capsule.jpg").write_bytes(fake_jpg)
+            (sha_dir / "library_hero.jpg").write_bytes(fake_jpg)
+
+            # Simulate Steam userdata playtime
+            ud_cfg = steam_root / "userdata" / "123456" / "config"
+            ud_cfg.mkdir(parents=True)
+            (ud_cfg / "localconfig.vdf").write_text(
+                '"UserLocalConfigStore"\n{\n  "Software"\n  {\n    "Valve"\n    {\n      "Steam"\n      {\n        "apps"\n        {\n          "892970"\n          {\n            "Playtime"\t\t"600"\n            "LastPlayed"\t\t"1797300000"\n          }\n        }\n      }\n    }\n  }\n}\n',
+                encoding="utf-8",
+            )
+
+            sys_info = detect_system(custom_steam_roots=[steam_root])
+            sys_info.recommended_data_dir = str(tmp / "AppData" / "Roaming" / "ATLauncher")
+
+            ctx = BackendContext(
+                system_override=sys_info,
+                config_path=tmp / "AppData" / "Roaming" / "ATLauncher" / "settings.json",
+            )
+
+            srv, base_url = start_api_server(ctx, port=0, background=True)
+            try:
+                r_html = requests.get(f"{base_url}/", timeout=5)
+                self.assertEqual(r_html.status_code, 200)
+                self.assertIn("AT Launcher — Windows", r_html.text)
+                self.assertIn("Sistema / Doorstop", r_html.text)
+
+                m = re.search(r'<meta\s+name="at-api-token"\s+content="([^"]+)"', r_html.text)
+                self.assertIsNotNone(m)
+                assert m is not None
+                token = m.group(1)
+                auth_headers = {"X-AT-Token": token}
+
+                st = requests.get(f"{base_url}/api/state", timeout=5).json()
+                self.assertEqual(st["system"]["platform"], "windows")
+                self.assertEqual(st["system"]["version"], __version__)
+                self.assertEqual(__version__, "0.1.0-alpha")
+
+                r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
+                self.assertEqual(r_i18n.status_code, 200)
+                self.assertIn("AT_I18N", r_i18n.text)
+
+                # Missing X-AT-Token and cross-origin POSTs must both return 403
+                self.assertEqual(
+                    requests.post(f"{base_url}/api/settings/update", json={"language": "en"}, timeout=5).status_code,
+                    403,
+                )
+                r_csrf = requests.post(
+                    f"{base_url}/api/settings/update",
+                    headers={"Origin": "https://evil.example.com", "X-AT-Token": token},
+                    json={"language": "en"},
+                    timeout=5,
+                )
+                self.assertEqual(r_csrf.status_code, 403)
+
+                val_entry = next((g for g in st["games"] if g["slug"] == "valheim"), None)
+                self.assertIsNotNone(val_entry)
+                assert val_entry is not None
+                self.assertEqual(val_entry["playtime_label"], "10h 00m")
+
+                # Verify cover & hero banner extracted from SHA-1 hashed Windows librarycache
+                r_cov = requests.get(f"{base_url}/api/artwork/valheim/cover", timeout=5)
+                self.assertEqual(r_cov.status_code, 200)
+                self.assertEqual(r_cov.content, fake_jpg)
+                r_hero = requests.get(f"{base_url}/api/artwork/valheim/hero", timeout=5)
+                self.assertEqual(r_hero.status_code, 200)
+                self.assertEqual(r_hero.content, fake_jpg)
+
+                # 2. Simulate adding a standalone local Windows .exe game ("Lethal.Company.v64-Win64")
+                local_dir = tmp / "Games" / "Lethal.Company.v64-Win64"
+                local_dir.mkdir(parents=True)
+                local_exe = local_dir / "Lethal Company.exe"
+                local_exe.write_bytes(b"MZ" + b"\x00" * 256)
+                (local_dir / "steam_appid.txt").write_text("1966720\n", encoding="utf-8")
+                (local_dir / "cover.jpg").write_bytes(fake_jpg)
+
+                insp = inspect_local_game_target(str(local_exe))
+                self.assertEqual(insp["name"], "Lethal Company")
+                self.assertEqual(insp["thunderstore_slug"], "lethal-company")
+                self.assertEqual(insp["artwork_appid"], "1966720")
+                self.assertEqual(insp["local_cover_path"], str(local_dir / "cover.jpg"))
+
+                r_add = requests.post(
+                    f"{base_url}/api/games/add",
+                    headers=auth_headers,
+                    json={
+                        "mode": "local",
+                        "name": insp["name"],
+                        "thunderstore_slug": insp["thunderstore_slug"],
+                        "artwork_appid": insp["artwork_appid"],
+                        "exe_path": insp["exe_path"],
+                        "install_dir": insp["install_dir"],
+                        "custom_cover_path": insp["local_cover_path"],
+                    },
+                    timeout=10,
+                )
+                self.assertEqual(r_add.status_code, 200, r_add.text)
+                slug = r_add.json()["added_slug"]
+                game_obj = ctx.get_game(slug)
+                assert game_obj is not None
+                self.assertTrue(game_obj.is_standalone_local)
+                self.assertIsNone(game_obj.steam_appid)
+                self.assertEqual(ctx.launcher.resolve_launch_mode(game_obj), "exe_direct")
+
+                # 3. Install BepInExPack and test 1-Click native Windows Doorstop deployment
+                bep_zip = tmp / "BepInExPack.zip"
+                with zipfile.ZipFile(bep_zip, "w") as zf:
+                    zf.writestr(
+                        "manifest.json",
+                        json.dumps({"name": "BepInExPack", "author": "BepInEx", "version_number": "5.4.2305"}),
+                    )
+                    zf.writestr("BepInExPack/winhttp.dll", b"WINHTTP_SHIM")
+                    zf.writestr("BepInExPack/.doorstop_version", "4.0.0\r\n")
+                    zf.writestr("BepInExPack/BepInEx/core/BepInEx.Preloader.dll", b"PRELOADER_DLL")
+                    zf.writestr(
+                        "BepInExPack/BepInEx/config/BepInEx.cfg",
+                        (
+                            "[Logging.Console]\r\n"
+                            "Enabled = true\r\n"
+                            "PreventClose = false\r\n"
+                            "LogLevels = None\r\n"
+                            "\r\n"
+                            "[Logging.Disk]\r\n"
+                            "Enabled = true\r\n"
+                            "LogLevels = All\r\n"
+                        ),
+                    )
+
+                self.assertEqual(
+                    requests.post(
+                        f"{base_url}/api/mods/install-local",
+                        headers=auth_headers,
+                        json={"game": slug, "file_path": str(bep_zip)},
+                        timeout=5,
+                    ).status_code,
+                    200,
+                )
+
+                r_fix = requests.post(
+                    f"{base_url}/api/proton/fix",
+                    headers=auth_headers,
+                    json={"game": slug, "action": "apply"},
+                    timeout=5,
+                )
+                self.assertEqual(r_fix.status_code, 200, r_fix.text)
+                self.assertTrue(is_doorstop_deployed(local_dir))
+
+                ini_content = (local_dir / "doorstop_config.ini").read_text(encoding="utf-8")
+                self.assertIn("enabled = true", ini_content)
+                self.assertNotIn("Z:\\", ini_content)
+                self.assertIn("BepInEx.Preloader.dll", ini_content)
+
+                # Verify BepInEx.cfg console auto-sanitization & toggle on Windows
+                cfg_path = ctx.storage.profile_dir(slug, "Default") / "BepInEx" / "config" / "BepInEx.cfg"
+                cfg_txt = cfg_path.read_text(encoding="utf-8")
+                self.assertIn("Enabled = false", cfg_txt)
+                self.assertIn("LogLevels = Fatal, Error, Warning, Message, Info", cfg_txt)
+                self.assertNotIn("LogLevels = None", cfg_txt)
+
+                r_toggle = requests.post(
+                    f"{base_url}/api/games/update",
+                    headers=auth_headers,
+                    json={"slug": slug, "bepinex_console": True},
+                    timeout=5,
+                )
+                self.assertEqual(r_toggle.status_code, 200)
+                cfg_txt_on = cfg_path.read_text(encoding="utf-8")
+                self.assertIn("Enabled = true", cfg_txt_on)
+                self.assertIn("PreventClose = true", cfg_txt_on)
+
+                r_prev = requests.get(f"{base_url}/api/artwork-preview?title=Sample+Title", timeout=5)
+                self.assertEqual(r_prev.status_code, 200)
+                self.assertFalse(any(k.startswith("_preview_") for k in ctx.storage.settings.game_overrides))
+
+                # Test 1-Click Doorstop removal leaves local folder 100% vanilla
+                r_unfix = requests.post(
+                    f"{base_url}/api/proton/fix",
+                    headers=auth_headers,
+                    json={"game": slug, "action": "remove"},
+                    timeout=5,
+                )
+                self.assertEqual(r_unfix.status_code, 200)
+                self.assertFalse(is_doorstop_deployed(local_dir))
+                self.assertFalse((local_dir / "winhttp.dll").exists())
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

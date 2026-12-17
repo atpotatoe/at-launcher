@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="AT Launcher Logo">
+  <rect width="512" height="512" rx="96" fill="#131313" />
+  <rect x="6" y="6" width="500" height="500" rx="90" fill="none" stroke="#2A2A2A" stroke-width="6" />
+  <!-- Monogram A -->
+  <path d="M 168 148 H 204 L 264 364 H 224 L 186 220 L 148 364 H 108 Z" fill="#E5E2E1" />
+  <!-- Launch Chevron Accent -->
+  <polygon points="186,268 206,336 186,320 166,336" fill="#965fd4" />
+  <!-- Monogram T -->
+  <rect x="256" y="148" width="148" height="36" rx="4" fill="#E5E2E1" />
+  <rect x="312" y="148" width="36" height="216" rx="4" fill="#E5E2E1" />
+</svg>

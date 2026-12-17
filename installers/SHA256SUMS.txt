@@ -1,0 +1,3 @@
+b1c59429009afce54ffbb84bf2db7821c73b030bb6b9f318e0b32d8761267a00  at-launcher_0.1.0-alpha_all.deb
+1e6e237a8196a7ffa0b8aa681ecaf4255767489e02a9a1f8f7697e687a82aaee  ATLauncher-v0.1.0-alpha-Linux.tar.gz
+510beb4765b92c73c415e2c3c7379d0bbbe3e393fddb207c9482a62fb2fa5b75  ATLauncher-v0.1.0-alpha-Windows-Installer.zip

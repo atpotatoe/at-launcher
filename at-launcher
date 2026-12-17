@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+ROOT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+export PYTHONPATH="${ROOT_DIR}${PYTHONPATH:+:$PYTHONPATH}"
+if [ -x "${ROOT_DIR}/.venv/bin/python3" ]; then
+  exec "${ROOT_DIR}/.venv/bin/python3" -m atlauncher_app.main "$@"
+fi
+PY_BIN="$(command -v python3 || echo /usr/bin/python3)"
+exec "${PY_BIN}" -m atlauncher_app.main "$@"

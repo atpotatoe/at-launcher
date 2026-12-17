@@ -1,0 +1,569 @@
+"""Native Windows game launcher: Doorstop v3/v4 deployment, Steam Hybrid/Direct, and Direct .exe launch for standalone local games."""
+
+from __future__ import annotations
+
+import json
+import os
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import threading
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Optional
+
+from ..models import GameDef, SystemInfo
+from .storage import StorageManager
+from .system_detect import find_game_executable
+
+DEPLOY_MANIFEST = ".atlauncher_deployed.json"
+DOORSTOP_SHIM_FILES = [
+    "winhttp.dll",
+    "version.dll",
+    "doorstop_config.ini",
+    ".doorstop_version",
+]
+
+
+@dataclass
+class LaunchResult:
+    ok: bool
+    message: str
+    command: list[str]
+    process: Optional[subprocess.Popen] = None
+
+
+def detect_doorstop_major_version(profile_dir: Path) -> int:
+    ver_file = profile_dir / ".doorstop_version"
+    if ver_file.is_file():
+        txt = ver_file.read_text(encoding="utf-8", errors="replace").strip()
+        if txt:
+            try:
+                return int(txt.split(".", 1)[0])
+            except ValueError:
+                pass
+    cfg = profile_dir / "doorstop_config.ini"
+    if cfg.is_file():
+        content = cfg.read_text(encoding="utf-8", errors="replace")
+        if "[General]" in content and "target_assembly" in content:
+            return 4
+        if "[UnityDoorstop]" in content or "targetAssembly" in content:
+            return 3
+    return 4
+
+
+def find_bepinex_preloader(profile_dir: Path) -> Optional[Path]:
+    candidates = [
+        profile_dir / "BepInEx" / "core" / "BepInEx.Preloader.dll",
+        profile_dir / "BepInEx" / "core" / "BepInEx.Unity.Mono.Preloader.dll",
+        profile_dir / "BepInEx" / "core" / "BepInEx.Unity.IL2CPP.dll",
+        profile_dir / "BepInEx" / "core" / "BepInEx.Preloader.Core.dll",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+def configure_bepinex_console(profile_dir: Path, enable_console: bool = False) -> bool:
+    """
+    Sanitize `<profile>\\BepInEx\\config\\BepInEx.cfg`:
+    - Hide external console window by default (`enable_console=False`) while keeping `[Logging.Disk]` active.
+    - Upgrade `LogLevels = None` to `Fatal, Error, Warning, Message, Info` so the console never appears stalled.
+    """
+    cfg_dir = profile_dir / "BepInEx" / "config"
+    cfg_path = cfg_dir / "BepInEx.cfg"
+    if not cfg_path.is_file() and cfg_dir.is_dir():
+        for cand in cfg_dir.iterdir():
+            if cand.is_file() and cand.name.lower() == "bepinex.cfg":
+                cfg_path = cand
+                break
+    if not cfg_path.is_file():
+        return False
+
+    raw = cfg_path.read_text(encoding="utf-8", errors="replace")
+    eol = "\r\n" if "\r\n" in raw else "\n"
+    lines = raw.splitlines()
+
+    section = ""
+    changed = False
+    new_lines: list[str] = []
+    want_console = "true" if enable_console else "false"
+    default_levels = "Fatal, Error, Warning, Message, Info"
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            section = stripped[1:-1].strip().lower()
+            new_lines.append(line)
+            continue
+
+        if not stripped or stripped.startswith(("#", ";")) or "=" not in stripped:
+            new_lines.append(line)
+            continue
+
+        key_raw, _, val_raw = line.partition("=")
+        key = key_raw.strip()
+        key_low = key.lower()
+        val = val_raw.strip()
+
+        if section == "logging.console":
+            if key_low == "enabled" and val.lower() != want_console:
+                new_lines.append(f"{key} = {want_console}")
+                changed = True
+                continue
+            if key_low == "loglevels" and val.lower() in ("none", ""):
+                new_lines.append(f"{key} = {default_levels}")
+                changed = True
+                continue
+            if enable_console and key_low == "preventclose" and val.lower() != "true":
+                new_lines.append(f"{key} = true")
+                changed = True
+                continue
+        elif section == "logging.disk":
+            if not enable_console and key_low == "enabled" and val.lower() != "true":
+                new_lines.append(f"{key} = true")
+                changed = True
+                continue
+            if key_low == "loglevels" and val.lower() in ("none", ""):
+                new_lines.append(f"{key} = {default_levels}")
+                changed = True
+                continue
+
+        new_lines.append(line)
+
+    if changed:
+        tmp = cfg_path.with_suffix(cfg_path.suffix + ".tmp")
+        tmp.write_text(eol.join(new_lines) + eol, encoding="utf-8")
+        tmp.replace(cfg_path)
+    return changed
+
+
+def update_doorstop_config_ini(
+    ini_path: Path,
+    enabled: bool,
+    target_assembly_path: str,
+    doorstop_major: int = 4,
+) -> None:
+    en_val = "true" if enabled else "false"
+    if ini_path.is_file():
+        lines = ini_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    else:
+        if doorstop_major >= 4:
+            lines = [
+                "[General]",
+                f"enabled = {en_val}",
+                f"target_assembly = {target_assembly_path}",
+                "redirect_output_log = false",
+                "",
+            ]
+        else:
+            lines = [
+                "[UnityDoorstop]",
+                f"enabled={en_val}",
+                f"targetAssembly={target_assembly_path}",
+                "redirectOutputLog=false",
+                "",
+            ]
+        ini_path.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+        return
+
+    new_lines: list[str] = []
+    seen_enabled = False
+    seen_target = False
+    in_main_section = False
+    target_key = "target_assembly" if doorstop_major >= 4 else "targetAssembly"
+    main_section = "[general]" if doorstop_major >= 4 else "[unitydoorstop]"
+
+    for line in lines:
+        stripped = line.strip()
+        low = stripped.lower()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_main_section:
+                if not seen_enabled:
+                    new_lines.append(f"enabled = {en_val}")
+                    seen_enabled = True
+                if not seen_target and target_assembly_path:
+                    new_lines.append(f"{target_key} = {target_assembly_path}")
+                    seen_target = True
+            in_main_section = low == main_section
+            new_lines.append(line)
+            continue
+
+        if in_main_section and not stripped.startswith(("#", ";")) and "=" in stripped:
+            k = stripped.split("=", 1)[0].strip().lower()
+            if k == "enabled":
+                new_lines.append(f"enabled = {en_val}")
+                seen_enabled = True
+                continue
+            if k in ("target_assembly", "targetassembly"):
+                if target_assembly_path:
+                    new_lines.append(f"{target_key} = {target_assembly_path}")
+                else:
+                    new_lines.append(line)
+                seen_target = True
+                continue
+        new_lines.append(line)
+
+    if not seen_enabled or (target_assembly_path and not seen_target):
+        if not in_main_section:
+            new_lines.append("")
+            new_lines.append("[General]" if doorstop_major >= 4 else "[UnityDoorstop]")
+        if not seen_enabled:
+            new_lines.append(f"enabled = {en_val}")
+        if target_assembly_path and not seen_target:
+            new_lines.append(f"{target_key} = {target_assembly_path}")
+
+    ini_path.write_text("\r\n".join(new_lines) + "\r\n", encoding="utf-8")
+
+
+class GameLauncher:
+    """
+    Native Windows Launcher:
+    - Official Steam games: Steam Hybrid (winhttp.dll + doorstop_config.ini + steam.exe -applaunch), Steam Direct, or Direct .exe
+    - Standalone / Portable / Local .exe games: Direct native .exe execution
+    """
+
+    def __init__(self, system: SystemInfo, storage: StorageManager) -> None:
+        self.system = system
+        self.storage = storage
+
+    def resolve_game_dir(self, game: GameDef) -> Optional[Path]:
+        override = self.storage.settings.get_game_override(game.slug)
+        if override.game_dir and Path(override.game_dir).is_dir():
+            return Path(override.game_dir)
+        if game.detected_install_dir and Path(game.detected_install_dir).is_dir():
+            return Path(game.detected_install_dir)
+        exe_str = override.exe_path or game.exe_path
+        if exe_str and Path(exe_str).is_file():
+            return Path(exe_str).parent
+        return None
+
+    def resolve_steam_executable(self) -> str:
+        custom = self.storage.settings.steam_executable.strip()
+        if custom:
+            return custom
+        if self.system.primary_steam and self.system.primary_steam.executable:
+            return self.system.primary_steam.executable
+        return r"C:\Program Files (x86)\Steam\steam.exe"
+
+    def resolve_launch_mode(self, game: GameDef) -> str:
+        if game.is_standalone_local or not game.steam_appid:
+            return "exe_direct"
+        override = self.storage.settings.get_game_override(game.slug)
+        mode = override.launch_mode or self.storage.settings.default_launch_mode or "steam_hybrid"
+        if mode == "proton_direct":
+            return "exe_direct"
+        return mode
+
+    def deploy_doorstop(
+        self,
+        game: GameDef,
+        profile_name: str,
+        game_dir: Path,
+        modded: bool,
+    ) -> tuple[int, Optional[Path]]:
+        pdir = self.storage.profile_dir(game.slug, profile_name)
+        doorstop_major = detect_doorstop_major_version(pdir)
+        preloader = find_bepinex_preloader(pdir)
+
+        manifest_path = game_dir / DEPLOY_MANIFEST
+        deployed: list[str] = []
+        if manifest_path.is_file():
+            try:
+                deployed.extend(json.loads(manifest_path.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                pass
+
+        if modded:
+            for fname in DOORSTOP_SHIM_FILES:
+                src = pdir / fname
+                if src.is_file():
+                    dst = game_dir / fname
+                    if dst.exists():
+                        try:
+                            os.chmod(dst, stat.S_IWRITE)
+                        except OSError:
+                            pass
+                    shutil.copy2(src, dst)
+                    if fname not in deployed:
+                        deployed.append(fname)
+
+        ini_in_game = game_dir / "doorstop_config.ini"
+        if modded and preloader:
+            # Native Windows path directly to <profile>\BepInEx\core\BepInEx.Preloader.dll!
+            native_target = str(preloader.resolve())
+            update_doorstop_config_ini(
+                ini_in_game,
+                enabled=True,
+                target_assembly_path=native_target,
+                doorstop_major=doorstop_major,
+            )
+            if "doorstop_config.ini" not in deployed:
+                deployed.append("doorstop_config.ini")
+        elif ini_in_game.is_file():
+            update_doorstop_config_ini(
+                ini_in_game,
+                enabled=False,
+                target_assembly_path="",
+                doorstop_major=doorstop_major,
+            )
+
+        if deployed:
+            try:
+                manifest_path.write_text(
+                    json.dumps(sorted(set(deployed)), indent=2), encoding="utf-8"
+                )
+            except OSError:
+                pass
+
+        return doorstop_major, preloader
+
+    def clean_game_dir(self, game_dir: str | Path) -> list[str]:
+        gdir = Path(game_dir)
+        removed: list[str] = []
+        manifest_path = gdir / DEPLOY_MANIFEST
+        if not manifest_path.is_file():
+            return removed
+        try:
+            tracked = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            tracked = []
+        for rel in tracked:
+            target = gdir / rel
+            if target.is_dir():
+                shutil.rmtree(target, ignore_errors=True)
+                removed.append(rel)
+            elif target.is_file() or target.is_symlink():
+                try:
+                    os.chmod(target, stat.S_IWRITE)
+                    target.unlink()
+                    removed.append(rel)
+                except OSError:
+                    pass
+        try:
+            manifest_path.unlink()
+        except OSError:
+            pass
+        return sorted(set(removed))
+
+    def build_doorstop_cli_args(
+        self,
+        modded: bool,
+        preloader: Optional[Path],
+        doorstop_major: int,
+    ) -> list[str]:
+        if doorstop_major >= 4:
+            if modded and preloader:
+                return ["--doorstop-enabled", "true", "--doorstop-target-assembly", str(preloader.resolve())]
+            return ["--doorstop-enabled", "false"]
+        else:
+            if modded and preloader:
+                return ["--doorstop-enable", "true", "--doorstop-target", str(preloader.resolve())]
+            return ["--doorstop-enable", "false"]
+
+    def _record_launch_start_and_watch(
+        self,
+        game: GameDef,
+        proc: subprocess.Popen,
+        game_log_path: Optional[Path] = None,
+    ) -> None:
+        start_ts = int(time.time())
+        ov = self.storage.settings.get_game_override(game.slug)
+        ov.last_played_ts = start_ts
+        self.storage.settings.last_game = game.slug
+        self.storage.save_settings()
+
+        def watcher() -> None:
+            try:
+                if proc.stdout and game_log_path:
+                    game_log_path.parent.mkdir(parents=True, exist_ok=True)
+                    with game_log_path.open("a", encoding="utf-8", errors="replace") as lf:
+                        lf.write(f"\n=== AT Launcher Windows sesión iniciada ({time.strftime('%Y-%m-%d %H:%M:%S')}) ===\n")
+                        for line in proc.stdout:
+                            lf.write(line)
+                            lf.flush()
+                proc.wait()
+            except Exception:
+                pass
+            finally:
+                elapsed = max(0, int(time.time()) - start_ts)
+                if elapsed >= 3:
+                    ov2 = self.storage.settings.get_game_override(game.slug)
+                    ov2.playtime_seconds += elapsed
+                    ov2.last_played_ts = int(time.time())
+                    self.storage.save_settings()
+
+        threading.Thread(target=watcher, daemon=True).start()
+
+    def launch(
+        self,
+        game: GameDef,
+        profile_name: str,
+        modded: bool = True,
+        log_cb: Optional[Callable[[str], None]] = None,
+    ) -> LaunchResult:
+        def emit(msg: str) -> None:
+            if log_cb:
+                log_cb(msg)
+
+        game_dir = self.resolve_game_dir(game)
+        if not game_dir:
+            return LaunchResult(
+                ok=False,
+                message=f"No se encontró la carpeta de instalación de {game.name}. Configúrala en Ajustes.",
+                command=[],
+            )
+
+        pdir = self.storage.profile_dir(game.slug, profile_name)
+        override = self.storage.settings.get_game_override(game.slug)
+        extra_args = shlex.split(override.extra_launch_args, posix=(sys.platform != "win32")) if override.extra_launch_args.strip() else []
+        mode = self.resolve_launch_mode(game)
+
+        preloader = find_bepinex_preloader(pdir)
+        if modded:
+            if not preloader:
+                hint = (
+                    f"Instala '{game.bepinex_pack_name}' desde Thunderstore o importa BepInExPack (.zip) en Mod local."
+                    if game.has_thunderstore
+                    else "Importa BepInExPack (.zip) con el botón '+ Mod local' o usa 'Iniciar Vanilla'."
+                )
+                return LaunchResult(
+                    ok=False,
+                    message=f"BepInExPack no está instalado en el perfil '{profile_name}'. {hint}",
+                    command=[],
+                )
+            mods = self.storage.load_installed_mods(game.slug, profile_name)
+            bep_mod = next((m for m in mods if m.is_bepinex_pack), None)
+            if bep_mod and not bep_mod.enabled:
+                return LaunchResult(
+                    ok=False,
+                    message=f"'{bep_mod.full_name}' está desactivado en '{profile_name}'. Actívalo o usa 'Iniciar Vanilla'.",
+                    command=[],
+                )
+            if configure_bepinex_console(pdir, enable_console=override.bepinex_console):
+                state_lbl = "activada" if override.bepinex_console else "ocultada (logs en disco activos)"
+                emit(f"[BepInEx] Consola externa {state_lbl} en BepInEx.cfg")
+
+        doorstop_major, preloader = self.deploy_doorstop(
+            game=game, profile_name=profile_name, game_dir=game_dir, modded=modded
+        )
+        emit(f"[AT Launcher] Doorstop v{doorstop_major} {'activado' if modded else 'desactivado (Vanilla)'} en {game_dir}")
+
+        if mode == "exe_direct" or game.is_standalone_local or not game.steam_appid:
+            return self._launch_exe_direct(
+                game=game,
+                game_dir=game_dir,
+                modded=modded,
+                preloader=preloader,
+                doorstop_major=doorstop_major,
+                extra_args=extra_args,
+                emit=emit,
+            )
+
+        steam_exe = self.resolve_steam_executable()
+        cmd = [steam_exe, "-applaunch", str(game.steam_appid)]
+        if mode == "steam_cli":
+            cmd.extend(self.build_doorstop_cli_args(modded=modded, preloader=preloader, doorstop_major=doorstop_major))
+        cmd.extend(extra_args)
+
+        game_log = self.storage.logs_dir / f"process-{game.slug}.log"
+        game_log.parent.mkdir(parents=True, exist_ok=True)
+        game_log.write_text(f"[Steam] Ejecutando ({mode}): {' '.join(cmd)}\n", encoding="utf-8")
+
+        popen_kwargs: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        if sys.platform == "win32":
+            popen_kwargs["creationflags"] = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        try:
+            proc = subprocess.Popen(cmd, **popen_kwargs)
+            self._record_launch_start_and_watch(game, proc, None)
+            mode_label = "con Mods" if modded else "Vanilla"
+            return LaunchResult(
+                ok=True,
+                message=f"Iniciando {game.name} ({mode_label}) mediante Steam...",
+                command=cmd,
+                process=proc,
+            )
+        except OSError as exc:
+            return LaunchResult(
+                ok=False,
+                message=f"Error al ejecutar Steam ({steam_exe}): {exc}",
+                command=cmd,
+            )
+
+    def _launch_exe_direct(
+        self,
+        game: GameDef,
+        game_dir: Path,
+        modded: bool,
+        preloader: Optional[Path],
+        doorstop_major: int,
+        extra_args: list[str],
+        emit: Callable[[str], None],
+    ) -> LaunchResult:
+        override = self.storage.settings.get_game_override(game.slug)
+        exe: Optional[Path] = None
+        if override.exe_path and Path(override.exe_path).is_file():
+            exe = Path(override.exe_path)
+        elif game.exe_path and Path(game.exe_path).is_file():
+            exe = Path(game.exe_path)
+        else:
+            exe = find_game_executable(game_dir, game)
+
+        if not exe:
+            return LaunchResult(
+                ok=False,
+                message=f"No se encontró el archivo .exe de {game.name} en {game_dir}. Selecciónalo en Ajustes.",
+                command=[],
+            )
+
+        env = os.environ.copy()
+        appid_hint = game.steam_appid or game.artwork_appid
+        if appid_hint:
+            env.setdefault("SteamAppId", str(appid_hint))
+            env.setdefault("SteamGameId", str(appid_hint))
+
+        doorstop_args = (
+            self.build_doorstop_cli_args(modded=modded, preloader=preloader, doorstop_major=doorstop_major)
+            if (modded or preloader)
+            else []
+        )
+        cmd = [str(exe), *doorstop_args, *extra_args]
+        emit(f"[Directo Win64] Ejecutando: {' '.join(cmd)}")
+
+        game_log = self.storage.logs_dir / f"process-{game.slug}.log"
+        popen_kwargs: dict = {
+            "cwd": str(exe.parent if exe.parent.is_dir() else game_dir),
+            "env": env,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.STDOUT,
+            "text": True,
+            "errors": "replace",
+        }
+        if sys.platform == "win32":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        try:
+            proc = subprocess.Popen(cmd, **popen_kwargs)
+            self._record_launch_start_and_watch(game, proc, game_log)
+            mode_label = "con Mods" if modded else "Vanilla"
+            return LaunchResult(
+                ok=True,
+                message=f"Iniciando {game.name} ({mode_label}) directamente ({exe.name})...",
+                command=cmd,
+                process=proc,
+            )
+        except OSError as exc:
+            return LaunchResult(
+                ok=False,
+                message=f"Error al ejecutar {exe.name}: {exc}",
+                command=cmd,
+            )

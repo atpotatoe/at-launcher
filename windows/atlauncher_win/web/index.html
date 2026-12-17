@@ -1,0 +1,1534 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AT Launcher — Windows</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/at_launcher_logo.svg">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'accent': '#965fd4',
+            'vanilla': '#3f6d4e',
+            'on-vanilla': '#FFFFFF',
+            'success': '#22C55E',
+            'on-success': '#052E16',
+            'success-container': '#14532D',
+            'on-success-container': '#BBF7D0',
+            'warning': '#F59E0B',
+            'on-warning': '#451A03',
+            'light-primary': '#763FB3',
+            'light-on-primary': '#FFFFFF',
+            'light-primary-container': '#965fd4',
+            'light-on-primary-container': '#0E0D0E',
+            'light-secondary': '#6B5583',
+            'light-on-secondary': '#FFFFFF',
+            'light-secondary-container': '#E5CAFF',
+            'light-on-secondary-container': '#685280',
+            'light-tertiary': '#725C00',
+            'light-on-tertiary': '#FFFFFF',
+            'light-error': '#BA1A1A',
+            'light-on-error': '#FFFFFF',
+            'light-error-container': '#FFDAD6',
+            'light-on-error-container': '#93000A',
+            'light-background': '#FCF9F8',
+            'light-on-background': '#1C1B1B',
+            'light-surface': '#FCF9F8',
+            'light-surface-container-lowest': '#FFFFFF',
+            'light-surface-container-low': '#F6F3F2',
+            'light-surface-container': '#F0EDEC',
+            'light-surface-container-high': '#EBE7E7',
+            'light-surface-container-highest': '#E5E2E1',
+            'light-on-surface': '#1C1B1B',
+            'light-on-surface-variant': '#4B4452',
+            'light-outline': '#7D7483',
+            'light-outline-variant': '#CEC3D4',
+            'dark-primary': '#DBB8FF',
+            'dark-on-primary': '#470083',
+            'dark-primary-container': '#965fd4',
+            'dark-on-primary-container': '#0D0D0D',
+            'dark-secondary': '#D7BCF1',
+            'dark-on-secondary': '#3B2752',
+            'dark-secondary-container': '#55406C',
+            'dark-on-secondary-container': '#C8AEE2',
+            'dark-tertiary': '#E6C453',
+            'dark-on-tertiary': '#3C2F00',
+            'dark-error': '#FFB4AB',
+            'dark-on-error': '#690005',
+            'dark-error-container': '#93000A',
+            'dark-on-error-container': '#FFDAD6',
+            'dark-background': '#131313',
+            'dark-on-background': '#E5E2E1',
+            'dark-surface': '#131313',
+            'dark-surface-container-lowest': '#0E0E0E',
+            'dark-surface-container-low': '#1C1B1B',
+            'dark-surface-container': '#201F1F',
+            'dark-surface-container-high': '#2A2A2A',
+            'dark-surface-container-highest': '#353534',
+            'dark-on-surface': '#E5E2E1',
+            'dark-on-surface-variant': '#ADABAA',
+            'dark-outline': '#929090',
+            'dark-outline-variant': '#353534',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '6px',
+            'md': '8px',
+            'lg': '12px',
+            'xl': '16px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+            'section': '40px',
+            'page-margin': '24px',
+          },
+          fontFamily: {
+            'display': ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            'headline': ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            'title': ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+            'body': ['"Geist"', 'system-ui', 'sans-serif'],
+            'label': ['"Geist"', 'system-ui', 'sans-serif'],
+            'mono': ['"Space Mono"', 'ui-monospace', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+            'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+            'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+          },
+          transitionDuration: {
+            'state-change': '120ms',
+            'surface-enter': '200ms',
+            'surface-exit': '140ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+            'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+            'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Geist:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    html, body { background-color: #131313; color: #E5E2E1; }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      user-select: none;
+    }
+    .icon-filled { font-variation-settings: 'FILL' 1; }
+    [hidden] { display: none !important; }
+    /* Subtle dark scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #131313; }
+    ::-webkit-scrollbar-thumb { background: #2A2A2A; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #353534; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-accent/30 selection:text-dark-on-surface">
+  <div class="min-h-screen flex bg-dark-surface">
+    <!-- Left Navigation Rail (AT Launcher Dark Shell) -->
+    <aside class="w-60 shrink-0 h-screen sticky top-0 flex flex-col justify-between bg-dark-surface-container-low border-r border-dark-outline-variant p-gutter-md overflow-y-auto">
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Brand Header -->
+        <div class="flex items-center justify-between gap-gutter-sm px-gutter-sm pt-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <img src="/assets/at_launcher_logo.svg" alt="AT Launcher" class="w-8 h-8 rounded object-cover border border-dark-outline-variant shrink-0">
+            <span class="font-title text-title-md text-dark-on-surface">AT Launcher</span>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-full bg-accent/20 border border-accent/40 font-mono text-mono-sm text-dark-primary">ALFA</span>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Navegación principal" class="flex flex-col gap-gutter-xs">
+          <button id="nav-biblioteca" type="button" class="nav-link flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface transition-colors duration-state-change text-left">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-accent icon-filled" aria-hidden="true">grid_view</span>
+              <span class="font-label text-label-lg" data-i18n="nav_library">Biblioteca</span>
+            </span>
+            <span id="nav-library-count" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">0</span>
+          </button>
+
+          <!-- Collapsible Selected Game Menu -->
+          <div id="selected-game-section" class="flex flex-col gap-gutter-xs pt-gutter-xs">
+            <button id="selected-game-toggle" type="button" aria-expanded="true" aria-controls="selected-game-menu" class="w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface hover:bg-dark-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary transition-colors duration-state-change">
+              <span class="flex items-center gap-gutter-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-accent shrink-0" aria-hidden="true">sports_esports</span>
+                <span id="selected-game-label" class="font-label text-label-lg truncate">Juego seleccionado</span>
+              </span>
+              <span id="selected-game-chevron" class="material-symbols-outlined text-title-md shrink-0 rotate-180 transition-transform duration-state-change" aria-hidden="true">expand_more</span>
+            </button>
+
+            <div id="selected-game-menu" class="flex flex-col gap-gutter-xs ml-gutter-sm pl-gutter-sm border-l border-dark-outline-variant">
+              <button id="nav-mods-instalados" type="button" class="nav-link flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                <span class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">deployed_code</span>
+                  <span class="font-label text-label-lg" data-i18n="nav_installed_mods">Mods Instalados</span>
+                </span>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-highest text-dark-on-surface">
+                  <span id="selected-game-mods-count" class="font-mono text-mono-sm tabular-nums">0</span>
+                </span>
+              </button>
+
+              <button id="nav-thunderstore" type="button" class="nav-link flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                <span class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">cloud_download</span>
+                  <span class="font-label text-label-lg">Thunderstore</span>
+                </span>
+                <span id="selected-game-ts-count" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">—</span>
+              </button>
+
+              <button id="nav-config" type="button" class="nav-link flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+                <span class="font-label text-label-lg" data-i18n="nav_config">Editor de Config</span>
+              </button>
+
+              <button id="nav-logs" type="button" class="nav-link flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+                <span class="font-label text-label-lg" data-i18n="nav_logs">Logs (BepInEx)</span>
+              </button>
+
+              <button id="nav-proton" type="button" class="nav-link flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">memory</span>
+                <span class="font-label text-label-lg" data-i18n="nav_proton">Sistema / Doorstop</span>
+              </button>
+
+              <button id="rail-launch-modded-btn" type="button" class="mt-gutter-xs w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-opacity duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md icon-filled" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-lg" data-i18n="btn_launch_modded">Iniciar con Mods</span>
+              </button>
+
+              <button id="rail-launch-vanilla-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-sm rounded bg-vanilla text-on-vanilla hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-opacity duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-lg" data-i18n="btn_launch_vanilla">Iniciar Vanilla</span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Bottom Collapsible Settings & Profile Menu -->
+      <div class="flex flex-col gap-gutter-xs pt-gutter-md border-t border-dark-outline-variant">
+        <button id="settings-menu-toggle" type="button" aria-expanded="false" aria-controls="settings-menu" class="w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary transition-colors duration-state-change">
+          <span class="flex items-center gap-gutter-sm min-w-0">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg truncate" data-i18n="nav_settings_profiles">Ajustes y Perfiles</span>
+          </span>
+          <span id="settings-menu-chevron" class="material-symbols-outlined text-title-md shrink-0 transition-transform duration-state-change" aria-hidden="true">expand_more</span>
+        </button>
+
+        <div id="settings-menu" hidden class="flex flex-col gap-gutter-xs ml-gutter-sm pl-gutter-sm border-l border-dark-outline-variant">
+          <button id="nav-settings" type="button" class="nav-link w-full flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+            <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">tune</span>
+            <span class="font-label text-label-lg" data-i18n="nav_settings">Ajustes</span>
+          </button>
+
+          <button id="open-profiles-btn" type="button" aria-haspopup="dialog" class="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">manage_accounts</span>
+              <span class="font-label text-label-lg" data-i18n="nav_profiles">Perfiles</span>
+            </span>
+            <span id="rail-active-profile-pill" class="font-mono text-mono-sm text-dark-on-surface-variant truncate max-w-[5.5rem]">Default</span>
+          </button>
+
+          <button id="open-info-btn" type="button" aria-haspopup="dialog" class="w-full flex items-center justify-between gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
+            <span class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">info</span>
+              <span class="font-label text-label-lg" data-i18n="nav_info">Información</span>
+            </span>
+            <span id="rail-version-label" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v0.1.0-alpha</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 flex flex-col">
+
+      <!-- ==================== 1. BIBLIOTECA VIEW ==================== -->
+      <div id="biblioteca-view" class="flex-1 flex flex-col">
+        <!-- Top Header & Linux Environment Banner -->
+        <header class="px-gutter-xl pt-gutter-lg pb-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <h1 class="font-headline text-headline-lg text-dark-on-surface" data-i18n="nav_library">Biblioteca</h1>
+              <div class="hidden lg:inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant">
+                <span class="material-symbols-outlined text-body-lg text-success" aria-hidden="true">check_circle</span>
+                <span id="system-banner-pill" class="font-mono text-mono-sm text-dark-on-surface-variant">Detectando entorno Windows...</span>
+              </div>
+            </div>
+
+            <button id="add-game-btn" type="button" aria-haspopup="dialog" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              <span class="font-label text-label-lg" data-i18n="btn_add_game">Añadir juego</span>
+            </button>
+          </div>
+
+          <!-- Sub-Navigation & Filter Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md border-b border-dark-outline-variant pb-gutter-sm">
+            <!-- Tabs -->
+            <div role="tablist" aria-label="Categorías de biblioteca" class="flex items-center gap-gutter-lg">
+              <button role="tab" data-filter="all" aria-selected="true" class="library-tab pb-gutter-sm -mb-gutter-sm border-b-2 border-accent text-dark-on-surface transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-i18n="tab_all_games">Todos los juegos</span>
+              </button>
+              <button role="tab" data-filter="favorites" aria-selected="false" class="library-tab pb-gutter-sm -mb-gutter-sm border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-i18n="tab_favorites">Favoritos</span>
+              </button>
+              <button role="tab" data-filter="local" aria-selected="false" class="library-tab pb-gutter-sm -mb-gutter-sm border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">
+                <span class="font-label text-label-lg">Locales / Externos</span>
+              </button>
+            </div>
+
+            <!-- Search + View Switcher + Filter -->
+            <div class="flex items-center gap-gutter-sm">
+              <form role="search" onsubmit="return false;" class="relative flex items-center w-64 rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-dark-primary transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant mr-gutter-sm" aria-hidden="true">search</span>
+                <input id="library-search" type="search" aria-label="Buscar juego en biblioteca" placeholder="Buscar juego..." class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+              </form>
+
+              <div class="relative" id="view-mode-wrapper">
+                <button id="view-mode-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Modo de vista" class="inline-flex items-center justify-center gap-gutter-xs h-9 px-gutter-sm rounded-full bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-dark-primary transition-colors duration-state-change">
+                  <span id="view-mode-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+                </button>
+
+                <div id="view-mode-menu" role="menu" hidden class="absolute right-0 mt-gutter-sm w-44 z-30 rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
+                  <button type="button" data-view-mode="grid" role="menuitem" class="view-mode-opt flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">grid_view</span>
+                      <span class="font-label text-label-lg">Cuadrícula</span>
+                    </span>
+                    <span class="view-mode-check material-symbols-outlined text-body-lg text-accent" aria-hidden="true">check</span>
+                  </button>
+                  <button type="button" data-view-mode="details" role="menuitem" class="view-mode-opt flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change text-left">
+                    <span class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">list_alt</span>
+                      <span class="font-label text-label-lg">Detalles</span>
+                    </span>
+                    <span class="view-mode-check material-symbols-outlined text-body-lg text-accent" hidden aria-hidden="true">check</span>
+                  </button>
+                </div>
+              </div>
+
+              <button id="filter-sort-btn" type="button" aria-expanded="false" aria-controls="filter-drawer" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">filter_list</span>
+                <span class="font-label text-label-lg">Filtrar y ordenar</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- A) Game Cover Grid (3:4 Poster Cards) -->
+        <section id="library-grid-section" aria-label="Juegos en biblioteca" class="px-gutter-xl pb-gutter-xl flex-1">
+          <div id="game-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-gutter-lg items-start"></div>
+        </section>
+
+        <!-- B) Details Split View (Detalles — Left Mini-Cover List + Right 16:9 Hero Banner & Specs) -->
+        <section id="library-details-section" hidden aria-label="Vista de detalles de biblioteca" class="px-gutter-xl pb-gutter-xl flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Left Game List -->
+          <div id="details-game-list" class="lg:col-span-3 flex flex-col gap-gutter-xs"></div>
+
+          <!-- Right Game Details Pane -->
+          <div id="details-right-pane" class="lg:col-span-9 flex flex-col gap-gutter-lg">
+            <!-- Hero Promotional Banner (16:7 / 16:9 Assigned Artwork Slot) -->
+            <div class="group relative w-full aspect-[16/7] rounded-lg bg-dark-surface-container-high border border-dark-outline-variant overflow-hidden">
+              <img id="detail-hero-img" src="" alt="" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-[1.01]">
+              <div class="absolute inset-0 bg-gradient-to-t from-dark-surface-container-lowest/95 via-dark-surface/35 to-transparent"></div>
+
+              <!-- Top-Right Cover / Banner Customization Controls -->
+              <div class="absolute top-gutter-md right-gutter-md flex items-center gap-gutter-xs opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
+                <button id="detail-change-cover-btn" type="button" title="Cambiar portada 3:4" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high text-label-sm font-label">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">photo_library</span>
+                  <span>Portada 3:4</span>
+                </button>
+                <button id="detail-change-banner-btn" type="button" title="Cambiar banner 16:9" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high text-label-sm font-label">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">panorama</span>
+                  <span>Banner 16:9</span>
+                </button>
+                <button id="detail-refresh-art-btn" type="button" title="Re-extraer portadas automáticamente" class="inline-flex items-center justify-center w-8 h-7 rounded bg-dark-surface-container/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">refresh</span>
+                </button>
+              </div>
+
+              <!-- Bottom Overlay: Title + Mod & Origin Pills -->
+              <div class="absolute bottom-gutter-md left-gutter-md right-gutter-md flex flex-wrap items-end justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-sm">
+                  <h2 id="detail-hero-title" class="font-display text-display-lg-mobile lg:text-display-lg text-dark-on-surface drop-shadow-md">AT Launcher</h2>
+                  <div class="flex flex-wrap items-center gap-gutter-xs">
+                    <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container/90 backdrop-blur-sm border border-dark-outline-variant">
+                      <span class="material-symbols-outlined text-body-md text-accent" aria-hidden="true">deployed_code</span>
+                      <span id="detail-hero-mods" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">0 mods</span>
+                    </span>
+                    <span id="detail-hero-origin-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container/90 backdrop-blur-sm border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">Steam</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Bar & Quick Specs -->
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-wrap items-center gap-gutter-sm">
+                <button id="detail-launch-modded-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-opacity duration-state-change">
+                  <span class="material-symbols-outlined text-title-md icon-filled" aria-hidden="true">play_arrow</span>
+                  <span class="font-label text-label-lg" data-i18n="btn_launch_modded">Iniciar con Mods</span>
+                </button>
+
+                <button id="detail-launch-vanilla-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-vanilla text-on-vanilla hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-opacity duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+                  <span class="font-label text-label-lg" data-i18n="btn_launch_vanilla">Iniciar Vanilla</span>
+                </button>
+
+                <button id="detail-open-mods-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">deployed_code</span>
+                  <span class="font-label text-label-lg">Gestionar mods</span>
+                </button>
+
+                <button id="detail-fav-btn" type="button" aria-label="Marcar como favorito" title="Favorito" class="inline-flex items-center justify-center w-9 h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span id="detail-fav-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">star</span>
+                </button>
+
+                <button id="detail-profiles-btn" type="button" aria-label="Gestionar perfiles" title="Perfiles" class="inline-flex items-center justify-center w-9 h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">manage_accounts</span>
+                </button>
+
+                <button id="detail-settings-btn" type="button" aria-label="Ajustes del juego" title="Ajustes y rutas del juego" class="inline-flex items-center justify-center w-9 h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-gutter-xl">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant">Tamaño en disco</span>
+                  <span id="detail-disk-size" class="font-label text-label-lg text-dark-on-surface tabular-nums">—</span>
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant">Última actualización</span>
+                  <span id="detail-updated-date" class="font-label text-label-lg text-dark-on-surface">—</span>
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-sm text-dark-on-surface-variant">Versión</span>
+                  <span id="detail-loader-version" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">BepInEx</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Activity & Details Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-lg">
+              <!-- Activity Card -->
+              <div class="md:col-span-7 flex flex-col gap-gutter-sm">
+                <h3 class="font-title text-title-md text-dark-on-surface">Actividad</h3>
+                <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+                  <div class="flex items-center gap-gutter-md">
+                    <div class="w-10 h-10 rounded-full bg-dark-surface-container-high flex items-center justify-center text-dark-on-surface-variant shrink-0">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">sports_esports</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-lg text-dark-on-surface">Tiempo total jugado</span>
+                      <span id="detail-playtime" class="font-body text-body-md text-dark-on-surface-variant tabular-nums">0h 00m</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-gutter-md">
+                    <div class="w-10 h-10 rounded-full bg-dark-surface-container-high flex items-center justify-center text-dark-on-surface-variant shrink-0">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">deployed_code</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-lg text-dark-on-surface">Mods configurados</span>
+                      <span id="detail-mods-summary" class="font-body text-body-md text-dark-on-surface-variant">0 mods • Perfil: Default</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-gutter-md">
+                    <div class="w-10 h-10 rounded-full bg-dark-surface-container-high flex items-center justify-center text-success shrink-0">
+                      <span class="material-symbols-outlined text-title-md" aria-hidden="true">download_done</span>
+                    </div>
+                    <div class="flex flex-col">
+                      <span class="font-label text-label-lg text-dark-on-surface">Estado del juego</span>
+                      <span id="detail-status" class="font-body text-body-md text-dark-on-surface-variant">Instalado</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Details Card -->
+              <div class="md:col-span-5 flex flex-col gap-gutter-sm">
+                <h3 class="font-title text-title-md text-dark-on-surface">Detalles</h3>
+                <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-dark-outline-variant">
+                    <span class="font-body text-body-md text-dark-on-surface-variant">Plataforma</span>
+                    <span id="detail-platform" class="font-body text-body-md text-dark-on-surface">Windows (64-bit)</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-dark-outline-variant">
+                    <span class="font-body text-body-md text-dark-on-surface-variant">ID de Steam</span>
+                    <span id="detail-steam-id" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">—</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-dark-outline-variant">
+                    <span class="font-body text-body-md text-dark-on-surface-variant">Origen</span>
+                    <span id="detail-origin" class="font-body text-body-md text-dark-on-surface">Steam</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs border-b border-dark-outline-variant">
+                    <span class="font-body text-body-md text-dark-on-surface-variant">Cargador</span>
+                    <span id="detail-loader" class="font-body text-body-md text-dark-on-surface">BepInEx</span>
+                  </div>
+                  <div class="flex items-center justify-between gap-gutter-sm py-gutter-xs">
+                    <span class="font-body text-body-md text-dark-on-surface-variant">Última sesión</span>
+                    <span id="detail-last-session" class="font-body text-body-md text-dark-on-surface">—</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Empty Search / Filter State -->
+        <div id="empty-search-state" hidden class="flex-1 flex flex-col items-center justify-center text-center px-gutter-xl py-gutter-xl min-h-[24rem] gap-gutter-md">
+          <div class="font-mono text-display-lg text-dark-on-surface select-none tracking-tight">(｡•́︿•̀｡)</div>
+          <div class="flex flex-col gap-gutter-xs max-w-md">
+            <h2 id="empty-state-title" class="font-headline text-headline-lg text-dark-on-surface">No se encontraron resultados</h2>
+            <p id="empty-state-desc" class="font-body text-body-md text-dark-on-surface-variant">Prueba con otros términos de búsqueda, limpia los filtros o añade un ejecutable local.</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+            <button id="empty-clear-filters" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 transition-opacity duration-state-change">
+              <span class="font-label text-label-lg">Limpiar filtros</span>
+            </button>
+            <button id="empty-add-local-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              <span class="font-label text-label-lg">Añadir ejecutable local</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 2. MODS INSTALADOS VIEW ==================== -->
+      <div id="mods-installed-view" hidden class="flex-1 flex flex-col">
+        <!-- Update Banner -->
+        <div id="mods-update-banner" hidden class="px-gutter-xl py-gutter-sm bg-dark-surface-container-low border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">system_update_alt</span>
+            <span id="mods-update-banner-text" class="font-label text-label-lg text-dark-on-surface">Hay actualizaciones disponibles en Thunderstore</span>
+          </div>
+          <button id="mods-update-all-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+            <span class="font-label text-label-lg">Actualizar todos</span>
+          </button>
+        </div>
+
+        <!-- Mods Header & Toolbar -->
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <h1 class="font-headline text-headline-lg text-dark-on-surface">Mods Instalados</h1>
+              <span id="mods-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+            </div>
+            <button id="mods-go-thunderstore-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">cloud_download</span>
+              <span class="font-label text-label-lg">Buscar en Thunderstore</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <form role="search" onsubmit="return false;" class="flex-1 min-w-[16rem] relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant mr-gutter-sm" aria-hidden="true">search</span>
+              <input id="mods-search-input" type="search" aria-label="Buscar en mods instalados" placeholder="Buscar en mods instalados..." class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+            </form>
+
+            <div class="relative" id="mods-filter-wrapper">
+              <button id="mods-filter-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-between gap-gutter-sm h-9 px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                <span id="mods-filter-label" class="font-label text-label-lg">Todos</span>
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+              </button>
+
+              <div id="mods-filter-menu" role="menu" hidden class="absolute left-0 mt-gutter-sm w-48 z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
+                <button type="button" data-value="all" class="mods-filter-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Todos</span>
+                  <span class="mods-filter-check material-symbols-outlined text-body-lg text-accent" aria-hidden="true">check</span>
+                </button>
+                <button type="button" data-value="active" class="mods-filter-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Activos</span>
+                  <span class="mods-filter-check material-symbols-outlined text-body-lg text-accent" hidden aria-hidden="true">check</span>
+                </button>
+                <button type="button" data-value="inactive" class="mods-filter-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Desactivados</span>
+                  <span class="mods-filter-check material-symbols-outlined text-body-lg text-accent" hidden aria-hidden="true">check</span>
+                </button>
+                <button type="button" data-value="updates" class="mods-filter-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Con actualización</span>
+                  <span class="mods-filter-check material-symbols-outlined text-body-lg text-accent" hidden aria-hidden="true">check</span>
+                </button>
+              </div>
+            </div>
+
+            <button id="mods-enable-all-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="font-label text-label-lg">Activar todos</span>
+            </button>
+
+            <button id="mods-disable-all-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="font-label text-label-lg">Desactivar todos</span>
+            </button>
+
+            <div class="relative group">
+              <button id="mods-add-local-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                <span class="font-label text-label-lg">Mod local</span>
+              </button>
+              <input id="mods-local-file-fallback" type="file" accept=".zip,.dll" hidden>
+              <div role="tooltip" class="hidden group-hover:flex absolute right-0 top-full mt-gutter-sm w-64 z-40 rounded-md bg-dark-surface-container-high/95 backdrop-blur-md border border-dark-outline-variant px-gutter-md py-gutter-sm items-start gap-gutter-sm pointer-events-none shadow-lg">
+                <span class="material-symbols-outlined text-body-lg text-warning shrink-0" aria-hidden="true">info</span>
+                <span class="font-body text-body-md text-dark-on-surface">Importa un archivo .zip o .dll desde tu PC</span>
+              </div>
+            </div>
+          </div>
+
+          <p id="mods-count-summary" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">0 mods instalados</p>
+        </div>
+
+        <section aria-label="Lista de mods instalados" class="px-gutter-xl pb-gutter-xl flex-1">
+          <div id="installed-mods-list" class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant"></div>
+        </section>
+      </div>
+
+      <!-- ==================== 3. THUNDERSTORE ONLINE MODS VIEW ==================== -->
+      <div id="thunderstore-view" hidden class="flex-1 flex flex-col">
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-gutter-md">
+              <h1 class="font-headline text-headline-lg text-dark-on-surface">Explorar Mods Online (Thunderstore)</h1>
+              <span id="thunderstore-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <form role="search" onsubmit="return false;" class="flex-1 min-w-[16rem] relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant mr-gutter-sm" aria-hidden="true">search</span>
+              <input id="thunderstore-search-input" type="search" aria-label="Buscar mods en Thunderstore" placeholder="Buscar mods en Thunderstore (ej. BepInEx, Configurator...)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+            </form>
+
+            <!-- Sort Dropdown -->
+            <div class="relative" id="thunderstore-sort-wrapper">
+              <button id="thunderstore-sort-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-between gap-gutter-sm h-9 px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                <span id="thunderstore-sort-label" class="font-label text-label-lg">Más descargados</span>
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="thunderstore-sort-menu" role="menu" hidden class="absolute right-0 mt-gutter-sm w-48 z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
+                <button type="button" data-value="downloads" class="ts-sort-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Más descargados</span>
+                  <span class="ts-sort-check material-symbols-outlined text-body-lg text-accent">check</span>
+                </button>
+                <button type="button" data-value="rating" class="ts-sort-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Más valorados</span>
+                  <span class="ts-sort-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                </button>
+                <button type="button" data-value="updated" class="ts-sort-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Recientes</span>
+                  <span class="ts-sort-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                </button>
+                <button type="button" data-value="name" class="ts-sort-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Nombre A-Z</span>
+                  <span class="ts-sort-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Category Dropdown -->
+            <div class="relative" id="thunderstore-cat-wrapper">
+              <button id="thunderstore-cat-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-between gap-gutter-sm h-9 px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                <span id="thunderstore-cat-label" class="font-label text-label-lg truncate max-w-[10rem]">Todas las categorías</span>
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+              </button>
+              <div id="thunderstore-cat-menu" role="menu" hidden class="absolute right-0 mt-gutter-sm w-56 max-h-72 overflow-y-auto z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl"></div>
+            </div>
+
+            <button id="thunderstore-refresh-btn" type="button" aria-label="Actualizar catálogo de Thunderstore" title="Actualizar desde Thunderstore" class="inline-flex items-center justify-center w-9 h-9 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <p id="thunderstore-count-summary" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Cargando catálogo de Thunderstore...</p>
+            <div class="flex flex-wrap items-center gap-gutter-md">
+              <label class="inline-flex items-center gap-gutter-xs cursor-pointer text-body-md text-dark-on-surface-variant">
+                <input type="checkbox" id="ts-deprecated-cb" class="rounded-sm bg-dark-surface-container border-dark-outline-variant text-accent focus:ring-0">
+                <span class="font-body text-body-md">Deprecados</span>
+              </label>
+              <label class="inline-flex items-center gap-gutter-xs cursor-pointer text-body-md text-dark-on-surface-variant">
+                <input type="checkbox" id="ts-nsfw-cb" class="rounded-sm bg-dark-surface-container border-dark-outline-variant text-accent focus:ring-0">
+                <span class="font-body text-body-md">NSFW</span>
+              </label>
+              <div class="inline-flex items-center gap-gutter-sm">
+                <button id="ts-prev-page-btn" type="button" aria-label="Página anterior" class="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface disabled:opacity-40 transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_back</span>
+                </button>
+                <span id="ts-page-indicator" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">1 / 1</span>
+                <button id="ts-next-page-btn" type="button" aria-label="Página siguiente" class="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest disabled:opacity-40 transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <section aria-label="Catálogo de mods en Thunderstore" class="px-gutter-xl pb-gutter-xl flex-1">
+          <div id="thunderstore-mods-list" class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant"></div>
+        </section>
+      </div>
+
+      <!-- ==================== 4. CONFIG EDITOR VIEW ==================== -->
+      <div id="config-editor-view" hidden class="flex-1 flex flex-col">
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">Editor de Configuración (BepInEx)</h1>
+            <span id="config-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+          </div>
+        </div>
+
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+          <!-- Left File List Column -->
+          <div class="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-dark-outline-variant bg-dark-surface-container-low flex flex-col">
+            <div class="px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+              <h2 class="font-title text-title-md text-dark-on-surface">Archivos de Config</h2>
+              <div class="flex items-center gap-gutter-xs">
+                <button type="button" id="config-refresh-btn" title="Recargar archivos" class="inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">refresh</span>
+                </button>
+                <button type="button" id="config-folder-btn" title="Abrir carpeta BepInEx/config" class="inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">folder_open</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="px-gutter-md pb-gutter-sm">
+              <form role="search" onsubmit="return false;" class="relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant mr-gutter-sm" aria-hidden="true">search</span>
+                <input id="config-file-search" type="search" placeholder="Filtrar archivos..." class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+              </form>
+            </div>
+
+            <div id="config-file-list" class="px-gutter-sm pb-gutter-md flex flex-col gap-gutter-xs overflow-y-auto"></div>
+          </div>
+
+          <!-- Right Editor Area -->
+          <div class="flex-1 min-w-0 flex flex-col">
+            <div class="px-gutter-lg py-gutter-sm border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+              <span id="config-active-filename" class="font-title text-title-md text-dark-on-surface">Selecciona un archivo de configuración</span>
+              <div class="flex items-center gap-gutter-sm">
+                <button id="config-plain-mode-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Modo Texto Plano</span>
+                </button>
+                <button id="config-save-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 transition-opacity duration-state-change">
+                  <span class="font-label text-label-lg">Guardar cambios</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="config-empty-state" class="flex-1 flex flex-col items-center justify-center text-center p-gutter-xl min-h-[24rem] gap-gutter-md">
+              <span class="material-symbols-outlined text-display-lg text-dark-on-surface-variant opacity-50" aria-hidden="true">settings</span>
+              <div class="flex flex-col gap-gutter-xs max-w-md">
+                <h2 class="font-headline text-headline-lg text-dark-on-surface">Editor de Configuración BepInEx</h2>
+                <p class="font-body text-body-md text-dark-on-surface-variant">Los archivos .cfg aparecen aquí automáticamente tras instalar mods o iniciar el juego con mods por primera vez.</p>
+              </div>
+            </div>
+
+            <div id="config-editor-pane" hidden class="flex-1 p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto">
+              <div id="config-structured-view" class="flex flex-col gap-gutter-md"></div>
+              <textarea id="config-plain-textarea" hidden rows="20" class="w-full flex-1 rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== 5. LOGS & CONSOLE VIEW ==================== -->
+      <div id="logs-view" hidden class="flex-1 flex flex-col">
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">Registros de BepInEx y Consola</h1>
+            <span id="logs-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+          </div>
+        </div>
+
+        <div class="px-gutter-xl py-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-wrap items-center gap-gutter-md min-w-0">
+            <div class="relative" id="logs-source-wrapper">
+              <button id="logs-source-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-between gap-gutter-sm h-9 px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                <span id="logs-source-label" class="font-label text-label-lg">BepInEx LogOutput.log (en vivo)</span>
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+              </button>
+
+              <div id="logs-source-menu" role="menu" hidden class="absolute left-0 mt-gutter-sm w-64 z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
+                <button type="button" data-value="logoutput" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">BepInEx LogOutput.log (en vivo)</span>
+                  <span class="logs-source-check material-symbols-outlined text-body-lg text-accent">check</span>
+                </button>
+                <button type="button" data-value="preloader" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">BepInEx Preloader.log</span>
+                  <span class="logs-source-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                </button>
+                <button type="button" data-value="proton" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                  <span class="font-label text-label-lg">Consola del proceso (.exe)</span>
+                  <span class="logs-source-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                </button>
+              </div>
+            </div>
+
+            <span id="logs-file-path" class="font-mono text-mono-sm text-dark-on-surface-variant truncate max-w-xl"></span>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm shrink-0">
+            <button id="logs-copy-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="font-label text-label-lg">Copiar log</span>
+            </button>
+            <button id="logs-folder-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="font-label text-label-lg">Abrir carpeta</span>
+            </button>
+            <button id="logs-refresh-btn" type="button" aria-label="Recargar registros" class="inline-flex items-center justify-center w-9 h-9 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <section aria-label="Salida de consola de registros" class="px-gutter-xl py-gutter-md flex-1 flex flex-col">
+          <div class="flex-1 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant p-gutter-md overflow-auto max-h-[70vh]">
+            <pre id="logs-console-output" class="font-mono text-mono-sm leading-relaxed text-dark-on-surface whitespace-pre-wrap break-words"></pre>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== 6. SISTEMA LINUX, STEAM & PROTON VIEW ==================== -->
+      <div id="proton-view" hidden class="flex-1 flex flex-col">
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">Sistema Windows, Steam y Doorstop</h1>
+            <span id="proton-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+          </div>
+        </div>
+
+        <div class="px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg max-w-5xl">
+          <!-- Section 1: Linux System -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Sistema Windows Detectado Automáticamente</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">AT Launcher detecta automáticamente Steam en el Registro de Windows y tus discos (C:\, D:\...) y ejecuta instalaciones locales .exe de forma directa.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Sistema Operativo</span>
+                <span id="sys-os-name" class="font-body text-body-md text-dark-on-surface-variant">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Build y Arquitectura</span>
+                <span id="sys-kernel-arch" class="font-mono text-mono-sm text-dark-on-surface-variant">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Entorno de Escritorio</span>
+                <span id="sys-desktop-session" class="font-mono text-mono-sm text-dark-on-surface-variant">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Instalación de Steam</span>
+                <div class="flex items-center gap-gutter-xs">
+                  <span id="sys-steam-detail" class="font-body text-body-md text-dark-on-surface-variant">—</span>
+                  <span class="material-symbols-outlined text-body-lg text-success shrink-0 icon-filled" aria-hidden="true">check_box</span>
+                </div>
+                <span id="sys-steam-root" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Modo de ejecución en Windows</span>
+                <span id="sys-proton-versions" class="font-body text-body-md text-dark-on-surface-variant">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Carpeta de datos y perfiles (%APPDATA%\ATLauncher)</span>
+                <span id="sys-data-dir" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Current Game Proton & BepInEx Diagnostics -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Diagnóstico de Doorstop y BepInEx (Juego Actual)</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">Verifica que Doorstop (winhttp.dll + doorstop_config.ini) y BepInEx estén listos para inyectar mods nativamente en Windows.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">Juego y Ejecutable</span>
+                <span id="proton-game-exec-label" class="font-body text-body-md text-dark-on-surface-variant">—</span>
+                <span id="proton-game-exec-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-lg text-dark-on-surface">BepInExPack en perfil activo</span>
+                <div class="flex items-center gap-gutter-xs">
+                  <span id="proton-bepinex-icon" class="material-symbols-outlined text-body-lg text-success shrink-0 icon-filled" aria-hidden="true">check_box</span>
+                  <span id="proton-bepinex-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+                </div>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+                  <span class="font-label text-label-lg text-dark-on-surface">Inyector Doorstop nativo (winhttp.dll)</span>
+                  <p id="proton-reg-desc" class="font-body text-body-md text-dark-on-surface-variant break-all">—</p>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <span id="proton-override-badge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container">
+                    <span class="font-label text-label-sm">ACTIVO</span>
+                  </span>
+                  <button id="proton-apply-fix-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Desplegar / Reparar 1-Click</span>
+                  </button>
+                  <button id="proton-remove-fix-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Quitar</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: Steam Launch Options & Desktop Integration -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Opciones de lanzamiento e Integración</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">En Windows, Doorstop (winhttp.dll) carga los mods automáticamente sin requerir parámetros extra. También puedes integrar AT Launcher con Windows:</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span id="proton-launch-cmd" class="font-mono text-mono-sm text-dark-on-surface">--doorstop-enabled true</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Steam → Propiedades del juego → General → Parámetros de lanzamiento</span>
+                </div>
+                <button id="proton-copy-launch-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Copiar</span>
+                </button>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Crear accesos directos en Menú Inicio / Escritorio y asociar enlaces ror2mm://</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Crea AT Launcher.lnk en tu Menú Inicio y Escritorio con icono nativo y registra ror2mm:// en HKCU (sin permisos de Administrador).</span>
+                </div>
+                <button id="proton-install-integration-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Instalar integración</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ==================== 7. AJUSTES Y COMPARTIR PERFIL VIEW ==================== -->
+      <div id="settings-view" hidden class="flex-1 flex flex-col">
+        <div class="px-gutter-xl pt-gutter-lg pb-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">Ajustes y Compartir Perfil</h1>
+            <span id="settings-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
+          </div>
+          <button id="settings-remove-game-btn" hidden type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-dark-error-container text-dark-on-error-container hover:opacity-90 transition-opacity duration-state-change">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">delete</span>
+            <span class="font-label text-label-lg">Quitar de biblioteca</span>
+          </button>
+        </div>
+
+        <div class="px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg max-w-5xl">
+          <!-- Section 1: Share & Import Profile -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Compartir e Importar Perfil (100% compatible con r2modman)</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">Los códigos y archivos .r2z son 100% compatibles entre AT Launcher (Windows/Linux) y r2modman.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Exportar perfil como código de Thunderstore</span>
+                  <span id="settings-exported-code-display" class="font-body text-body-md text-dark-on-surface-variant">Sube tu lista de mods y configuraciones y genera un código compatible.</span>
+                </div>
+                <button id="settings-gen-code-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Generar código</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Exportar perfil como archivo (.r2z)</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Guarda una copia local con mods y archivos de BepInEx/config.</span>
+                </div>
+                <button id="settings-save-r2z-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Guardar .r2z</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <input id="settings-import-code-input" type="text" placeholder="Importar perfil desde código r2modman (ej. 0192a3b4-...)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">edit</span>
+                <button id="settings-import-code-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Importar</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Importar perfil desde archivo (.r2z)</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Crea un nuevo perfil a partir de un paquete .r2z.</span>
+                </div>
+                <button id="settings-open-r2z-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Abrir .r2z</span>
+                </button>
+                <input id="settings-r2z-file-fallback" type="file" accept=".r2z,.zip" hidden>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 2: Launch Options -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Opciones de Lanzamiento (Windows / Steam / .exe Directo)</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">Controla cómo AT Launcher inyecta BepInEx/Doorstop y ejecuta el juego.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Modo de lanzamiento</span>
+                  <span id="settings-launch-mode-hint" class="font-body text-body-md text-dark-on-surface-variant">Steam Híbrido evita avisos de parámetros en Steam; las instalaciones locales ejecutan su .exe directamente.</span>
+                </div>
+                <div class="relative shrink-0" id="settings-launch-mode-wrapper">
+                  <button id="settings-launch-mode-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center justify-between gap-gutter-sm h-9 px-gutter-md rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span id="settings-launch-mode-label" class="font-label text-label-lg">Steam Híbrido (Recomendado)</span>
+                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">expand_more</span>
+                  </button>
+                  <div id="settings-launch-mode-menu" role="menu" hidden class="absolute right-0 mt-gutter-sm w-64 z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
+                    <button type="button" data-value="steam_hybrid" class="settings-launch-opt w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                      <span class="font-label text-label-lg">Steam Híbrido (Recomendado)</span>
+                      <span class="settings-launch-check material-symbols-outlined text-body-lg text-accent">check</span>
+                    </button>
+                    <button type="button" data-value="steam_cli" class="settings-launch-opt w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                      <span class="font-label text-label-lg">Steam Directo</span>
+                      <span class="settings-launch-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                    </button>
+                    <button type="button" data-value="exe_direct" class="settings-launch-opt w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                      <span class="font-label text-label-lg">Ejecutable .exe Directo</span>
+                      <span class="settings-launch-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div hidden class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Versión de Proton preferida (ejecución directa / juegos locales)</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Selecciona qué versión de Proton usar al lanzar ejecutables .exe sin pasar por Steam.</span>
+                </div>
+                <select id="settings-proton-select" class="h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-label-lg font-label text-dark-on-surface focus:border-accent focus:ring-0"></select>
+              </div>
+
+              <div hidden class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Configurar automáticamente winhttp=native,builtin en Proton</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Aplica el DLL override en pfx/user.reg para que Proton cargue Doorstop sin pasos manuales.</span>
+                </div>
+                <button id="settings-autofix-toggle" type="button" role="switch" aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-accent transition-colors duration-state-change">
+                  <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 rounded-full bg-light-on-primary transition-transform duration-state-change"></span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Mostrar consola externa de BepInEx (CMD)</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Oculta por defecto para iniciar limpio y evitar cierres accidentales al cargar paquetes grandes (los registros siguen activos en Logs).</span>
+                </div>
+                <button id="settings-bepinex-console-toggle" type="button" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="pointer-events-none inline-block h-5 w-5 translate-x-0 rounded-full bg-light-on-primary transition-transform duration-state-change"></span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <input id="settings-extra-args-input" type="text" placeholder="Parámetros adicionales de lanzamiento (ej. -skipintro -windowed)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">edit</span>
+                <button id="settings-save-args-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Guardar</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <input id="settings-ts-slug-input" type="text" placeholder="Slug de comunidad Thunderstore vinculada (ej. lethal-company, valheim)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">cloud_download</span>
+                <button id="settings-save-ts-slug-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Vincular Mods</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 3: Folders, Executable & Artwork -->
+          <section class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Carpetas, Ejecutable y Portadas</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">Rutas del juego actual y personalización de portada 3:4 y banner 16:9.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Carpeta del juego</span>
+                  <span id="settings-game-dir-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+                </div>
+                <div class="flex items-center gap-gutter-sm shrink-0">
+                  <button id="settings-change-gamedir-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Cambiar</span>
+                  </button>
+                  <button id="settings-open-gamedir-btn" type="button" aria-label="Abrir carpeta del juego" class="inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change">
+                    <span class="material-symbols-outlined text-body-lg" aria-hidden="true">folder_open</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Ejecutable del juego (.exe)</span>
+                  <span id="settings-exe-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+                </div>
+                <button id="settings-change-exe-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Elegir ejecutable</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Portada 3:4 y Banner promocional 16:9</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Extraídos automáticamente o personalizables con cualquier imagen local.</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-gutter-xs shrink-0">
+                  <button id="settings-pick-cover-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Portada 3:4</span>
+                  </button>
+                  <button id="settings-pick-banner-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Banner 16:9</span>
+                  </button>
+                  <button id="settings-auto-art-btn" type="button" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Auto-extraer</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Carpeta del perfil activo</span>
+                  <span id="settings-profile-dir-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
+                </div>
+                <button id="settings-open-profiledir-btn" type="button" aria-label="Abrir carpeta del perfil activo" class="inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change shrink-0">
+                  <span class="material-symbols-outlined text-body-lg" aria-hidden="true">folder_open</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <input id="settings-steam-bin-input" type="text" value="C:\Program Files (x86)\Steam\steam.exe" aria-label="Ruta del ejecutable de Steam" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">edit</span>
+                <button id="settings-save-steam-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Guardar</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Section 4: Maintenance -->
+          <section class="flex flex-col gap-gutter-sm">
+            <h2 class="font-title text-title-md text-dark-on-surface">Mantenimiento y Limpieza</h2>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Limpiar Doorstop de la carpeta del juego</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Elimina winhttp.dll y doorstop_config.ini desplegados por AT Launcher, dejando el juego 100% vanilla.</span>
+                </div>
+                <button id="settings-clean-doorstop-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Limpiar carpeta</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Vaciar caché de descargas e iconos</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Libera espacio borrando los .zip en caché y listas de Thunderstore (no borra tus mods instalados).</span>
+                </div>
+                <button id="settings-clear-cache-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Vaciar caché</span>
+                </button>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Idioma de la interfaz</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Cambia el idioma de AT Launcher en tiempo real.</span>
+                </div>
+                <select id="settings-lang-select" class="h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-label-lg font-label text-dark-on-surface focus:border-accent focus:ring-0">
+                  <option value="es">Español</option>
+                  <option value="en">English</option>
+                  <option value="pt">Português</option>
+                  <option value="fr">Français</option>
+                  <option value="de">Deutsch</option>
+                  <option value="ja">日本語</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== ACRYLIC FILTER & SORT DRAWER ==================== -->
+  <aside id="filter-drawer" hidden aria-label="Filtrar y ordenar" class="fixed top-0 right-0 z-40 w-80 min-h-screen flex flex-col bg-dark-surface-container/85 backdrop-blur-xl border-l border-dark-outline-variant shadow-2xl">
+    <div class="flex items-center justify-between px-gutter-lg py-gutter-md border-b border-dark-outline-variant">
+      <h2 class="font-title text-title-md text-dark-on-surface">Filtrar y ordenar</h2>
+      <div class="flex items-center gap-gutter-sm">
+        <button id="filter-drawer-clear" type="button" class="px-gutter-sm py-gutter-xs rounded text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="font-label text-label-lg">Limpiar</span>
+        </button>
+        <button id="filter-drawer-close" type="button" aria-label="Cerrar filtros" class="inline-flex items-center justify-center w-9 h-9 rounded border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 flex flex-col divide-y divide-dark-outline-variant px-gutter-lg">
+      <section class="py-gutter-md flex flex-col gap-gutter-sm">
+        <h3 class="font-label text-label-lg text-dark-on-surface">Ordenar</h3>
+        <div class="flex flex-col gap-gutter-sm pt-gutter-xs">
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="radio" name="sort-order" value="recent" checked class="w-4 h-4 text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Jugados recientemente</span>
+          </label>
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="radio" name="sort-order" value="az" class="w-4 h-4 text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Alfabético A-Z</span>
+          </label>
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="radio" name="sort-order" value="za" class="w-4 h-4 text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Alfabético Z-A</span>
+          </label>
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="radio" name="sort-order" value="playtime" class="w-4 h-4 text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Tiempo jugado</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="py-gutter-md flex flex-col gap-gutter-sm">
+        <h3 class="font-label text-label-lg text-dark-on-surface">Origen</h3>
+        <div id="drawer-source" class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="checkbox" value="steam" class="filter-checkbox w-4 h-4 rounded-sm text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Steam</span>
+          </label>
+          <label class="flex items-center gap-gutter-sm cursor-pointer">
+            <input type="checkbox" value="local" class="filter-checkbox w-4 h-4 rounded-sm text-accent bg-transparent border-dark-outline focus:ring-accent">
+            <span class="font-body text-body-md text-dark-on-surface">Local / Externo</span>
+          </label>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ==================== ADD GAME MODAL (LOCAL EXECUTABLE + THUNDERSTORE) ==================== -->
+  <div id="add-game-modal" hidden role="dialog" aria-modal="true" aria-labelledby="add-game-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-dark-surface/80 backdrop-blur-sm">
+    <div id="add-game-dialog-card" class="w-full max-w-2xl rounded-lg bg-dark-surface-container border border-dark-outline-variant overflow-hidden shadow-2xl">
+      <!-- Modal Header -->
+      <div class="relative flex items-center justify-center px-gutter-lg py-gutter-md border-b border-dark-outline-variant">
+        <h2 id="add-game-modal-title" class="font-title text-title-md text-dark-on-surface">Añadir juego a Biblioteca</h2>
+        <button id="add-game-close" type="button" aria-label="Cerrar modal" class="absolute right-gutter-md inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Mode Switch Tabs: Local Executable vs Thunderstore / Steam -->
+      <div class="px-gutter-lg pt-gutter-md">
+        <div class="grid grid-cols-2 gap-gutter-xs p-gutter-xs rounded-md bg-dark-surface-container-low border border-dark-outline-variant">
+          <button type="button" id="add-mode-local-tab" class="py-gutter-sm px-gutter-md rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder_managed</span>
+            <span>Juego Local / Ejecutable</span>
+          </button>
+          <button type="button" id="add-mode-catalog-tab" class="py-gutter-sm px-gutter-md rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">cloud_download</span>
+            <span>Catálogo Steam / Thunderstore</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <form id="add-game-form" onsubmit="return false;" class="p-gutter-lg flex flex-col gap-gutter-md max-h-[80vh] overflow-y-auto">
+        <!-- Mode A: Local Executable Picker Section -->
+        <div id="add-local-section" class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-label text-label-lg text-dark-on-surface">Ejecutable (.exe) o carpeta del juego en Windows</h3>
+            <p class="font-body text-body-md text-dark-on-surface-variant">Añade cualquier instalación portable o ejecutable local (.exe) con soporte completo de mods BepInEx/Thunderstore y extracción automática de portadas.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="flex-1 min-w-[14rem] flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-sm focus-within:border-accent">
+              <span class="material-symbols-outlined text-body-lg text-accent shrink-0" aria-hidden="true">terminal</span>
+              <input id="add-local-path-input" type="text" placeholder="C:\Juegos\MiJuego\Game.exe o carpeta del juego" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+            </div>
+            <button id="add-pick-exe-btn" type="button" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+              <span class="font-label text-label-lg">Elegir archivo .exe</span>
+            </button>
+            <button id="add-pick-folder-btn" type="button" class="shrink-0 inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder_open</span>
+              <span class="font-label text-label-lg">Carpeta</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode B: Thunderstore Community Search Section -->
+        <div id="add-catalog-section" hidden class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-label text-label-lg text-dark-on-surface">Buscar comunidad en Thunderstore</h3>
+            <p class="font-body text-body-md text-dark-on-surface-variant">Encuentra cualquier juego en thunderstore.io o haz clic en uno popular para rellenar sus datos y portada automáticamente.</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent">
+            <input id="thunderstore-slug-search" type="text" placeholder="Ej. lethal-company, riskofrain2, valheim, balatro..." class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+            <button id="thunderstore-search-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+              <span class="font-label text-label-lg">Buscar</span>
+            </button>
+          </div>
+          <div id="add-community-results" class="flex flex-wrap gap-gutter-xs max-h-28 overflow-y-auto"></div>
+        </div>
+
+        <div class="border-t border-dark-outline-variant"></div>
+
+        <!-- Shared Game Metadata + Live 3:4 Cover Preview -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-gutter-md items-start">
+          <!-- Live Assigned 3:4 Cover Preview -->
+          <div class="sm:col-span-4 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface-variant">Vista previa Portada 3:4</span>
+            <div class="relative aspect-[3/4] w-full rounded-md overflow-hidden bg-dark-surface-container-low border border-dark-outline-variant">
+              <img id="add-cover-preview-img" src="/api/artwork-preview?title=Nuevo+Juego" alt="Vista previa portada" class="w-full h-full object-cover">
+              <span id="add-preview-origin-tag" class="absolute top-gutter-xs left-gutter-xs px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container/90 border border-dark-outline-variant font-mono text-mono-sm text-dark-primary">Local • Win64</span>
+            </div>
+            <button id="add-pick-custom-cover-btn" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest text-label-sm font-label">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">image</span>
+              <span>Portada personalizada</span>
+            </button>
+          </div>
+
+          <!-- Form Fields -->
+          <div class="sm:col-span-8 flex flex-col gap-gutter-sm">
+            <h3 class="font-label text-label-lg text-dark-on-surface">Datos del juego</h3>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+              <label class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text">
+                <input id="add-game-name-input" type="text" placeholder="Nombre visible (ej. Lethal Company)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">edit</span>
+              </label>
+              <label class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text">
+                <input id="add-game-ts-input" type="text" placeholder="Slug de Thunderstore para mods (opcional, ej. lethal-company)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">deployed_code</span>
+              </label>
+              <label id="add-runner-row" hidden class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs">
+                <span class="font-body text-body-md text-dark-on-surface-variant shrink-0">Ejecutar con</span>
+                <select id="add-game-runner-select" class="bg-transparent border-0 py-1 pl-2 pr-7 text-body-md font-label text-dark-on-surface focus:ring-0 text-right"></select>
+              </label>
+              <label class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text">
+                <input id="add-game-appid-input" type="text" placeholder="ID de Steam para extraer portada oficial (automático)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">photo_library</span>
+              </label>
+            </div>
+            <p id="add-game-helper-note" class="font-mono text-mono-sm text-dark-on-surface-variant">✓ Ejecución directa nativa (.exe) • Portada 3:4 y Banner 16:9 automáticos</p>
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
+          <button id="add-game-save" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary transition-opacity duration-state-change">
+            <span class="font-label text-label-lg">Guardar y Añadir Juego</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PROFILES MODAL ==================== -->
+  <div id="profiles-modal" hidden role="dialog" aria-modal="true" aria-labelledby="profiles-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-dark-surface/80 backdrop-blur-sm">
+    <div id="profiles-dialog-card" class="w-full max-w-lg rounded-lg bg-dark-surface-container border border-dark-outline-variant overflow-hidden shadow-2xl">
+      <div class="relative flex items-center justify-center px-gutter-lg py-gutter-md border-b border-dark-outline-variant">
+        <h2 id="profiles-modal-title" class="font-title text-title-md text-dark-on-surface">Perfiles</h2>
+        <button id="profiles-modal-close" type="button" aria-label="Cerrar perfiles" class="absolute right-gutter-md inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-lg flex flex-col gap-gutter-lg max-h-[80vh] overflow-y-auto">
+        <section class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-label text-label-lg text-dark-on-surface">Perfiles disponibles</h3>
+            <p class="font-body text-body-md text-dark-on-surface-variant">Cada perfil tiene sus propios mods y archivos de configuración aislados.</p>
+          </div>
+          <div id="profiles-list-container" class="flex flex-col gap-gutter-xs"></div>
+        </section>
+
+        <section class="flex flex-col gap-gutter-sm">
+          <h3 class="font-label text-label-lg text-dark-on-surface">Crear nuevo perfil</h3>
+          <div class="flex items-center gap-gutter-sm rounded-md bg-dark-surface-container-low border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent">
+            <input id="profile-create-input" type="text" placeholder="Nombre del nuevo perfil" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+            <button id="profile-create-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+              <span class="font-label text-label-lg">Crear</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h3 class="font-label text-label-lg text-dark-on-surface">Importar perfil (compatible con r2modman)</h3>
+            <p class="font-body text-body-md text-dark-on-surface-variant">Pega un código de Thunderstore / r2modman o importa un archivo .r2z.</p>
+          </div>
+          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant overflow-hidden">
+            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-sm">
+              <input id="profile-modal-code-input" type="text" placeholder="Código de perfil (ej. 0192a3b4-...)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+              <button id="profile-modal-import-code-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">Importar código</span>
+              </button>
+            </div>
+            <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
+              <div class="flex flex-col">
+                <span class="font-label text-label-lg text-dark-on-surface">Importar desde archivo local (.r2z)</span>
+                <span class="font-body text-body-md text-dark-on-surface-variant">Compatible con r2modman en Windows o Linux</span>
+              </div>
+              <button id="profile-modal-import-r2z-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">Seleccionar .r2z</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MOD DETAIL / VERSIONS MODAL ==================== -->
+  <div id="mod-detail-modal" hidden role="dialog" aria-modal="true" class="fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-dark-surface/80 backdrop-blur-sm">
+    <div id="mod-detail-card" class="w-full max-w-xl rounded-lg bg-dark-surface-container border border-dark-outline-variant overflow-hidden shadow-2xl">
+      <div class="relative flex items-center justify-between px-gutter-lg py-gutter-md border-b border-dark-outline-variant">
+        <h2 id="mod-detail-title" class="font-title text-title-md text-dark-on-surface truncate pr-10">Detalles del Mod</h2>
+        <button id="mod-detail-close" type="button" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+      <div id="mod-detail-body" class="p-gutter-lg flex flex-col gap-gutter-md max-h-[75vh] overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- ==================== APP INFO MODAL ==================== -->
+  <div id="info-modal" hidden role="dialog" aria-modal="true" aria-labelledby="info-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-gutter-lg bg-dark-surface/80 backdrop-blur-sm">
+    <div id="info-dialog-card" class="w-full max-w-md rounded-lg bg-dark-surface-container border border-dark-outline-variant overflow-visible shadow-2xl">
+      <div class="relative flex items-center justify-center px-gutter-lg py-gutter-md border-b border-dark-outline-variant">
+        <h2 id="info-modal-title" class="font-title text-title-md text-dark-on-surface">Información</h2>
+        <button id="info-modal-close" type="button" aria-label="Cerrar información" class="absolute right-gutter-md inline-flex items-center justify-center w-9 h-9 rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <img src="/assets/at_launcher_logo.svg" alt="AT Launcher" class="w-10 h-10 rounded object-cover border border-dark-outline-variant shrink-0">
+            <div class="flex flex-col">
+              <div class="flex items-center gap-gutter-xs">
+                <span class="font-title text-title-md text-dark-on-surface">AT Launcher</span>
+                <span class="px-gutter-sm py-0.5 rounded-full bg-accent/20 border border-accent/40 font-mono text-mono-sm text-dark-primary">ALFA</span>
+              </div>
+              <span id="info-version-text" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Versión v0.1.0-alpha</span>
+            </div>
+          </div>
+          <span class="font-mono text-mono-sm text-dark-on-surface-variant">Primera versión Alfa</span>
+        </div>
+
+        <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+          <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
+            <span class="font-body text-body-md text-dark-on-surface-variant">Entorno</span>
+            <span id="info-env-text" class="font-mono text-mono-sm text-dark-on-surface text-right">—</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
+            <span class="font-body text-body-md text-dark-on-surface-variant">Origen</span>
+            <span id="info-origin-text" class="font-mono text-mono-sm text-dark-on-surface">Steam + Local Win64</span>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
+            <span class="font-body text-body-md text-dark-on-surface-variant">Perfiles</span>
+            <span class="font-mono text-mono-sm text-dark-on-surface">Thunderstore / r2modman (.r2z)</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant" aria-hidden="true">translate</span>
+            <span class="font-body text-body-md text-dark-on-surface">Idioma</span>
+          </div>
+          <div id="info-lang-wrapper" class="relative">
+            <button id="info-lang-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="inline-flex items-center gap-gutter-sm h-9 px-gutter-md rounded-md bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest">
+              <span id="info-lang-label" class="font-label text-label-lg">Español</span>
+              <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant" aria-hidden="true">expand_more</span>
+            </button>
+            <div id="info-lang-menu" hidden role="menu" class="absolute right-0 top-full mt-gutter-xs w-44 z-50 rounded-md bg-dark-surface-container-high/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs shadow-lg">
+              <button type="button" data-lang="es" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left bg-dark-primary/15 text-dark-primary">
+                <span class="font-label text-label-lg">Español</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check">check</span>
+              </button>
+              <button type="button" data-lang="en" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left text-dark-on-surface hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">English</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check opacity-0">check</span>
+              </button>
+              <button type="button" data-lang="pt" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left text-dark-on-surface hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">Português</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check opacity-0">check</span>
+              </button>
+              <button type="button" data-lang="fr" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left text-dark-on-surface hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">Français</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check opacity-0">check</span>
+              </button>
+              <button type="button" data-lang="de" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left text-dark-on-surface hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">Deutsch</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check opacity-0">check</span>
+              </button>
+              <button type="button" data-lang="ja" class="info-lang-option w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded text-left text-dark-on-surface hover:bg-dark-surface-container-highest">
+                <span class="font-label text-label-lg">日本語</span>
+                <span class="material-symbols-outlined text-label-lg info-lang-check opacity-0">check</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PROGRESS BAR & TOAST POPUP ==================== -->
+  <div id="update-progress-bar" hidden role="status" aria-live="polite" class="fixed bottom-0 left-60 right-0 z-40 px-gutter-md py-gutter-sm bg-dark-surface-container-low/95 backdrop-blur-md border-t border-dark-outline-variant flex items-center gap-gutter-sm">
+    <span class="material-symbols-outlined text-title-md text-accent animate-spin" aria-hidden="true">progress_activity</span>
+    <span id="update-progress-text" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">Procesando...</span>
+  </div>
+
+  <div id="update-complete-toast" hidden role="status" aria-live="polite" class="fixed bottom-6 left-60 right-0 z-50 flex justify-center pointer-events-none px-gutter-md">
+    <div class="pointer-events-auto inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-full bg-dark-surface-container-high/95 backdrop-blur-md border border-dark-outline-variant shadow-xl">
+      <span id="update-toast-text" class="font-label text-label-lg text-dark-on-surface">Listo</span>
+      <span id="update-toast-icon" class="material-symbols-outlined text-title-md text-success icon-filled" aria-hidden="true">check_box</span>
+      <button id="update-toast-close" type="button" aria-label="Cerrar notificación" class="inline-flex items-center justify-center w-6 h-6 rounded-full text-dark-on-surface-variant hover:text-dark-on-surface">
+        <span class="material-symbols-outlined text-body-lg" aria-hidden="true">close</span>
+      </button>
+    </div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

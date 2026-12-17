@@ -1,0 +1,844 @@
+/**
+ * AT Launcher — Multi-Language Internationalization Engine (v0.1.0-alpha)
+ * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
+ * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
+ */
+(function () {
+  'use strict';
+
+  const LANGUAGES = {
+    en: { label: 'English', locale: 'en-US', alphaBadge: 'ALPHA' },
+    es: { label: 'Español', locale: 'es-ES', alphaBadge: 'ALFA' },
+    pt: { label: 'Português', locale: 'pt-BR', alphaBadge: 'ALFA' },
+    fr: { label: 'Français', locale: 'fr-FR', alphaBadge: 'ALPHA' },
+    de: { label: 'Deutsch', locale: 'de-DE', alphaBadge: 'ALPHA' },
+    ja: { label: '日本語', locale: 'ja-JP', alphaBadge: 'アルファ' },
+  };
+
+  // Array order per Spanish source phrase: [en, pt, fr, de, ja]
+  const TABLE = {
+    // Brand & Alpha badge
+    'ALFA': ['ALPHA', 'ALFA', 'ALPHA', 'ALPHA', 'アルファ'],
+    'Primera versión Alfa': ['First Alpha Release', 'Primeira versão Alfa', 'Première version Alpha', 'Erste Alpha-Version', '初回アルファ版'],
+    'Versión {v} • Alfa': ['Version {v} • Alpha', 'Versão {v} • Alfa', 'Version {v} • Alpha', 'Version {v} • Alpha', 'バージョン {v} • アルファ'],
+    'Versión v0.1.0-alpha': ['Version v0.1.0-alpha', 'Versão v0.1.0-alpha', 'Version v0.1.0-alpha', 'Version v0.1.0-alpha', 'バージョン v0.1.0-alpha'],
+
+    // Left Navigation Rail
+    'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],
+    'Biblioteca': ['Library', 'Biblioteca', 'Bibliothèque', 'Bibliothek', 'ライブラリ'],
+    'Juego seleccionado': ['Selected game', 'Jogo selecionado', 'Jeu sélectionné', 'Ausgewähltes Spiel', '選択中のゲーム'],
+    'Sin juegos': ['No games', 'Sem jogos', 'Aucun jeu', 'Keine Spiele', 'ゲームなし'],
+    'Mods Instalados': ['Installed Mods', 'Mods Instalados', 'Mods Installés', 'Installierte Mods', '導入済みMod'],
+    'Editor de Config': ['Config Editor', 'Editor de Config', 'Éditeur Config', 'Konfig-Editor', '設定エディター'],
+    'Logs (BepInEx)': ['Logs (BepInEx)', 'Logs (BepInEx)', 'Journaux (BepInEx)', 'Protokolle (BepInEx)', 'ログ (BepInEx)'],
+    'Sistema / Proton': ['System / Proton', 'Sistema / Proton', 'Système / Proton', 'System / Proton', 'システム / Proton'],
+    'Sistema / Doorstop': ['System / Doorstop', 'Sistema / Doorstop', 'Système / Doorstop', 'System / Doorstop', 'システム / Doorstop'],
+    'Iniciar con Mods': ['Launch Modded', 'Iniciar com Mods', 'Lancer avec Mods', 'Mit Mods starten', 'Mod有効で起動'],
+    'Iniciar Vanilla': ['Launch Vanilla', 'Iniciar Vanilla', 'Lancer Vanilla', 'Vanilla starten', 'バニラで起動'],
+    'Ajustes y Perfiles': ['Settings & Profiles', 'Ajustes e Perfis', 'Paramètres & Profils', 'Einstellungen & Profile', '設定とプロファイル'],
+    'Ajustes': ['Settings', 'Ajustes', 'Paramètres', 'Einstellungen', '設定'],
+    'Perfiles': ['Profiles', 'Perfis', 'Profils', 'Profile', 'プロファイル'],
+    'Información': ['About', 'Informações', 'Informations', 'Info', '情報'],
+
+    // Library Header & Tabs
+    'Categorías de biblioteca': ['Library categories', 'Categorias da biblioteca', 'Catégories de bibliothèque', 'Bibliothekskategorien', 'ライブラリカテゴリ'],
+    'Juegos en biblioteca': ['Games in library', 'Jogos na biblioteca', 'Jeux dans la bibliothèque', 'Spiele in der Bibliothek', 'ライブラリ内のゲーム'],
+    'Vista de detalles de biblioteca': ['Library details view', 'Visão detalhada da biblioteca', 'Vue détaillée de la bibliothèque', 'Detailansicht der Bibliothek', 'ライブラリ詳細表示'],
+    'Añadir juego': ['Add game', 'Adicionar jogo', 'Ajouter un jeu', 'Spiel hinzufügen', 'ゲームを追加'],
+    'Todos los juegos': ['All games', 'Todos os jogos', 'Tous les jeux', 'Alle Spiele', 'すべてのゲーム'],
+    'Favoritos': ['Favorites', 'Favoritos', 'Favoris', 'Favoriten', 'お気に入り'],
+    'Locales / Externos': ['Local / Custom', 'Locais / Externos', 'Locaux / Externes', 'Lokal / Extern', 'ローカル / 外部'],
+    'Buscar juego...': ['Search game...', 'Buscar jogo...', 'Rechercher un jeu...', 'Spiel suchen...', 'ゲームを検索...'],
+    'Buscar juego en biblioteca': ['Search game in library', 'Buscar jogo na biblioteca', 'Rechercher un jeu dans la bibliothèque', 'Spiel in Bibliothek suchen', 'ライブラリ内のゲームを検索'],
+    'Modo de vista': ['View mode', 'Modo de exibição', "Mode d'affichage", 'Ansichtsmodus', '表示モード'],
+    'Cuadrícula': ['Grid', 'Grade', 'Grille', 'Raster', 'グリッド'],
+    'Detalles': ['Details', 'Detalhes', 'Détails', 'Details', '詳細'],
+    'Filtrar y ordenar': ['Filter & sort', 'Filtrar e ordenar', 'Filtrer et trier', 'Filtern & sortieren', 'フィルターと並び替え'],
+
+    // Library Cards & Details View
+    'Instalado': ['Installed', 'Instalado', 'Installé', 'Installiert', 'インストール済み'],
+    'No instalado': ['Not installed', 'Não instalado', 'Non installé', 'Nicht installiert', '未インストール'],
+    'Catálogo': ['Catalog', 'Catálogo', 'Catalogue', 'Katalog', 'カタログ'],
+    'Con Mods': ['Modded', 'Com Mods', 'Avec Mods', 'Mit Mods', 'Mod起動'],
+    'Jugar': ['Play', 'Jogar', 'Jouer', 'Spielen', 'プレイ'],
+    'Gestionar mods': ['Manage mods', 'Gerenciar mods', 'Gérer les mods', 'Mods verwalten', 'Modを管理'],
+    'Gestionar Mods': ['Manage Mods', 'Gerenciar Mods', 'Gérer les Mods', 'Mods verwalten', 'Modを管理'],
+    'Gestionar perfiles': ['Manage profiles', 'Gerenciar perfis', 'Gérer les profils', 'Profile verwalten', 'プロファイル管理'],
+    'Ajustes del juego': ['Game settings', 'Ajustes do jogo', 'Paramètres du jeu', 'Spieleinstellungen', 'ゲーム設定'],
+    'Ajustes y rutas del juego': ['Game settings & paths', 'Ajustes e caminhos do jogo', 'Paramètres et chemins du jeu', 'Spieleinstellungen & Pfade', 'ゲーム設定とパス'],
+    'Favorito': ['Favorite', 'Favorito', 'Favori', 'Favorit', 'お気に入り'],
+    'Marcar como favorito': ['Mark as favorite', 'Marcar como favorito', 'Marquer comme favori', 'Als Favorit markieren', 'お気に入りに登録'],
+    'Portada 3:4': ['3:4 Cover', 'Capa 3:4', 'Jaquette 3:4', '3:4 Cover', '3:4 カバー'],
+    'Banner 16:9': ['16:9 Banner', 'Banner 16:9', 'Bannière 16:9', '16:9 Banner', '16:9 バナー'],
+    'Auto-extraer': ['Auto-extract', 'Auto-extrair', 'Auto-extraire', 'Auto-Extrakt', '自動取得'],
+    'Cambiar portada 3:4': ['Change 3:4 cover', 'Alterar capa 3:4', 'Changer jaquette 3:4', '3:4 Cover ändern', '3:4カバーを変更'],
+    'Cambiar banner 16:9': ['Change 16:9 banner', 'Alterar banner 16:9', 'Changer bannière 16:9', '16:9 Banner ändern', '16:9バナーを変更'],
+    'Re-extraer portadas automáticamente': ['Re-extract covers automatically', 'Reextrair capas automaticamente', 'Réextraire les jaquettes automatiquement', 'Cover automatisch neu laden', 'カバーを自動再取得'],
+    'Tamaño en disco': ['Disk size', 'Tamanho em disco', 'Taille disque', 'Speichergröße', 'ディスク容量'],
+    'Última actualización': ['Last updated', 'Última atualização', 'Dernière mise à jour', 'Zuletzt aktualisiert', '最終更新'],
+    'Versión': ['Version', 'Versão', 'Version', 'Version', 'バージョン'],
+    'Listo': ['Ready', 'Pronto', 'Prêt', 'Bereit', '準備完了'],
+    'Actividad': ['Activity', 'Atividade', 'Activité', 'Aktivität', 'アクティビティ'],
+    'Tiempo total jugado': ['Total playtime', 'Tempo total jogado', 'Temps de jeu total', 'Gesamte Spielzeit', '総プレイ時間'],
+    'Mods configurados': ['Configured mods', 'Mods configurados', 'Mods configurés', 'Konfigurierte Mods', '設定済みMod'],
+    '0 mods • Perfil: Default': ['0 mods • Profile: Default', '0 mods • Perfil: Default', '0 mods • Profil : Default', '0 Mods • Profil: Default', '0 個のMod • プロファイル: Default'],
+    'Juego • Perfil: Default': ['Game • Profile: Default', 'Jogo • Perfil: Default', 'Jeu • Profil : Default', 'Spiel • Profil: Default', 'ゲーム • プロファイル: Default'],
+    '0 mods instalados': ['0 installed mods', '0 mods instalados', '0 mods installés', '0 installierte Mods', '導入済みMod 0 個'],
+    'Estado del juego': ['Game status', 'Status do jogo', 'État du jeu', 'Spielstatus', 'ゲーム状態'],
+    'Plataforma': ['Platform', 'Plataforma', 'Plateforme', 'Plattform', 'プラットフォーム'],
+    'ID de Steam': ['Steam ID', 'ID da Steam', 'ID Steam', 'Steam-ID', 'Steam ID'],
+    'Origen': ['Source', 'Origem', 'Origine', 'Quelle', 'ソース'],
+    'Local (Ejecutable)': ['Local (Executable)', 'Local (Executável)', 'Local (Exécutable)', 'Lokal (Programmdatei)', 'ローカル (実行ファイル)'],
+    'Cargador': ['Loader', 'Carregador', 'Chargeur', 'Loader', 'ローダー'],
+    'Última sesión': ['Last session', 'Última sessão', 'Dernière session', 'Letzte Sitzung', '最終プレイ'],
+    'Sin sesiones': ['No sessions yet', 'Sem sessões', 'Aucune session', 'Keine Sitzungen', 'プレイ履歴なし'],
+    'Hoy': ['Today', 'Hoje', "Aujourd'hui", 'Heute', '今日'],
+    'Ayer': ['Yesterday', 'Ontem', 'Hier', 'Gestern', '昨日'],
+
+    // Empty search state
+    'No se encontraron resultados': ['No results found', 'Nenhum resultado encontrado', 'Aucun résultat trouvé', 'Keine Ergebnisse gefunden', '結果が見つかりません'],
+    'Prueba con otros términos de búsqueda, limpia los filtros o añade un ejecutable local.': [
+      'Try different search terms, clear active filters, or add a local executable.',
+      'Tente outros termos de busca, limpe os filtros ou adicione um executável local.',
+      "Essayez d'autres termes, effacez les filtres ou ajoutez un exécutable local.",
+      'Versuche andere Suchbegriffe, setze Filter zurück oder füge eine lokale Programmdatei hinzu.',
+      '別の検索語を試すか、フィルターをクリアするか、ローカル実行ファイルを追加してください。',
+    ],
+    'Limpiar filtros': ['Clear filters', 'Limpar filtros', 'Effacer les filtres', 'Filter zurücksetzen', 'フィルターをクリア'],
+    'Añadir ejecutable local': ['Add local executable', 'Adicionar executável local', 'Ajouter un exécutable local', 'Lokale Programmdatei hinzufügen', 'ローカル実行ファイルを追加'],
+
+    // Filter Drawer
+    'Cerrar filtros': ['Close filters', 'Fechar filtros', 'Fermer les filtres', 'Filter schließen', 'フィルターを閉じる'],
+    'Limpiar': ['Clear', 'Limpar', 'Effacer', 'Zurücksetzen', 'クリア'],
+    'Ordenar': ['Sort by', 'Ordenar', 'Trier par', 'Sortieren', '並び替え'],
+    'Jugados recientemente': ['Recently played', 'Jogados recentemente', 'Joués récemment', 'Kürzlich gespielt', '最近プレイした順'],
+    'Alfabético A-Z': ['Alphabetical A-Z', 'Alfabético A-Z', 'Alphabétique A-Z', 'Alphabetisch A-Z', '名前順 A-Z'],
+    'Alfabético Z-A': ['Alphabetical Z-A', 'Alfabético Z-A', 'Alphabétique Z-A', 'Alphabetisch Z-A', '名前順 Z-A'],
+    'Tiempo jugado': ['Playtime', 'Tempo jogado', 'Temps de jeu', 'Spielzeit', 'プレイ時間順'],
+    'Local / Externo': ['Local / Custom', 'Local / Externo', 'Local / Externe', 'Lokal / Extern', 'ローカル / 外部'],
+
+    // Installed Mods View
+    'Lista de mods instalados': ['Installed mods list', 'Lista de mods instalados', 'Liste des mods installés', 'Liste installierter Mods', '導入済みMod一覧'],
+    'Hay actualizaciones disponibles en Thunderstore': ['Updates available on Thunderstore', 'Há atualizações disponíveis no Thunderstore', 'Mises à jour disponibles sur Thunderstore', 'Updates auf Thunderstore verfügbar', 'Thunderstoreに更新があります'],
+    'Actualizar todos': ['Update all', 'Atualizar todos', 'Tout mettre à jour', 'Alle aktualisieren', 'すべて更新'],
+    'Actualizar desde Thunderstore': ['Update from Thunderstore', 'Atualizar do Thunderstore', 'Mettre à jour depuis Thunderstore', 'Von Thunderstore aktualisieren', 'Thunderstoreから更新'],
+    'Buscar en Thunderstore': ['Browse Thunderstore', 'Buscar no Thunderstore', 'Parcourir Thunderstore', 'Thunderstore durchsuchen', 'Thunderstoreで探す'],
+    'Buscar en mods instalados': ['Search installed mods', 'Buscar nos mods instalados', 'Rechercher dans les mods installés', 'Installierte Mods durchsuchen', '導入済みModを検索'],
+    'Buscar en mods instalados...': ['Search installed mods...', 'Buscar nos mods instalados...', 'Rechercher parmi les mods installés...', 'Installierte Mods durchsuchen...', '導入済みModを検索...'],
+    'Todos': ['All', 'Todos', 'Tous', 'Alle', 'すべて'],
+    'Activos': ['Active', 'Ativos', 'Actifs', 'Aktiv', '有効'],
+    'Desactivados': ['Disabled', 'Desativados', 'Désactivés', 'Deaktiviert', '無効'],
+    'Con actualización': ['Update available', 'Com atualização', 'Mise à jour dispo', 'Mit Update', '更新あり'],
+    'Activar todos': ['Enable all', 'Ativar todos', 'Tout activer', 'Alle aktivieren', 'すべて有効化'],
+    'Desactivar todos': ['Disable all', 'Desativar todos', 'Tout désactiver', 'Alle deaktivieren', 'すべて無効化'],
+    'Mod local': ['Local mod', 'Mod local', 'Mod local', 'Lokaler Mod', 'ローカルMod'],
+    'Importa un archivo .zip o .dll desde tu PC': ['Import a .zip or .dll file from your PC', 'Importe um arquivo .zip ou .dll do seu PC', 'Importer un fichier .zip ou .dll depuis votre PC', 'Importiere eine .zip- oder .dll-Datei vom PC', 'PCから .zip または .dll をインポート'],
+    'Actualizar': ['Update', 'Atualizar', 'Mettre à jour', 'Aktualisieren', '更新'],
+    'Reinstalar': ['Reinstall', 'Reinstalar', 'Réinstaller', 'Neu installieren', '再インストール'],
+    'Instalar': ['Install', 'Instalar', 'Installer', 'Installieren', 'インストール'],
+    'Fijado': ['Pinned', 'Fixado', 'Épinglé', 'Angeheftet', 'ピン留め'],
+    'Sin descripción': ['No description', 'Sem descrição', 'Aucune description', 'Keine Beschreibung', '説明なし'],
+
+    // Thunderstore Online View
+    'Catálogo de mods en Thunderstore': ['Thunderstore mod catalog', 'Catálogo de mods no Thunderstore', 'Catalogue de mods Thunderstore', 'Thunderstore-Mod-Katalog', 'Thunderstore Modカタログ'],
+    'Cargando catálogo de Thunderstore...': ['Loading Thunderstore catalog...', 'Carregando catálogo do Thunderstore...', 'Chargement du catalogue Thunderstore...', 'Lade Thunderstore-Katalog...', 'Thunderstoreカタログを読み込み中...'],
+    'Actualizar catálogo de Thunderstore': ['Refresh Thunderstore catalog', 'Atualizar catálogo do Thunderstore', 'Actualiser le catalogue Thunderstore', 'Thunderstore-Katalog aktualisieren', 'Thunderstoreカタログを更新'],
+    'Explorar Mods Online (Thunderstore)': ['Browse Online Mods (Thunderstore)', 'Explorar Mods Online (Thunderstore)', 'Explorer les Mods en Ligne (Thunderstore)', 'Online-Mods durchsuchen (Thunderstore)', 'オンラインModを探す (Thunderstore)'],
+    'Buscar mods en Thunderstore': ['Search mods on Thunderstore', 'Buscar mods no Thunderstore', 'Rechercher des mods sur Thunderstore', 'Mods auf Thunderstore suchen', 'ThunderstoreでModを検索'],
+    'Buscar mods en Thunderstore (ej. BepInEx, Configurator...)': ['Search mods on Thunderstore (e.g. BepInEx, Configurator...)', 'Buscar mods no Thunderstore (ex. BepInEx, Configurator...)', 'Rechercher sur Thunderstore (ex. BepInEx, Configurator...)', 'Mods auf Thunderstore suchen (z.B. BepInEx...)', 'ThunderstoreでModを検索 (例: BepInEx)...'],
+    'Más descargados': ['Most downloaded', 'Mais baixados', 'Plus téléchargés', 'Meistgeladen', 'ダウンロード順'],
+    'Más valorados': ['Top rated', 'Mais avaliados', 'Mieux notés', 'Bestbewertet', '高評価順'],
+    'Recientes': ['Recently updated', 'Recentes', 'Récents', 'Zuletzt aktualisiert', '更新順'],
+    'Nombre A-Z': ['Name A-Z', 'Nome A-Z', 'Nom A-Z', 'Name A-Z', '名前順 A-Z'],
+    'Todas las categorías': ['All categories', 'Todas as categorias', 'Toutes les catégories', 'Alle Kategorien', 'すべてのカテゴリ'],
+    'Deprecados': ['Deprecated', 'Obsoletos', 'Obsolètes', 'Veraltet', '非推奨'],
+    'Página anterior': ['Previous page', 'Página anterior', 'Page précédente', 'Vorherige Seite', '前のページ'],
+    'Página siguiente': ['Next page', 'Próxima página', 'Page suivante', 'Nächste Seite', '次のページ'],
+    'Detalles del Mod': ['Mod Details', 'Detalhes do Mod', 'Détails du Mod', 'Mod-Details', 'Mod詳細'],
+    'Versiones / Info': ['Versions / Info', 'Versões / Info', 'Versions / Infos', 'Versionen / Info', 'バージョン / 詳細'],
+    'Ver en Thunderstore': ['View on Thunderstore', 'Ver no Thunderstore', 'Voir sur Thunderstore', 'Auf Thunderstore ansehen', 'Thunderstoreで見る'],
+    'Versiones disponibles': ['Available versions', 'Versões disponíveis', 'Versions disponibles', 'Verfügbare Versionen', '利用可能なバージョン'],
+    'Vincular catálogo': ['Link catalog', 'Vincular catálogo', 'Lier le catalogue', 'Katalog verknüpfen', 'カタログを連携'],
+
+    // Config Editor View
+    'Editor de Configuración (BepInEx)': ['Configuration Editor (BepInEx)', 'Editor de Configuração (BepInEx)', 'Éditeur de Configuration (BepInEx)', 'Konfigurations-Editor (BepInEx)', '設定エディター (BepInEx)'],
+    'Archivos de Config': ['Config Files', 'Arquivos de Config', 'Fichiers Config', 'Konfig-Dateien', '設定ファイル'],
+    'Recargar archivos': ['Reload files', 'Recarregar arquivos', 'Recharger les fichiers', 'Dateien neu laden', 'ファイルを再読み込み'],
+    'Abrir carpeta BepInEx/config': ['Open BepInEx/config folder', 'Abrir pasta BepInEx/config', 'Ouvrir le dossier BepInEx/config', 'BepInEx/config-Ordner öffnen', 'BepInEx/config フォルダを開く'],
+    'Filtrar archivos...': ['Filter files...', 'Filtrar arquivos...', 'Filtrer les fichiers...', 'Dateien filtern...', 'ファイルを絞り込む...'],
+    'Selecciona un archivo de configuración': ['Select a configuration file', 'Selecione um arquivo de configuração', 'Sélectionnez un fichier de configuration', 'Wähle eine Konfigurationsdatei', '設定ファイルを選択してください'],
+    'Modo Texto Plano': ['Plain Text Mode', 'Modo Texto Puro', 'Mode Texte Brut', 'Klartext-Modus', 'テキストモード'],
+    'Modo Visual': ['Visual Mode', 'Modo Visual', 'Mode Visuel', 'Visueller Modus', 'ビジュアルモード'],
+    'Guardar cambios': ['Save changes', 'Salvar alterações', 'Enregistrer', 'Änderungen speichern', '変更を保存'],
+    'Editor de Configuración BepInEx': ['BepInEx Configuration Editor', 'Editor de Configuração BepInEx', 'Éditeur de Configuration BepInEx', 'BepInEx Konfigurations-Editor', 'BepInEx 設定エディター'],
+    'Los archivos .cfg aparecen aquí automáticamente tras instalar mods o iniciar el juego con mods por primera vez.': [
+      '.cfg files appear here automatically after installing mods or launching the game modded for the first time.',
+      'Os arquivos .cfg aparecem aqui automaticamente após instalar mods ou iniciar o jogo com mods pela primeira vez.',
+      'Les fichiers .cfg apparaissent ici automatiquement après installation de mods ou premier lancement moddé.',
+      '.cfg-Dateien erscheinen hier automatisch nach der Mod-Installation oder dem ersten Start mit Mods.',
+      'Modの導入または初回Mod起動後に .cfg ファイルが自動的にここへ表示されます。',
+    ],
+    'Sin archivos .cfg aún': ['No .cfg files yet', 'Nenhum arquivo .cfg ainda', 'Aucun fichier .cfg pour le moment', 'Noch keine .cfg-Dateien', '.cfg ファイルはまだありません'],
+
+    // Logs View
+    'Registros de BepInEx y Consola': ['BepInEx & Console Logs', 'Registros do BepInEx e Console', 'Journaux BepInEx et Console', 'BepInEx- & Konsolenprotokolle', 'BepInEx・コンソールログ'],
+    'BepInEx LogOutput.log (en vivo)': ['BepInEx LogOutput.log (live)', 'BepInEx LogOutput.log (ao vivo)', 'BepInEx LogOutput.log (en direct)', 'BepInEx LogOutput.log (live)', 'BepInEx LogOutput.log (ライブ)'],
+    'Consola del proceso (.exe)': ['Process console (.exe)', 'Console do processo (.exe)', 'Console du processus (.exe)', 'Prozesskonsole (.exe)', 'プロセスコンソール (.exe)'],
+    'Salida de consola de registros': ['Log console output', 'Saída do console de registros', 'Sortie console des journaux', 'Protokoll-Konsolenausgabe', 'ログコンソール出力'],
+    'Recargar registros': ['Reload logs', 'Recarregar registros', 'Recharger les journaux', 'Protokolle neu laden', 'ログを再読み込み'],
+    'Copiar log': ['Copy log', 'Copiar log', 'Copier le journal', 'Log kopieren', 'ログをコピー'],
+    'Abrir carpeta': ['Open folder', 'Abrir pasta', 'Ouvrir le dossier', 'Ordner öffnen', 'フォルダを開く'],
+
+    // System / Proton / Doorstop View
+    'Detectando entorno Linux...': ['Detecting Linux environment...', 'Detectando ambiente Linux...', "Détection de l'environnement Linux...", 'Erkenne Linux-Umgebung...', 'Linux環境を検出中...'],
+    'Detectando entorno Windows...': ['Detecting Windows environment...', 'Detectando ambiente Windows...', "Détection de l'environnement Windows...", 'Erkenne Windows-Umgebung...', 'Windows環境を検出中...'],
+    'Sistema Linux, Steam y Proton': ['Linux System, Steam & Proton', 'Sistema Linux, Steam e Proton', 'Système Linux, Steam et Proton', 'Linux-System, Steam & Proton', 'Linuxシステム・Steam・Proton'],
+    'Sistema Windows, Steam y Doorstop': ['Windows System, Steam & Doorstop', 'Sistema Windows, Steam e Doorstop', 'Système Windows, Steam et Doorstop', 'Windows-System, Steam & Doorstop', 'Windowsシステム・Steam・Doorstop'],
+    'Sistema Linux Detectado Automáticamente': ['Automatically Detected Linux System', 'Sistema Linux Detectado Automaticamente', 'Système Linux Détecté Automatiquement', 'Automatisch erkanntes Linux-System', '自動検出されたLinuxシステム'],
+    'Sistema Windows Detectado Automáticamente': ['Automatically Detected Windows System', 'Sistema Windows Detectado Automaticamente', 'Système Windows Détecté Automatiquement', 'Automatisch erkanntes Windows-System', '自動検出されたWindowsシステム'],
+    'AT Launcher adapta automáticamente sus rutas y ejecución tanto para juegos de Steam como para ejecutables locales independientes.': [
+      'AT Launcher automatically adapts its paths and runtime for both Steam installations and standalone local executables.',
+      'O AT Launcher adapta automaticamente seus caminhos e execução tanto para jogos da Steam quanto para executáveis locais independentes.',
+      "AT Launcher adapte automatiquement ses chemins et son exécution pour les jeux Steam comme pour les exécutables locaux autonomes.",
+      'AT Launcher passt Pfade und Ausführung automatisch sowohl für Steam-Spiele als auch für eigenständige lokale Programmdateien an.',
+      'AT LauncherはSteamゲームとスタンドアロンのローカル実行ファイルの両方に合わせてパスと実行環境を自動調整します。',
+    ],
+    'AT Launcher detecta automáticamente Steam en el Registro de Windows y tus discos (C:\\, D:\\...) y ejecuta instalaciones locales .exe de forma directa.': [
+      'AT Launcher automatically detects Steam in the Windows Registry and local drives (C:\\, D:\\...) and runs standalone .exe installations directly.',
+      'O AT Launcher detecta automaticamente a Steam no Registro do Windows e em seus discos (C:\\, D:\\...) e executa instalações locais .exe diretamente.',
+      'AT Launcher détecte automatiquement Steam dans le Registre Windows et vos disques (C:\\, D:\\...) et lance directement les exécutables .exe locaux.',
+      'AT Launcher erkennt Steam automatisch in der Windows-Registrierung und auf Laufwerken (C:\\, D:\\...) und startet lokale .exe-Installationen direkt.',
+      'AT LauncherはWindowsレジストリとドライブ (C:\\, D:\\...) からSteamを自動検出し、ローカルの .exe も直接起動します。',
+    ],
+    'Sistema Operativo': ['Operating System', 'Sistema Operacional', "Système d'exploitation", 'Betriebssystem', 'オペレーティングシステム'],
+    'Kernel y Arquitectura': ['Kernel & Architecture', 'Kernel e Arquitetura', 'Noyau et Architecture', 'Kernel & Architektur', 'カーネルとアーキテクチャ'],
+    'Build y Arquitectura': ['Build & Architecture', 'Build e Arquitetura', 'Build et Architecture', 'Build & Architektur', 'ビルドとアーキテクチャ'],
+    'Escritorio y Servidor Gráfico': ['Desktop & Display Server', 'Ambiente Gráfico', 'Bureau et Serveur Graphique', 'Desktop & Display-Server', 'デスクトップ環境'],
+    'Entorno de Escritorio': ['Desktop Environment', 'Ambiente de Área de Trabalho', 'Environnement de Bureau', 'Desktop-Umgebung', 'デスクトップ環境'],
+    'Instalación de Steam': ['Steam Installation', 'Instalação da Steam', 'Installation Steam', 'Steam-Installation', 'Steamのインストール'],
+    'Versiones de Proton detectadas': ['Detected Proton versions', 'Versões do Proton detectadas', 'Versions de Proton détectées', 'Erkannte Proton-Versionen', '検出されたProtonバージョン'],
+    'Modo de ejecución en Windows': ['Windows execution mode', 'Modo de execução no Windows', "Mode d'exécution Windows", 'Windows-Ausführungsmodus', 'Windows実行モード'],
+    'Carpeta de perfiles y prefijos AT Launcher': ['AT Launcher profiles & prefixes folder', 'Pasta de perfis e prefixos do AT Launcher', 'Dossier des profils et préfixes AT Launcher', 'AT Launcher Profil- & Präfix-Ordner', 'AT Launcher プロファイル保存先'],
+    'Carpeta de datos y perfiles (%APPDATA%\\ATLauncher)': ['Data & profiles folder (%APPDATA%\\ATLauncher)', 'Pasta de dados e perfis (%APPDATA%\\ATLauncher)', 'Dossier de données et profils (%APPDATA%\\ATLauncher)', 'Daten- & Profilordner (%APPDATA%\\ATLauncher)', 'データとプロファイルの保存先 (%APPDATA%\\ATLauncher)'],
+    'Diagnóstico de Proton y BepInEx (Juego Actual)': ['Proton & BepInEx Diagnostics (Current Game)', 'Diagnóstico do Proton e BepInEx (Jogo Atual)', 'Diagnostic Proton et BepInEx (Jeu Actuel)', 'Proton- & BepInEx-Diagnose (Aktuelles Spiel)', 'Proton・BepInEx 診断 (現在のゲーム)'],
+    'Diagnóstico de Doorstop y BepInEx (Juego Actual)': ['Doorstop & BepInEx Diagnostics (Current Game)', 'Diagnóstico do Doorstop e BepInEx (Jogo Atual)', 'Diagnostic Doorstop et BepInEx (Jeu Actuel)', 'Doorstop- & BepInEx-Diagnose (Aktuelles Spiel)', 'Doorstop・BepInEx 診断 (現在のゲーム)'],
+    'Verifica que Doorstop (winhttp.dll) y BepInEx estén listos para cargar mods en Linux (incluyendo prefijos aislados de ejecutables locales).': [
+      'Verifies that Doorstop (winhttp.dll) and BepInEx are ready to load mods on Linux (including isolated prefixes for local executables).',
+      'Verifica se o Doorstop (winhttp.dll) e o BepInEx estão prontos para carregar mods no Linux (incluindo prefixos isolados).',
+      'Vérifie que Doorstop (winhttp.dll) et BepInEx sont prêts à charger les mods sous Linux (y compris dans les préfixes isolés).',
+      'Prüft, ob Doorstop (winhttp.dll) und BepInEx bereit sind, Mods unter Linux zu laden (einschließlich isolierter Präfixe).',
+      'Doorstop (winhttp.dll) と BepInEx がLinux上でModを読み込める状態か確認します。',
+    ],
+    'Verifica que Doorstop (winhttp.dll + doorstop_config.ini) y BepInEx estén listos para inyectar mods nativamente en Windows.': [
+      'Verifies that Doorstop (winhttp.dll + doorstop_config.ini) and BepInEx are ready to load mods natively on Windows.',
+      'Verifica se o Doorstop (winhttp.dll + doorstop_config.ini) e o BepInEx estão prontos para carregar mods nativamente no Windows.',
+      'Vérifie que Doorstop (winhttp.dll + doorstop_config.ini) et BepInEx sont prêts à charger les mods nativement sous Windows.',
+      'Prüft, ob Doorstop (winhttp.dll + doorstop_config.ini) und BepInEx bereit sind, Mods nativ unter Windows zu laden.',
+      'Doorstop (winhttp.dll + doorstop_config.ini) と BepInEx がWindowsでネイティブにModを読み込めるか確認します。',
+    ],
+    'Juego y Ejecutable': ['Game & Executable', 'Jogo e Executável', 'Jeu et Exécutable', 'Spiel & Programmdatei', 'ゲームと実行ファイル'],
+    'BepInExPack en perfil activo': ['BepInExPack in active profile', 'BepInExPack no perfil ativo', 'BepInExPack dans le profil actif', 'BepInExPack im aktiven Profil', '有効プロファイルのBepInExPack'],
+    'Override Proton winhttp (user.reg)': ['Proton winhttp override (user.reg)', 'Override Proton winhttp (user.reg)', 'Override Proton winhttp (user.reg)', 'Proton winhttp-Override (user.reg)', 'Proton winhttp オーバーライド (user.reg)'],
+    'Inyector Doorstop nativo (winhttp.dll)': ['Native Doorstop injector (winhttp.dll)', 'Injetor Doorstop nativo (winhttp.dll)', 'Injecteur Doorstop natif (winhttp.dll)', 'Nativer Doorstop-Injektor (winhttp.dll)', 'ネイティブ Doorstop インジェクター (winhttp.dll)'],
+    'Aplicar Fix 1-Click': ['Apply 1-Click Fix', 'Aplicar Fix 1-Click', 'Appliquer Fix 1-Clic', '1-Klick-Fix anwenden', 'ワンクリック修復'],
+    'Desplegar / Reparar 1-Click': ['1-Click Deploy / Repair', 'Implantar / Reparar 1-Click', 'Déployer / Réparer en 1-Clic', '1-Klick Bereitstellen / Reparieren', 'ワンクリック配置 / 修復'],
+    'Quitar': ['Remove', 'Remover', 'Retirer', 'Entfernen', '解除'],
+    'Opciones de lanzamiento e Integración': ['Launch Options & Desktop Integration', 'Opções de Inicialização e Integração', 'Options de lancement et Intégration', 'Startoptionen & Desktop-Integration', '起動オプションとデスクトップ統合'],
+    'AT Launcher aplica automáticamente winhttp=native,builtin. Si lanzas manualmente desde Steam, puedes copiar esta línea:': [
+      'AT Launcher configures winhttp=native,builtin automatically. If you launch manually through Steam, copy this launch option:',
+      'O AT Launcher aplica winhttp=native,builtin automaticamente. Se iniciar manualmente pela Steam, copie esta linha:',
+      'AT Launcher configure automatiquement winhttp=native,builtin. Si vous lancez manuellement depuis Steam, copiez cette ligne :',
+      'AT Launcher setzt winhttp=native,builtin automatisch. Beim manuellen Start über Steam kannst du diese Startoption kopieren:',
+      'AT Launcherは winhttp=native,builtin を自動設定します。Steamから手動起動する場合は以下をコピーしてください:',
+    ],
+    'En Windows, Doorstop (winhttp.dll) carga los mods automáticamente sin requerir parámetros extra. También puedes integrar AT Launcher con Windows:': [
+      'On Windows, Doorstop (winhttp.dll) loads mods automatically without extra Steam parameters. You can also integrate AT Launcher with Windows:',
+      'No Windows, o Doorstop (winhttp.dll) carrega os mods automaticamente sem parâmetros extras. Você também pode integrar o AT Launcher ao Windows:',
+      'Sous Windows, Doorstop (winhttp.dll) charge automatiquement les mods sans paramètres supplémentaires. Vous pouvez aussi intégrer AT Launcher à Windows :',
+      'Unter Windows lädt Doorstop (winhttp.dll) Mods automatisch ohne zusätzliche Parameter. Du kannst AT Launcher auch in Windows integrieren:',
+      'Windowsでは Doorstop (winhttp.dll) が追加引数なしで自動的にModを読み込みます。Windowsへの統合も可能です:',
+    ],
+    'Steam → Propiedades del juego → General → Parámetros de lanzamiento': [
+      'Steam → Game Properties → General → Launch Options',
+      'Steam → Propriedades do jogo → Geral → Opções de inicialização',
+      'Steam → Propriétés du jeu → Général → Options de lancement',
+      'Steam → Spieleigenschaften → Allgemein → Startoptionen',
+      'Steam → ゲームのプロパティ → 一般 → 起動オプション',
+    ],
+    'Integrar con el menú de aplicaciones y enlaces ror2mm://': [
+      'Integrate with desktop app menu & ror2mm:// links',
+      'Integrar ao menu de aplicativos e links ror2mm://',
+      'Intégrer au menu des applications et aux liens ror2mm://',
+      'In Anwendungsmenü & ror2mm://-Links integrieren',
+      'アプリメニューと ror2mm:// リンクに統合',
+    ],
+    "Instala el acceso directo de AT Launcher y habilita el botón 'Install with Mod Manager' de thunderstore.io.": [
+      "Installs the AT Launcher desktop shortcut and enables the 'Install with Mod Manager' button on thunderstore.io.",
+      "Instala o atalho do AT Launcher e habilita o botão 'Install with Mod Manager' do thunderstore.io.",
+      "Installe le raccourci AT Launcher et active le bouton 'Install with Mod Manager' sur thunderstore.io.",
+      "Installiert die AT Launcher-Verknüpfung und aktiviert den Button 'Install with Mod Manager' auf thunderstore.io.",
+      "AT Launcherのショートカットを作成し、thunderstore.io の 'Install with Mod Manager' ボタンを有効にします。",
+    ],
+    'Crear accesos directos en Menú Inicio / Escritorio y asociar enlaces ror2mm://': [
+      'Create Start Menu / Desktop shortcuts & register ror2mm:// links',
+      'Criar atalhos no Menu Iniciar / Área de Trabalho e associar links ror2mm://',
+      'Créer des raccourcis Menu Démarrer / Bureau et associer les liens ror2mm://',
+      'Startmenü- / Desktop-Verknüpfungen erstellen & ror2mm://-Links registrieren',
+      'スタートメニュー / デスクトップにショートカットを作成し ror2mm:// を関連付け',
+    ],
+    'Crea AT Launcher.lnk en tu Menú Inicio y Escritorio con icono nativo y registra ror2mm:// en HKCU (sin permisos de Administrador).': [
+      'Creates AT Launcher.lnk in your Start Menu and Desktop with a native icon and registers ror2mm:// under HKCU (no Administrator rights required).',
+      'Cria AT Launcher.lnk no Menu Iniciar e Área de Trabalho com ícone nativo e registra ror2mm:// em HKCU (sem exigir Administrador).',
+      'Crée AT Launcher.lnk dans le Menu Démarrer et sur le Bureau avec une icône native et enregistre ror2mm:// dans HKCU (sans droits Administrateur).',
+      'Erstellt AT Launcher.lnk im Startmenü und auf dem Desktop mit nativem Icon und registriert ror2mm:// unter HKCU (ohne Administratorrechte).',
+      '管理者権限なしでスタートメニューとデスクトップに AT Launcher.lnk を作成し、HKCU に ror2mm:// を登録します。',
+    ],
+    'Copiar': ['Copy', 'Copiar', 'Copier', 'Kopieren', 'コピー'],
+    'Instalar integración': ['Install integration', 'Instalar integração', "Installer l'intégration", 'Integration installieren', '統合をインストール'],
+
+    // Settings View
+    'Ajustes y Compartir Perfil': ['Settings & Profile Sharing', 'Ajustes e Compartilhamento de Perfil', 'Paramètres et Partage de Profil', 'Einstellungen & Profil teilen', '設定とプロファイル共有'],
+    'Quitar de biblioteca': ['Remove from library', 'Remover da biblioteca', 'Retirer de la bibliothèque', 'Aus Bibliothek entfernen', 'ライブラリから削除'],
+    'Compartir e Importar Perfil (100% compatible con r2modman)': ['Share & Import Profile (100% r2modman compatible)', 'Compartilhar e Importar Perfil (100% compatível com r2modman)', 'Partager et Importer un Profil (100% compatible r2modman)', 'Profil teilen & importieren (100% r2modman-kompatibel)', 'プロファイルの共有・インポート (r2modman 100%互換)'],
+    'Los códigos y archivos .r2z funcionan entre AT Launcher (Linux) y r2modman (Windows/Linux).': [
+      'Profile codes and .r2z archives work seamlessly between AT Launcher (Linux/Windows) and r2modman.',
+      'Os códigos e arquivos .r2z funcionam perfeitamente entre o AT Launcher e o r2modman.',
+      'Les codes et fichiers .r2z fonctionnent entre AT Launcher et r2modman.',
+      'Profilcodes und .r2z-Archive funktionieren nahtlos zwischen AT Launcher und r2modman.',
+      'プロファイルコードと .r2z ファイルは AT Launcher と r2modman 間で完全に互換性があります。',
+    ],
+    'Los códigos y archivos .r2z son 100% compatibles entre AT Launcher (Windows/Linux) y r2modman.': [
+      'Profile codes and .r2z archives are 100% compatible between AT Launcher (Windows/Linux) and r2modman.',
+      'Os códigos e arquivos .r2z são 100% compatíveis entre o AT Launcher (Windows/Linux) e o r2modman.',
+      'Les codes et fichiers .r2z sont 100 % compatibles entre AT Launcher (Windows/Linux) et r2modman.',
+      'Profilcodes und .r2z-Archive sind zu 100 % kompatibel zwischen AT Launcher (Windows/Linux) und r2modman.',
+      'プロファイルコードと .r2z ファイルは AT Launcher (Windows/Linux) と r2modman 間で100%互換です。',
+    ],
+    'Exportar perfil como código de Thunderstore': ['Export profile as Thunderstore code', 'Exportar perfil como código do Thunderstore', 'Exporter le profil en code Thunderstore', 'Profil als Thunderstore-Code exportieren', 'Thunderstoreコードとしてエクスポート'],
+    'Sube tu lista de mods y configuraciones y genera un código compatible.': [
+      'Uploads your mod list and config files to generate a shareable profile code.',
+      'Envia sua lista de mods e configurações e gera um código compartilhável.',
+      'Envoie votre liste de mods et configurations pour générer un code partageable.',
+      'Lädt deine Mod-Liste und Konfigurationen hoch und erstellt einen teilbaren Code.',
+      'Modリストと設定をアップロードして共有コードを生成します。',
+    ],
+    'Generar código': ['Generate code', 'Gerar código', 'Générer un code', 'Code generieren', 'コードを生成'],
+    'Exportar perfil como archivo (.r2z)': ['Export profile as (.r2z) file', 'Exportar perfil como arquivo (.r2z)', 'Exporter le profil en fichier (.r2z)', 'Profil als (.r2z)-Datei exportieren', 'ファイル (.r2z) としてエクスポート'],
+    'Guarda una copia local con mods y archivos de BepInEx/config.': [
+      'Saves a local backup archive containing your mods and BepInEx/config files.',
+      'Salva uma cópia local com seus mods e arquivos de BepInEx/config.',
+      'Enregistre une copie locale avec vos mods et fichiers BepInEx/config.',
+      'Speichert eine lokale Sicherung mit deinen Mods und BepInEx/config-Dateien.',
+      'Modと BepInEx/config ファイルを含むローカルバックアップを保存します。',
+    ],
+    'Guardar .r2z': ['Save .r2z', 'Salvar .r2z', 'Enregistrer .r2z', '.r2z speichern', '.r2z を保存'],
+    'Importar perfil desde código r2modman (ej. 0192a3b4-...)': [
+      'Import profile from r2modman code (e.g. 0192a3b4-...)',
+      'Importar perfil a partir de código r2modman (ex. 0192a3b4-...)',
+      'Importer un profil depuis un code r2modman (ex. 0192a3b4-...)',
+      'Profil über r2modman-Code importieren (z.B. 0192a3b4-...)',
+      'r2modmanコードからプロファイルをインポート (例: 0192a3b4-...)',
+    ],
+    'Código de perfil (ej. 0192a3b4-...)': [
+      'Profile code (e.g. 0192a3b4-...)',
+      'Código do perfil (ex. 0192a3b4-...)',
+      'Code de profil (ex. 0192a3b4-...)',
+      'Profilcode (z.B. 0192a3b4-...)',
+      'プロファイルコード (例: 0192a3b4-...)',
+    ],
+    'Compatible con r2modman en Windows o Linux': [
+      'Compatible with r2modman on Windows and Linux',
+      'Compatível com r2modman no Windows ou Linux',
+      'Compatible avec r2modman sous Windows ou Linux',
+      'Kompatibel mit r2modman unter Windows und Linux',
+      'Windows / Linux の r2modman と互換',
+    ],
+    'Importar': ['Import', 'Importar', 'Importer', 'Importieren', 'インポート'],
+    'Importar perfil desde archivo (.r2z)': ['Import profile from (.r2z) file', 'Importar perfil de arquivo (.r2z)', 'Importer un profil depuis un fichier (.r2z)', 'Profil aus (.r2z)-Datei importieren', 'ファイル (.r2z) からインポート'],
+    'Importar desde archivo local (.r2z)': ['Import from local (.r2z) file', 'Importar de arquivo local (.r2z)', 'Importer depuis un fichier local (.r2z)', 'Aus lokaler (.r2z)-Datei importieren', 'ローカル (.r2z) ファイルからインポート'],
+    'Importar perfil (compatible con r2modman)': ['Import profile (r2modman compatible)', 'Importar perfil (compatível com r2modman)', 'Importer un profil (compatible r2modman)', 'Profil importieren (r2modman-kompatibel)', 'プロファイルをインポート (r2modman互換)'],
+    'Pega un código de Thunderstore / r2modman o importa un archivo .r2z.': [
+      'Paste a Thunderstore / r2modman code or import a .r2z archive.',
+      'Cole um código do Thunderstore / r2modman ou importe um arquivo .r2z.',
+      'Collez un code Thunderstore / r2modman ou importez un fichier .r2z.',
+      'Füge einen Thunderstore- / r2modman-Code ein oder importiere eine .r2z-Datei.',
+      'Thunderstore / r2modman コードを貼り付けるか .r2z ファイルをインポートします。',
+    ],
+    'Crea un nuevo perfil a partir de un paquete .r2z.': [
+      'Creates a new profile from a .r2z package.',
+      'Cria um novo perfil a partir de um pacote .r2z.',
+      'Crée un nouveau profil à partir d’un paquet .r2z.',
+      'Erstellt ein neues Profil aus einem .r2z-Paket.',
+      '.r2z パッケージから新しいプロファイルを作成します。',
+    ],
+    'Abrir .r2z': ['Open .r2z', 'Abrir .r2z', 'Ouvrir .r2z', '.r2z öffnen', '.r2z を開く'],
+    'Opciones de Lanzamiento (Linux / Steam / Proton / Local)': [
+      'Launch Options (Linux / Steam / Proton / Local)',
+      'Opções de Inicialização (Linux / Steam / Proton / Local)',
+      'Options de Lancement (Linux / Steam / Proton / Local)',
+      'Startoptionen (Linux / Steam / Proton / Lokal)',
+      '起動オプション (Linux / Steam / Proton / ローカル)',
+    ],
+    'Opciones de Lanzamiento (Windows / Steam / .exe Directo)': [
+      'Launch Options (Windows / Steam / Direct .exe)',
+      'Opções de Inicialização (Windows / Steam / .exe Direto)',
+      'Options de Lancement (Windows / Steam / .exe Direct)',
+      'Startoptionen (Windows / Steam / Direkt .exe)',
+      '起動オプション (Windows / Steam / .exe 直接起動)',
+    ],
+    'Controla cómo AT Launcher inyecta BepInEx/Doorstop y ejecuta el juego.': [
+      'Controls how AT Launcher configures BepInEx/Doorstop and launches the game.',
+      'Controla como o AT Launcher configura o BepInEx/Doorstop e inicia o jogo.',
+      'Contrôle la façon dont AT Launcher configure BepInEx/Doorstop et lance le jeu.',
+      'Steuert, wie AT Launcher BepInEx/Doorstop einrichtet und das Spiel startet.',
+      'AT Launcherが BepInEx/Doorstop を構成してゲームを起動する方法を設定します。',
+    ],
+    'Modo de lanzamiento': ['Launch mode', 'Modo de inicialização', 'Mode de lancement', 'Startmodus', '起動モード'],
+    'Steam Híbrido evita avisos de parámetros; los ejecutables locales independientes se inician directamente con Proton o binario nativo.': [
+      'Steam Hybrid avoids launch-parameter warnings; standalone local executables run directly via Proton or native binary.',
+      'O modo Steam Híbrido evita avisos de parâmetros; executáveis locais independentes iniciam diretamente via Proton ou binário nativo.',
+      'Steam Hybride évite les avertissements de paramètres ; les exécutables locaux autonomes se lancent directement via Proton ou en natif.',
+      'Steam Hybrid vermeidet Startparameter-Warnungen; lokale Programmdateien starten direkt über Proton oder nativ.',
+      'Steamハイブリッドは起動引数の警告を回避します。ローカル実行ファイルはProtonまたはネイティブで直接起動します。',
+    ],
+    'Steam Híbrido evita avisos de parámetros en Steam; las instalaciones locales ejecutan su .exe directamente.': [
+      'Steam Hybrid avoids launch-parameter warnings in Steam; local installations run their .exe directly.',
+      'O modo Steam Híbrido evita avisos de parâmetros na Steam; instalações locais executam o .exe diretamente.',
+      'Steam Hybride évite les avertissements dans Steam ; les installations locales exécutent directement leur .exe.',
+      'Steam Hybrid vermeidet Warnungen in Steam; lokale Installationen starten ihre .exe direkt.',
+      'SteamハイブリッドはSteamの警告を回避し、ローカル環境では .exe を直接実行します。',
+    ],
+    'Steam Híbrido (Recomendado)': ['Steam Hybrid (Recommended)', 'Steam Híbrido (Recomendado)', 'Steam Hybride (Recommandé)', 'Steam Hybrid (Empfohlen)', 'Steam ハイブリッド (推奨)'],
+    'Steam Directo': ['Steam Direct', 'Steam Direto', 'Steam Direct', 'Steam Direkt', 'Steam ダイレクト'],
+    'Ejecutable Proton / Directo': ['Direct Proton / Executable', 'Executável Proton / Direto', 'Exécutable Proton / Direct', 'Proton / Direkt ausführbar', 'Proton / 直接実行'],
+    'Directo Proton / Nativo (Local)': ['Direct Proton / Native (Local)', 'Proton Direto / Nativo (Local)', 'Proton Direct / Natif (Local)', 'Direkt Proton / Nativ (Lokal)', 'Proton / ネイティブ直接起動 (ローカル)'],
+    'Ejecutable .exe Directo': ['Direct .exe Executable', 'Executável .exe Direto', 'Exécutable .exe Direct', 'Direkte .exe-Ausführung', '.exe 直接実行'],
+    'Directo .exe (Local)': ['Direct .exe (Local)', 'Direto .exe (Local)', 'Direct .exe (Local)', 'Direkt .exe (Lokal)', '.exe 直接起動 (ローカル)'],
+    'Versión de Proton preferida (ejecución directa / juegos locales)': [
+      'Preferred Proton version (direct execution / local games)',
+      'Versão preferida do Proton (execução direta / jogos locais)',
+      'Version de Proton préférée (exécution directe / jeux locaux)',
+      'Bevorzugte Proton-Version (Direktstart / lokale Spiele)',
+      '優先するProtonバージョン (直接実行 / ローカルゲーム)',
+    ],
+    'Selecciona qué versión de Proton usar al lanzar ejecutables .exe sin pasar por Steam.': [
+      'Choose which Proton build to use when running standalone .exe executables directly.',
+      'Selecione qual versão do Proton usar ao iniciar executáveis .exe diretamente.',
+      'Choisissez quelle version de Proton utiliser pour lancer directement des exécutables .exe.',
+      'Wähle die Proton-Version für den direkten Start eigenständiger .exe-Dateien.',
+      '.exe ファイルを直接実行する際に使用するProtonバージョンを選択します。',
+    ],
+    'Configurar automáticamente winhttp=native,builtin en Proton': ['Auto-configure winhttp=native,builtin in Proton', 'Configurar automaticamente winhttp=native,builtin no Proton', 'Configurer automatiquement winhttp=native,builtin dans Proton', 'winhttp=native,builtin automatisch in Proton setzen', 'Protonの winhttp=native,builtin を自動設定'],
+    'Aplica el DLL override en pfx/user.reg para que Proton cargue Doorstop sin pasos manuales.': [
+      'Writes the DLL override in pfx/user.reg so Proton loads Doorstop without manual setup.',
+      'Aplica o override de DLL em pfx/user.reg para que o Proton carregue o Doorstop automaticamente.',
+      'Applique l’override DLL dans pfx/user.reg pour que Proton charge Doorstop automatiquement.',
+      'Setzt den DLL-Override in pfx/user.reg, damit Proton Doorstop ohne manuelle Schritte lädt.',
+      'pfx/user.reg にDLLオーバーライドを設定し、Protonが自動でDoorstopを読み込むようにします。',
+    ],
+    'Mostrar consola externa de BepInEx (Wine)': ['Show external BepInEx console (Wine)', 'Mostrar console externo do BepInEx (Wine)', 'Afficher la console externe BepInEx (Wine)', 'Externe BepInEx-Konsole anzeigen (Wine)', 'BepInExの外部コンソールを表示 (Wine)'],
+    'Mostrar consola externa de BepInEx (CMD)': ['Show external BepInEx console (CMD)', 'Mostrar console externo do BepInEx (CMD)', 'Afficher la console externe BepInEx (CMD)', 'Externe BepInEx-Konsole anzeigen (CMD)', 'BepInExの外部コンソールを表示 (CMD)'],
+    'Oculta por defecto en Linux/Wayland para evitar pantallas negras, pérdida de foco o cierre accidental al cargar paquetes grandes (los registros siguen activos en Logs).': [
+      'Hidden by default on Linux/Wayland to prevent black screens, focus loss, or accidental closes on large modpacks (live logs remain available in Logs).',
+      'Oculto por padrão no Linux/Wayland para evitar telas pretas, perda de foco ou fechamento acidental (os registros continuam ativos em Logs).',
+      'Masquée par défaut sous Linux/Wayland pour éviter les écrans noirs, pertes de focus ou fermetures accidentelles (les journaux restent actifs dans Journaux).',
+      'Unter Linux/Wayland standardmäßig ausgeblendet, um schwarze Bildschirme oder Fokusverlust zu vermeiden (Protokolle bleiben unter Protokolle aktiv).',
+      'Linux/Waylandでの暗転やフォーカス喪失を防ぐため既定で非表示です（ログは「ログ」画面で確認できます）。',
+    ],
+    'Oculta por defecto para iniciar limpio y evitar cierres accidentales al cargar paquetes grandes (los registros siguen activos en Logs).': [
+      'Hidden by default for a clean startup and to prevent accidental console closes on large modpacks (live logs remain available in Logs).',
+      'Oculto por padrão para iniciar limpo e evitar fechamentos acidentais (os registros continuam ativos em Logs).',
+      'Masquée par défaut pour un démarrage propre et éviter les fermetures accidentelles (les journaux restent actifs dans Journaux).',
+      'Standardmäßig ausgeblendet für einen sauberen Start ohne versehentliches Schließen (Protokolle bleiben aktiv).',
+      'クリーンな起動と誤終了防止のため既定で非表示です（ログは「ログ」画面で確認できます）。',
+    ],
+    'Parámetros adicionales de lanzamiento (ej. -skipintro -windowed)': [
+      'Extra launch arguments (e.g. -skipintro -windowed)',
+      'Parâmetros adicionais de inicialização (ex. -skipintro -windowed)',
+      'Arguments de lancement supplémentaires (ex. -skipintro -windowed)',
+      'Zusätzliche Startparameter (z.B. -skipintro -windowed)',
+      '追加の起動引数 (例: -skipintro -windowed)',
+    ],
+    'Slug de comunidad Thunderstore vinculada (ej. lethal-company, valheim)': [
+      'Linked Thunderstore community slug (e.g. lethal-company, valheim)',
+      'Slug da comunidade Thunderstore vinculada (ex. lethal-company, valheim)',
+      'Slug de la communauté Thunderstore liée (ex. lethal-company, valheim)',
+      'Verknüpfter Thunderstore-Community-Slug (z.B. lethal-company, valheim)',
+      '連携するThunderstoreコミュニティスラッグ (例: lethal-company, valheim)',
+    ],
+    'Guardar': ['Save', 'Salvar', 'Enregistrer', 'Speichern', '保存'],
+    'Vincular Mods': ['Link Mods', 'Vincular Mods', 'Lier les Mods', 'Mods verknüpfen', 'Mod連携'],
+    'Carpetas, Ejecutable y Portadas': ['Folders, Executable & Covers', 'Pastas, Executável e Capas', 'Dossiers, Exécutable et Jaquettes', 'Ordner, Programmdatei & Cover', 'フォルダ・実行ファイル・カバー'],
+    'Rutas del juego actual y personalización de portada 3:4 y banner 16:9.': [
+      'Current game paths and custom 3:4 cover & 16:9 banner artwork.',
+      'Caminhos do jogo atual e personalização da capa 3:4 e banner 16:9.',
+      'Chemins du jeu actuel et personnalisation de la jaquette 3:4 et bannière 16:9.',
+      'Pfade des aktuellen Spiels sowie Anpassung von 3:4-Cover und 16:9-Banner.',
+      '現在のゲームパスおよび 3:4 カバー・16:9 バナーのカスタマイズ。',
+    ],
+    'Carpeta del juego': ['Game folder', 'Pasta do jogo', 'Dossier du jeu', 'Spielordner', 'ゲームフォルダ'],
+    'Abrir carpeta del juego': ['Open game folder', 'Abrir pasta do jogo', 'Ouvrir le dossier du jeu', 'Spielordner öffnen', 'ゲームフォルダを開く'],
+    'Cambiar': ['Change', 'Alterar', 'Modifier', 'Ändern', '変更'],
+    'Ejecutable del juego (.exe / binario Linux)': ['Game executable (.exe / Linux binary)', 'Executável do jogo (.exe / binário Linux)', 'Exécutable du jeu (.exe / binaire Linux)', 'Spiel-Programmdatei (.exe / Linux-Binary)', 'ゲーム実行ファイル (.exe / Linuxバイナリ)'],
+    'Ejecutable del juego (.exe)': ['Game executable (.exe)', 'Executável do jogo (.exe)', 'Exécutable du jeu (.exe)', 'Spiel-Programmdatei (.exe)', 'ゲーム実行ファイル (.exe)'],
+    'Elegir ejecutable': ['Choose executable', 'Escolher executável', "Choisir l'exécutable", 'Programmdatei wählen', '実行ファイルを選択'],
+    'Elegir archivo .exe': ['Choose .exe file', 'Escolher arquivo .exe', 'Choisir un fichier .exe', '.exe-Datei wählen', '.exe ファイルを選択'],
+    'Portada 3:4 y Banner promocional 16:9': ['3:4 Cover & 16:9 Hero Banner', 'Capa 3:4 e Banner 16:9', 'Jaquette 3:4 et Bannière 16:9', '3:4-Cover & 16:9-Banner', '3:4 カバーと 16:9 バナー'],
+    'Extraídos automáticamente o personalizables con cualquier imagen local.': [
+      'Extracted automatically or customizable with any local image.',
+      'Extraídos automaticamente ou personalizáveis com qualquer imagem local.',
+      'Extraits automatiquement ou personnalisables avec une image locale.',
+      'Automatisch extrahiert oder mit jedem lokalen Bild anpassbar.',
+      '自動取得、または任意のローカル画像でカスタマイズ可能です。',
+    ],
+    'Carpeta del perfil activo': ['Active profile folder', 'Pasta do perfil ativo', 'Dossier du profil actif', 'Ordner des aktiven Profils', '有効プロファイルのフォルダ'],
+    'Abrir carpeta del perfil activo': ['Open active profile folder', 'Abrir pasta do perfil ativo', 'Ouvrir le dossier du profil actif', 'Ordner des aktiven Profils öffnen', '有効プロファイルのフォルダを開く'],
+    'Ruta del ejecutable de Steam': ['Steam executable path', 'Caminho do executável da Steam', "Chemin de l'exécutable Steam", 'Pfad zur Steam-Programmdatei', 'Steam実行ファイルのパス'],
+    'Mantenimiento y Limpieza': ['Maintenance & Cleanup', 'Manutenção e Limpeza', 'Maintenance et Nettoyage', 'Wartung & Bereinigung', 'メンテナンスとクリーンアップ'],
+    'Limpiar Doorstop de la carpeta del juego': ['Clean Doorstop from game folder', 'Limpar Doorstop da pasta do jogo', 'Nettoyer Doorstop du dossier du jeu', 'Doorstop aus Spielordner entfernen', 'ゲームフォルダからDoorstopを除去'],
+    'Elimina winhttp.dll y doorstop_config.ini desplegados por AT Launcher, dejando el juego 100% vanilla.': [
+      'Removes winhttp.dll and doorstop_config.ini deployed by AT Launcher, leaving the game folder 100% vanilla.',
+      'Remove winhttp.dll e doorstop_config.ini implantados pelo AT Launcher, deixando o jogo 100% vanilla.',
+      'Supprime winhttp.dll et doorstop_config.ini déployés par AT Launcher, laissant le jeu 100 % vanilla.',
+      'Entfernt von AT Launcher bereitgestellte winhttp.dll und doorstop_config.ini (100 % Vanilla).',
+      'AT Launcherが配置した winhttp.dll と doorstop_config.ini を削除し、100%バニラ状態に戻します。',
+    ],
+    'Limpiar carpeta': ['Clean folder', 'Limpar pasta', 'Nettoyer le dossier', 'Ordner bereinigen', 'フォルダを掃除'],
+    'Vaciar caché de descargas e iconos': ['Clear download & icon cache', 'Limpar cache de downloads e ícones', 'Vider le cache des téléchargements et icônes', 'Download- & Icon-Cache leeren', 'ダウンロードとアイコンのキャッシュを削除'],
+    'Libera espacio borrando los .zip en caché y listas de Thunderstore (no borra tus mods instalados).': [
+      'Frees disk space by removing cached .zip archives and catalog lists (keeps all installed mods intact).',
+      'Libera espaço apagando arquivos .zip em cache e listas do Thunderstore (não apaga seus mods instalados).',
+      'Libère de l’espace en supprimant les .zip en cache et listes Thunderstore (conserve vos mods installés).',
+      'Gibt Speicherplatz frei durch Löschen zwischengespeicherter .zip-Dateien (installierte Mods bleiben erhalten).',
+      'キャッシュされた .zip とカタログ一覧を削除して空き容量を確保します（導入済みModは消えません）。',
+    ],
+    'Vaciar caché': ['Clear cache', 'Limpar cache', 'Vider le cache', 'Cache leeren', 'キャッシュ削除'],
+
+    // Add Game Modal
+    'Cerrar modal': ['Close modal', 'Fechar janela', 'Fermer la fenêtre', 'Fenster schließen', '閉じる'],
+    'Añadir juego a Biblioteca': ['Add game to Library', 'Adicionar jogo à Biblioteca', 'Ajouter un jeu à la Bibliothèque', 'Spiel zur Bibliothek hinzufügen', 'ライブラリにゲームを追加'],
+    'Juego Local / Ejecutable': ['Local Game / Executable', 'Jogo Local / Executável', 'Jeu Local / Exécutable', 'Lokales Spiel / Programmdatei', 'ローカルゲーム / 実行ファイル'],
+    'Catálogo Steam / Thunderstore': ['Steam / Thunderstore Catalog', 'Catálogo Steam / Thunderstore', 'Catalogue Steam / Thunderstore', 'Steam- / Thunderstore-Katalog', 'Steam / Thunderstore カタログ'],
+    'Ejecutable o carpeta del juego (.exe o Linux nativo)': [
+      'Game executable or folder (.exe or native Linux binary)',
+      'Executável ou pasta do jogo (.exe ou Linux nativo)',
+      'Exécutable ou dossier du jeu (.exe ou binaire Linux natif)',
+      'Programmdatei oder Spielordner (.exe oder natives Linux-Binary)',
+      'ゲームの実行ファイルまたはフォルダ (.exe または Linuxネイティブ)',
+    ],
+    'Ejecutable (.exe) o carpeta del juego en Windows': [
+      'Windows game executable (.exe) or installation folder',
+      'Executável (.exe) ou pasta do jogo no Windows',
+      'Exécutable (.exe) ou dossier du jeu sous Windows',
+      'Windows-Programmdatei (.exe) oder Spielordner',
+      'Windowsのゲーム実行ファイル (.exe) またはフォルダ',
+    ],
+    'C:\\Juegos\\MiJuego\\Game.exe o carpeta del juego': [
+      'C:\\Games\\MyGame\\Game.exe or game folder',
+      'C:\\Jogos\\MeuJogo\\Game.exe ou pasta do jogo',
+      'C:\\Jeux\\MonJeu\\Game.exe ou dossier du jeu',
+      'C:\\Spiele\\MeinSpiel\\Game.exe oder Spielordner',
+      'C:\\Games\\MyGame\\Game.exe またはゲームフォルダ',
+    ],
+    'Ejecuta instalaciones portables, independientes o locales directamente mediante Proton o binario nativo con soporte completo de mods BepInEx/Thunderstore y portadas automáticas.': [
+      'Run standalone, portable, or custom local installations directly via Proton or native Linux binary with full BepInEx/Thunderstore mod support and automatic cover art.',
+      'Execute instalações portáteis, independentes ou locais diretamente via Proton ou binário nativo com suporte completo a mods BepInEx/Thunderstore e capas automáticas.',
+      'Lancez des installations portables, autonomes ou locales directement via Proton ou binaire natif avec support complet des mods BepInEx/Thunderstore et jaquettes automatiques.',
+      'Starte portable oder lokale Installationen direkt über Proton oder nativ unter Linux mit voller BepInEx/Thunderstore-Mod-Unterstützung und automatischen Covern.',
+      'ポータブル版やローカルのゲームをProtonまたはネイティブバイナリで直接起動し、BepInEx/ThunderstoreのModと自動カバー取得を利用できます。',
+    ],
+    'Añade cualquier instalación portable o ejecutable local (.exe) con soporte completo de mods BepInEx/Thunderstore y extracción automática de portadas.': [
+      'Add any standalone, portable, or custom local executable (.exe) with full BepInEx/Thunderstore mod support and automatic cover extraction.',
+      'Adicione qualquer instalação portátil ou executável local (.exe) com suporte completo a mods BepInEx/Thunderstore e extração automática de capas.',
+      'Ajoutez toute installation portable ou exécutable local (.exe) avec support complet des mods BepInEx/Thunderstore et extraction automatique des jaquettes.',
+      'Füge jede portable Installation oder lokale .exe-Datei mit voller BepInEx/Thunderstore-Mod-Unterstützung und automatischer Cover-Extraktion hinzu.',
+      'ポータブル版やローカルの .exe を追加し、BepInEx/ThunderstoreのModと自動カバー取得を利用できます。',
+    ],
+    'Elegir .exe / binario': ['Choose .exe / binary', 'Escolher .exe / binário', 'Choisir .exe / binaire', '.exe / Binärdatei wählen', '.exe / バイナリを選択'],
+    'Elegir .exe': ['Choose .exe', 'Escolher .exe', 'Choisir .exe', '.exe wählen', '.exe を選択'],
+    'Carpeta': ['Folder', 'Pasta', 'Dossier', 'Ordner', 'フォルダ'],
+    'Buscar comunidad en Thunderstore': ['Search community on Thunderstore', 'Buscar comunidade no Thunderstore', 'Rechercher une communauté Thunderstore', 'Community auf Thunderstore suchen', 'Thunderstoreのコミュニティを検索'],
+    'Ej. lethal-company, riskofrain2, valheim, balatro...': [
+      'e.g. lethal-company, riskofrain2, valheim, balatro...',
+      'Ex. lethal-company, riskofrain2, valheim, balatro...',
+      'Ex. lethal-company, riskofrain2, valheim, balatro...',
+      'z.B. lethal-company, riskofrain2, valheim, balatro...',
+      '例: lethal-company, riskofrain2, valheim, balatro...',
+    ],
+    'Encuentra cualquier juego en thunderstore.io o haz clic en uno popular para rellenar sus datos y portada automáticamente.': [
+      'Find any game on thunderstore.io or click a popular community chip to auto-fill its metadata and cover art.',
+      'Encontre qualquer jogo no thunderstore.io ou clique em um popular para preencher seus dados e capa automaticamente.',
+      'Trouvez un jeu sur thunderstore.io ou cliquez sur un jeu populaire pour remplir automatiquement ses infos et sa jaquette.',
+      'Suche ein Spiel auf thunderstore.io oder klicke auf einen Vorschlag, um Daten und Cover automatisch auszufüllen.',
+      'thunderstore.io でゲームを検索するか人気タイトルをクリックして情報とカバーを自動入力します。',
+    ],
+    'Buscar': ['Search', 'Buscar', 'Rechercher', 'Suchen', '検索'],
+    'Vista previa Portada 3:4': ['3:4 Cover Preview', 'Prévia da Capa 3:4', 'Aperçu Jaquette 3:4', '3:4 Cover-Vorschau', '3:4 カバープレビュー'],
+    'Local • Proton': ['Local • Proton', 'Local • Proton', 'Local • Proton', 'Lokal • Proton', 'ローカル • Proton'],
+    'Local • Win64': ['Local • Win64', 'Local • Win64', 'Local • Win64', 'Lokal • Win64', 'ローカル • Win64'],
+    'Portada personalizada': ['Custom cover', 'Capa personalizada', 'Jaquette personnalisée', 'Eigenes Cover', 'カスタムカバー'],
+    'Datos del juego': ['Game details', 'Dados do jogo', 'Données du jeu', 'Spieldaten', 'ゲーム情報'],
+    'Nombre visible (ej. Lethal Company)': ['Display name (e.g. Lethal Company)', 'Nome visível (ex. Lethal Company)', 'Nom affiché (ex. Lethal Company)', 'Anzeigename (z.B. Lethal Company)', '表示名 (例: Lethal Company)'],
+    'Slug de Thunderstore para mods (opcional, ej. lethal-company)': [
+      'Thunderstore community slug for mods (optional, e.g. lethal-company)',
+      'Slug do Thunderstore para mods (opcional, ex. lethal-company)',
+      'Slug Thunderstore pour les mods (optionnel, ex. lethal-company)',
+      'Thunderstore-Slug für Mods (optional, z.B. lethal-company)',
+      'Mod用のThunderstoreスラッグ (任意、例: lethal-company)',
+    ],
+    'ID de Steam para extraer portada oficial (automático)': [
+      'Steam AppID for official cover extraction (auto-filled)',
+      'ID da Steam para extrair capa oficial (automático)',
+      'ID Steam pour extraire la jaquette officielle (auto)',
+      'Steam-AppID für offizielles Cover (automatisch)',
+      '公式カバー取得用のSteam AppID (自動入力)',
+    ],
+    'Ejecutar con': ['Run with', 'Executar com', 'Exécuter avec', 'Ausführen mit', '実行環境'],
+    '✓ Prefijo Proton aislado automático • Ejecución directa • Portada 3:4 y Banner 16:9 automáticos': [
+      '✓ Automatic isolated Proton prefix • Direct execution • Auto 3:4 Cover & 16:9 Banner',
+      '✓ Prefixo Proton isolado automático • Execução direta • Capa 3:4 e Banner 16:9 automáticos',
+      '✓ Préfixe Proton isolé automatique • Exécution directe • Jaquette 3:4 et Bannière 16:9 auto',
+      '✓ Automatisches isoliertes Proton-Präfix • Direktstart • Auto 3:4-Cover & 16:9-Banner',
+      '✓ 自動分離Protonプレフィックス • 直接起動 • 3:4カバーと16:9バナー自動取得',
+    ],
+    '✓ Ejecución directa nativa (.exe) • Portada 3:4 y Banner 16:9 automáticos': [
+      '✓ Direct native (.exe) execution • Automatic 3:4 Cover & 16:9 Banner',
+      '✓ Execução direta nativa (.exe) • Capa 3:4 e Banner 16:9 automáticos',
+      '✓ Exécution directe native (.exe) • Jaquette 3:4 et Bannière 16:9 automatiques',
+      '✓ Direkte native (.exe)-Ausführung • Automatisches 3:4-Cover & 16:9-Banner',
+      '✓ ネイティブ (.exe) 直接起動 • 3:4カバーと16:9バナー自動取得',
+    ],
+    '✓ Conecta cualquier comunidad de Thunderstore con su portada oficial 3:4 y banner 16:9': [
+      '✓ Links any Thunderstore community with its official 3:4 cover and 16:9 banner',
+      '✓ Conecta qualquer comunidade do Thunderstore com sua capa oficial 3:4 e banner 16:9',
+      '✓ Relie toute communauté Thunderstore avec sa jaquette officielle 3:4 et bannière 16:9',
+      '✓ Verknüpft jede Thunderstore-Community mit offiziellem 3:4-Cover und 16:9-Banner',
+      '✓ 任意のThunderstoreコミュニティを公式 3:4 カバーおよび 16:9 バナーと連携します',
+    ],
+    'Guardar y Añadir Juego': ['Save & Add Game', 'Salvar e Adicionar Jogo', 'Enregistrer et Ajouter', 'Speichern & Hinzufügen', '保存して追加'],
+
+    // Profiles Modal
+    'Cerrar perfiles': ['Close profiles', 'Fechar perfis', 'Fermer les profils', 'Profile schließen', 'プロファイルを閉じる'],
+    'Perfiles disponibles': ['Available profiles', 'Perfis disponíveis', 'Profils disponibles', 'Verfügbare Profile', '利用可能なプロファイル'],
+    'Cada perfil tiene sus propios mods y archivos de configuración aislados.': [
+      'Each profile has its own isolated mods and configuration files.',
+      'Cada perfil possui seus próprios mods e arquivos de configuração isolados.',
+      'Chaque profil possède ses propres mods et fichiers de configuration isolés.',
+      'Jedes Profil hat seine eigenen isolierten Mods und Konfigurationsdateien.',
+      '各プロファイルは独立したModと設定ファイルを持ちます。',
+    ],
+    'Crear nuevo perfil': ['Create new profile', 'Criar novo perfil', 'Créer un nouveau profil', 'Neues Profil erstellen', '新規プロファイル作成'],
+    'Nombre del nuevo perfil': ['New profile name', 'Nome do novo perfil', 'Nom du nouveau profil', 'Name des neuen Profils', '新しいプロファイル名'],
+    'Crear': ['Create', 'Criar', 'Créer', 'Erstellen', '作成'],
+    'Importar código': ['Import code', 'Importar código', 'Importer le code', 'Code importieren', 'コードをインポート'],
+    'Seleccionar .r2z': ['Select .r2z', 'Selecionar .r2z', 'Sélectionner .r2z', '.r2z auswählen', '.r2z を選択'],
+    'Perfil activo actual': ['Current active profile', 'Perfil ativo atual', 'Profil actif actuel', 'Aktuelles aktives Profil', '現在有効なプロファイル'],
+    'Perfil aislado': ['Isolated profile', 'Perfil isolado', 'Profil isolé', 'Isoliertes Profil', '独立プロファイル'],
+    'ACTIVO': ['ACTIVE', 'ATIVO', 'ACTIF', 'AKTIV', '有効'],
+    'PENDIENTE': ['PENDING', 'PENDENTE', 'EN ATTENTE', 'AUSSTEHEND', '未設定'],
+    'Usar': ['Use', 'Usar', 'Utiliser', 'Nutzen', '使用'],
+
+    // Info Modal & Language Selector
+    'Cerrar información': ['Close about dialog', 'Fechar informações', 'Fermer les informations', 'Info schließen', '情報を閉じる'],
+    'Cerrar notificación': ['Dismiss notification', 'Fechar notificação', 'Fermer la notification', 'Benachrichtigung schließen', '通知を閉じる'],
+    'Entorno': ['Environment', 'Ambiente', 'Environnement', 'Umgebung', '環境'],
+    'Idioma': ['Language', 'Idioma', 'Langue', 'Sprache', '言語'],
+    'Idioma de la interfaz': ['Interface language', 'Idioma da interface', "Langue de l'interface", 'Sprache der Oberfläche', 'インターフェース言語'],
+    'Cambia el idioma de AT Launcher en tiempo real.': [
+      'Change AT Launcher display language in real time.',
+      'Altere o idioma do AT Launcher em tempo real.',
+      "Changez la langue d'AT Launcher en temps réel.",
+      'Ändere die Anzeigesprache von AT Launcher in Echtzeit.',
+      'AT Launcherの表示言語をリアルタイムに切り替えます。',
+    ],
+    'Procesando...': ['Processing...', 'Processando...', 'Traitement...', 'Verarbeite...', '処理中...'],
+
+    // Dynamic JS Templates
+    '{game} • Perfil: {profile}{extra}': ['{game} • Profile: {profile}{extra}', '{game} • Perfil: {profile}{extra}', '{game} • Profil : {profile}{extra}', '{game} • Profil: {profile}{extra}', '{game} • プロファイル: {profile}{extra}'],
+    ' • Ejecutable Local': [' • Local Executable', ' • Executável Local', ' • Exécutable Local', ' • Lokale Programmdatei', ' • ローカル実行ファイル'],
+    '{n} mods ({active} activos) • Perfil: {profile}': [
+      '{n} mods ({active} active) • Profile: {profile}',
+      '{n} mods ({active} ativos) • Perfil: {profile}',
+      '{n} mods ({active} actifs) • Profil : {profile}',
+      '{n} Mods ({active} aktiv) • Profil: {profile}',
+      '{n} 個のMod ({active} 有効) • プロファイル: {profile}',
+    ],
+    '{total} mods instalados ({active} activos, {inactive} desactivados)': [
+      '{total} installed mods ({active} active, {inactive} disabled)',
+      '{total} mods instalados ({active} ativos, {inactive} desativados)',
+      '{total} mods installés ({active} actifs, {inactive} désactivés)',
+      '{total} Mods installiert ({active} aktiv, {inactive} deaktiviert)',
+      '導入済みMod {total} 個 (有効 {active} / 無効 {inactive})',
+    ],
+    'Aún no hay mods instalados en este perfil': [
+      'No mods installed in this profile yet',
+      'Ainda não há mods instalados neste perfil',
+      'Aucun mod installé dans ce profil pour le moment',
+      'Noch keine Mods in diesem Profil installiert',
+      'このプロファイルにはまだModがありません',
+    ],
+    'Ningún mod coincide con el filtro actual': [
+      'No mods match the current filter',
+      'Nenhum mod corresponde ao filtro atual',
+      'Aucun mod ne correspond au filtre actuel',
+      'Kein Mod entspricht dem aktuellen Filter',
+      '現在のフィルターに一致するModがありません',
+    ],
+    'por {author}': ['by {author}', 'por {author}', 'par {author}', 'von {author}', '作者: {author}'],
+    'Mostrando {start}–{end} de {total} mods disponibles en Thunderstore': [
+      'Showing {start}–{end} of {total} mods available on Thunderstore',
+      'Mostrando {start}–{end} de {total} mods disponíveis no Thunderstore',
+      'Affichage de {start}–{end} sur {total} mods disponibles sur Thunderstore',
+      'Zeige {start}–{end} von {total} verfügbaren Mods auf Thunderstore',
+      'Thunderstoreの {total} 件中 {start}–{end} 件を表示中',
+    ],
+    'Consultando Thunderstore...': ['Querying Thunderstore...', 'Consultando Thunderstore...', 'Consultation de Thunderstore...', 'Frage Thunderstore ab...', 'Thunderstoreに問い合わせ中...'],
+    'No configurada': ['Not configured', 'Não configurada', 'Non configuré', 'Nicht konfiguriert', '未設定'],
+    'Auto-detectado al iniciar': ['Auto-detected on launch', 'Detectado ao iniciar', 'Auto-détecté au lancement', 'Beim Start automatisch erkannt', '起動時に自動検出'],
+    'Perfiles — {name}': ['Profiles — {name}', 'Perfis — {name}', 'Profils — {name}', 'Profile — {name}', 'プロファイル — {name}'],
+    'Añadido a Favoritos': ['Added to Favorites', 'Adicionado aos Favoritos', 'Ajouté aux Favoris', 'Zu Favoriten hinzugefügt', 'お気に入りに追加しました'],
+    'Eliminado de Favoritos': ['Removed from Favorites', 'Removido dos Favoritos', 'Retiré des Favoris', 'Aus Favoriten entfernt', 'お気に入りから削除しました'],
+    'Idioma cambiado a {name}': ['Language changed to {name}', 'Idioma alterado para {name}', 'Langue changée en {name}', 'Sprache geändert zu {name}', '言語を {name} に変更しました'],
+    'Consola externa de BepInEx activada': ['External BepInEx console enabled', 'Console externo do BepInEx ativado', 'Console externe BepInEx activée', 'Externe BepInEx-Konsole aktiviert', 'BepInEx外部コンソールを有効化しました'],
+    'Consola externa de BepInEx ocultada': ['External BepInEx console hidden', 'Console externo do BepInEx ocultado', 'Console externe BepInEx masquée', 'Externe BepInEx-Konsole ausgeblendet', 'BepInEx外部コンソールを非表示にしました'],
+  };
+
+  const LANG_INDEX = { en: 0, pt: 1, fr: 2, de: 3, ja: 4 };
+  let currentLang = 'en';
+
+  function interpolate(template, vars) {
+    if (!vars) return template;
+    return String(template).replace(/\{(\w+)\}/g, (match, k) =>
+      Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : match
+    );
+  }
+
+  function t(esPhrase, vars) {
+    const key = String(esPhrase ?? '');
+    if (currentLang === 'es' || !Object.prototype.hasOwnProperty.call(LANG_INDEX, currentLang)) {
+      return interpolate(key, vars);
+    }
+    const row = TABLE[key];
+    if (!row) return interpolate(key, vars);
+    const translated = row[LANG_INDEX[currentLang]] || key;
+    return interpolate(translated, vars);
+  }
+
+  function translateSubtree(root) {
+    if (!root) return;
+
+    // 1. Walk text nodes without touching icons, code blocks, or dynamic values
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        const parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        const tag = parent.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'TEXTAREA') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (parent.classList && parent.classList.contains('material-symbols-outlined')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      },
+    });
+
+    let node = walker.nextNode();
+    while (node) {
+      if (node._origEs === undefined) {
+        const raw = node.nodeValue || '';
+        const trimmed = raw.trim();
+        if (trimmed && Object.prototype.hasOwnProperty.call(TABLE, trimmed)) {
+          const lead = raw.match(/^\s*/)[0];
+          const trail = raw.match(/\s*$/)[0];
+          node._origEs = trimmed;
+          node._leadWs = lead;
+          node._trailWs = trail;
+        } else {
+          node._origEs = null;
+        }
+      }
+      if (node._origEs) {
+        node.nodeValue = `${node._leadWs}${t(node._origEs)}${node._trailWs}`;
+      }
+      node = walker.nextNode();
+    }
+
+    // 2. Translate placeholders, titles, and aria-labels
+    const attrs = [
+      ['placeholder', '_origPh'],
+      ['title', '_origTitle'],
+      ['aria-label', '_origAria'],
+    ];
+    if (root.querySelectorAll) {
+      root.querySelectorAll('[placeholder],[title],[aria-label]').forEach((el) => {
+        attrs.forEach(([attrName, propName]) => {
+          if (!el.hasAttribute(attrName)) return;
+          if (el[propName] === undefined) {
+            const val = (el.getAttribute(attrName) || '').trim();
+            el[propName] = Object.prototype.hasOwnProperty.call(TABLE, val) ? val : null;
+          }
+          if (el[propName]) {
+            el.setAttribute(attrName, t(el[propName]));
+          }
+        });
+      });
+    }
+  }
+
+  function applyLanguage(langCode) {
+    const clean = LANGUAGES[langCode] ? langCode : 'en';
+    currentLang = clean;
+    document.documentElement.lang = clean;
+
+    const meta = LANGUAGES[clean];
+    const infoLabel = document.getElementById('info-lang-label');
+    if (infoLabel) infoLabel.textContent = meta.label;
+
+    const settingsSelect = document.getElementById('settings-lang-select');
+    if (settingsSelect && settingsSelect.value !== clean) {
+      settingsSelect.value = clean;
+    }
+
+    document.querySelectorAll('.info-lang-option').forEach((item) => {
+      const sel = item.getAttribute('data-lang') === clean;
+      item.classList.toggle('bg-dark-primary/15', sel);
+      item.classList.toggle('text-dark-primary', sel);
+      item.classList.toggle('text-dark-on-surface', !sel);
+      const chk = item.querySelector('.info-lang-check');
+      if (chk) chk.classList.toggle('opacity-0', !sel);
+    });
+
+    if (document.body) {
+      translateSubtree(document.body);
+    }
+  }
+
+  function getLocale() {
+    return (LANGUAGES[currentLang] && LANGUAGES[currentLang].locale) || 'en-US';
+  }
+
+  function getLanguage() {
+    return currentLang;
+  }
+
+  function getLanguageLabel(code) {
+    return (LANGUAGES[code] && LANGUAGES[code].label) || 'English';
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => applyLanguage(currentLang), { once: true });
+  } else {
+    applyLanguage(currentLang);
+  }
+
+  window.AT_I18N = {
+    LANGUAGES,
+    t,
+    applyLanguage,
+    translateSubtree,
+    getLocale,
+    getLanguage,
+    getLanguageLabel,
+  };
+})();

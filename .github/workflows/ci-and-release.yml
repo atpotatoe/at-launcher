@@ -1,0 +1,84 @@
+name: CI & Release Installers (Linux & Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-package-linux:
+    name: Linux Tests & Installers (.deb + .tar.gz)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python test dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Linux & Cross-Platform Windows Test Suites
+        run: |
+          PYTHONPATH="$PWD" python3 -m unittest discover -s tests -v
+          PYTHONPATH="$PWD/windows" python3 -m unittest discover -s windows/tests -v
+
+      - name: Build Linux & Windows Installer Bundles
+        run: bash packaging/build_installers.sh
+
+      - name: Upload Linux & Cross-Platform Installers Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ATLauncher-Installers-Linux-and-WinSetup
+          path: installers/*
+
+  build-windows-exe:
+    name: Windows Standalone .exe & Test Suite
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python on Windows
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Windows dependencies & PyInstaller
+        working-directory: windows
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run Windows Edition Unit Tests
+        working-directory: windows
+        run: |
+          $env:PYTHONPATH = "$PWD"
+          python -m unittest discover -s tests -v
+
+      - name: Compile Standalone ATLauncher.exe (PyInstaller)
+        working-directory: windows
+        run: |
+          pyinstaller --noconfirm --clean ATLauncher.spec
+          Copy-Item install_windows.bat, uninstall_windows.bat, README_WINDOWS.md -Destination dist\ATLauncher\
+          Compress-Archive -Path dist\ATLauncher -DestinationPath ..\ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip -Force
+
+      - name: Upload Standalone Windows .exe ZIP Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ATLauncher-Windows-Portable-x64
+          path: ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip
+
+      - name: Attach Standalone Windows .exe to GitHub Release (on tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip --clobber

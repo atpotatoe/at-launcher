@@ -1,0 +1,58 @@
+<!-- Card (Containment) -->
+
+<!-- Variant: Interactive -->
+<div class="grid grid-cols-3 gap-gutter-lg">
+      <!-- COMPONENT: card-interactive -->
+      <a
+        href="#game-detail"
+        data-component-id="card-interactive"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="group flex flex-col gap-gutter-sm rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dark-primary"
+      >
+        <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-light-surface-container dark:bg-dark-surface-container">
+          <div class="w-full h-full bg-light-surface-container-high dark:bg-dark-surface-container-high flex items-center justify-center transition-transform duration-state-change ease-state-change group-hover:scale-[1.03]">
+            <span class="material-symbols-outlined text-display-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">sports_esports</span>
+          </div>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface group-hover:text-light-primary dark:group-hover:text-dark-primary transition-colors duration-state-change">Astra Drift</h3>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Steam • Proton • 11 mods</p>
+        </div>
+      </a>
+
+      <!-- COMPONENT: card-interactive-2 -->
+      <div
+        role="button"
+        tabindex="0"
+        data-component-id="card-interactive-2"
+        data-component-type="card"
+        data-component-variant="interactive"
+        class="group flex flex-col gap-gutter-sm rounded-md p-gutter-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change cursor-pointer"
+      >
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Hollow Knight</h3>
+          <span class="material-symbols-outlined text-title-md text-success" aria-hidden="true">check_circle</span>
+        </header>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Detectado en Steam (Snap) vía Proton.</p>
+      </div>
+    </div>
+
+<!-- Variant: Elevated -->
+<div class="flex flex-wrap items-center gap-gutter-md">
+      <!-- COMPONENT: card-elevated -->
+      <article
+        data-component-id="card-elevated"
+        data-component-type="card"
+        data-component-variant="elevated"
+        class="flex items-center justify-between gap-gutter-lg px-gutter-md py-gutter-sm rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant w-full"
+      >
+        <header class="flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-md text-success" aria-hidden="true">terminal</span>
+          <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Linux Desktop (WAYLAND)</h3>
+        </header>
+        <div>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Steam (Snap) • 2 detectados</p>
+        </div>
+      </article>
+    </div>

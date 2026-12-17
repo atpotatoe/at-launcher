@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="AT Launcher feature preview">
+  <defs>
+    <linearGradient id="pBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#151419" />
+      <stop offset="100%" stop-color="#101013" />
+    </linearGradient>
+    <linearGradient id="accentCard" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6d28d9" />
+      <stop offset="50%" stop-color="#3b1d6e" />
+      <stop offset="100%" stop-color="#191624" />
+    </linearGradient>
+    <clipPath id="pClip">
+      <rect width="1200" height="470" rx="22" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#pClip)">
+    <rect width="1200" height="470" fill="url(#pBg)" />
+
+    <!-- Subtle grid pluses -->
+    <g stroke="#ffffff" stroke-opacity="0.04" stroke-width="1.2">
+      <path d="M56 76 h8 M60 72 v8 M156 76 h8 M160 72 v8 M256 76 h8 M260 72 v8" />
+      <path d="M56 196 h8 M60 192 v8 M156 196 h8 M160 192 v8 M256 196 h8 M260 192 v8" />
+      <path d="M56 316 h8 M60 312 v8 M156 316 h8 M160 312 v8 M256 316 h8 M260 312 v8" />
+    </g>
+
+    <!-- Left Column: Quick look Editorial Heading -->
+    <g transform="translate(56, 86)">
+      <text x="0" y="0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#dbb8ff" letter-spacing="1.2">Quick look</text>
+      <text x="0" y="44" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="38" font-weight="800" fill="#f3f0f7" letter-spacing="-1">Built for</text>
+      <text x="0" y="86" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="38" font-weight="800" fill="#dbb8ff" letter-spacing="-1">modded PC</text>
+      <text x="0" y="128" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="38" font-weight="800" fill="#f3f0f7" letter-spacing="-1">libraries.</text>
+
+      <text x="0" y="172" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#adabaa" letter-spacing="0.4">ISOLATED PROFILES • ZERO CLUTTER</text>
+      <text x="0" y="190" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" fill="#adabaa" letter-spacing="0.4">LINUX PROTON &amp; NATIVE WINDOWS</text>
+
+      <!-- Bottom brand mark -->
+      <g transform="translate(0, 294)">
+        <rect width="34" height="34" rx="9" fill="#1f1e24" stroke="#353534" />
+        <text x="8" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#dbb8ff">AT</text>
+        <text x="46" y="23" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="20" font-weight="800" fill="#e5e2e1">AT Launcher</text>
+      </g>
+    </g>
+
+    <!-- Panel 1: 3:4 Cover & 16:9 Artwork Extraction -->
+    <g transform="translate(362, 42)">
+      <rect width="246" height="352" rx="18" fill="url(#accentCard)" stroke="#965fd4" stroke-opacity="0.45" stroke-width="1.5" />
+      <text x="22" y="38" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#e9d5ff" letter-spacing="1.2">AUTO ARTWORK</text>
+      <text x="22" y="70" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#ffffff">3:4 Covers</text>
+      <text x="22" y="98" font-family="system-ui, sans-serif" font-size="24" font-weight="800" fill="#ffffff">&amp; 16:9 Heroes</text>
+
+      <!-- Stacked mini artwork cards -->
+      <rect x="22" y="126" width="94" height="126" rx="10" fill="#14131a" fill-opacity="0.85" stroke="#dbb8ff" stroke-opacity="0.4" />
+      <circle cx="69" cy="176" r="24" fill="#965fd4" fill-opacity="0.28" />
+      <text x="69" y="181" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#dbb8ff">3:4</text>
+      <rect x="34" y="224" width="70" height="10" rx="4" fill="#2e2b38" />
+
+      <rect x="128" y="126" width="96" height="62" rx="10" fill="#14131a" fill-opacity="0.85" stroke="#22c55e" stroke-opacity="0.45" />
+      <text x="176" y="161" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#86efac">16:9 HERO</text>
+
+      <rect x="128" y="198" width="96" height="54" rx="10" fill="#14131a" fill-opacity="0.85" stroke="#353534" />
+      <text x="176" y="229" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10" fill="#e5e2e1">Custom PNG</text>
+
+      <text x="22" y="288" font-family="system-ui, sans-serif" font-size="12.5" fill="#e9d5ff">Reads local Steam cache,</text>
+      <text x="22" y="308" font-family="system-ui, sans-serif" font-size="12.5" fill="#e9d5ff">game folders, or custom</text>
+      <text x="22" y="328" font-family="system-ui, sans-serif" font-size="12.5" fill="#e9d5ff">images automatically.</text>
+      <text x="123" y="380" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#adabaa">Gallery &amp; Split Details</text>
+    </g>
+
+    <!-- Panel 2: Thunderstore + r2modman (.r2z) Profiles -->
+    <g transform="translate(634, 66)">
+      <text x="123" y="-12" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#adabaa">Thunderstore &amp; .r2z Sync</text>
+      <rect width="246" height="352" rx="18" fill="#16161a" stroke="#2e2d33" stroke-width="1.5" />
+
+      <text x="20" y="34" font-family="system-ui, sans-serif" font-size="18" font-weight="800" fill="#e5e2e1">Mod Profiles</text>
+      <rect x="164" y="18" width="62" height="22" rx="11" fill="#14532d" />
+      <text x="195" y="33" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#bbf7d0">ACTIVE</text>
+
+      <!-- Search bar mock -->
+      <rect x="18" y="50" width="210" height="28" rx="8" fill="#201f25" stroke="#353534" />
+      <text x="30" y="68" font-family="system-ui, sans-serif" font-size="10.5" fill="#8e8c94">Search Thunderstore mods...</text>
+
+      <!-- Mod items -->
+      <g transform="translate(18, 92)">
+        <rect width="210" height="52" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <rect x="10" y="10" width="32" height="32" rx="7" fill="#965fd4" fill-opacity="0.22" />
+        <text x="26" y="30" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#dbb8ff">B5</text>
+        <text x="52" y="23" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">BepInExPack</text>
+        <text x="52" y="39" font-family="ui-monospace, monospace" font-size="9.5" fill="#adabaa">v5.4.2305 • Core Loader</text>
+        <rect x="172" y="18" width="28" height="16" rx="8" fill="#965fd4" />
+        <circle cx="192" cy="26" r="6" fill="#ffffff" />
+      </g>
+
+      <g transform="translate(18, 154)">
+        <rect width="210" height="52" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <rect x="10" y="10" width="32" height="32" rx="7" fill="#22c55e" fill-opacity="0.18" />
+        <text x="26" y="30" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#86efac">UI</text>
+        <text x="52" y="23" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">ConfigManager</text>
+        <text x="52" y="39" font-family="ui-monospace, monospace" font-size="9.5" fill="#adabaa">v18.3.0 • Visual .cfg</text>
+        <rect x="172" y="18" width="28" height="16" rx="8" fill="#965fd4" />
+        <circle cx="192" cy="26" r="6" fill="#ffffff" />
+      </g>
+
+      <g transform="translate(18, 216)">
+        <rect width="210" height="52" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <rect x="10" y="10" width="32" height="32" rx="7" fill="#eab308" fill-opacity="0.18" />
+        <text x="26" y="30" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#fde047">MP</text>
+        <text x="52" y="23" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">CoopExpansion</text>
+        <text x="52" y="39" font-family="ui-monospace, monospace" font-size="9.5" fill="#adabaa">v2.1.4 • Auto-deps</text>
+        <rect x="172" y="18" width="28" height="16" rx="8" fill="#965fd4" />
+        <circle cx="192" cy="26" r="6" fill="#ffffff" />
+      </g>
+
+      <!-- Share bar -->
+      <rect x="18" y="284" width="210" height="48" rx="10" fill="#211c2b" stroke="#965fd4" stroke-opacity="0.35" />
+      <text x="30" y="304" font-family="system-ui, sans-serif" font-size="10.5" font-weight="700" fill="#dbb8ff">r2modman (.r2z) &amp; Codes</text>
+      <text x="30" y="320" font-family="ui-monospace, monospace" font-size="9.5" fill="#adabaa">Share between Linux &amp; Win</text>
+    </g>
+
+    <!-- Panel 3: Proton & Doorstop Runtime Card -->
+    <g transform="translate(906, 42)">
+      <rect width="246" height="352" rx="18" fill="#16161a" stroke="#2e2d33" stroke-width="1.5" />
+      <text x="20" y="36" font-family="system-ui, sans-serif" font-size="18" font-weight="800" fill="#e5e2e1">1-Click Runtime</text>
+      <text x="20" y="56" font-family="ui-monospace, monospace" font-size="10.5" fill="#adabaa">Steam + Standalone Local .exe</text>
+
+      <!-- Diagnostic Status Rows -->
+      <g transform="translate(18, 76)">
+        <rect width="210" height="58" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <circle cx="20" cy="22" r="5" fill="#22c55e" />
+        <text x="32" y="26" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">Proton user.reg Override</text>
+        <text x="20" y="44" font-family="ui-monospace, monospace" font-size="9.5" fill="#86efac">winhttp = native,builtin</text>
+      </g>
+
+      <g transform="translate(18, 146)">
+        <rect width="210" height="58" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <circle cx="20" cy="22" r="5" fill="#22c55e" />
+        <text x="32" y="26" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">Isolated Local Prefixes</text>
+        <text x="20" y="44" font-family="ui-monospace, monospace" font-size="9.5" fill="#adabaa">Direct Proton &amp; Native Win64</text>
+      </g>
+
+      <g transform="translate(18, 216)">
+        <rect width="210" height="58" rx="10" fill="#1e1d23" stroke="#302f36" />
+        <circle cx="20" cy="22" r="5" fill="#dbb8ff" />
+        <text x="32" y="26" font-family="system-ui, sans-serif" font-size="11.5" font-weight="700" fill="#e5e2e1">6 Built-In Languages</text>
+        <text x="20" y="44" font-family="ui-monospace, monospace" font-size="9.5" fill="#dbb8ff">EN • ES • PT • FR • DE • JA</text>
+      </g>
+
+      <!-- Clean Vanilla Guarantee -->
+      <rect x="18" y="290" width="210" height="44" rx="10" fill="#14532d" fill-opacity="0.35" stroke="#22c55e" stroke-opacity="0.4" />
+      <text x="123" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#bbf7d0">1-Click Vanilla Restore</text>
+      <text x="123" y="325" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9" fill="#86efac">Keeps game folders clean</text>
+
+      <text x="123" y="380" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#adabaa">Zero Manual DLL Tweaks</text>
+    </g>
+
+    <rect x="0.75" y="0.75" width="1198.5" height="468.5" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1.5" />
+  </g>
+</svg>

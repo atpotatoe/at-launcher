@@ -1,0 +1,695 @@
+"""r2modman-compatible BepInEx/Thunderstore mod installer, dependency resolver, and .r2z profile importer/exporter for Windows."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import shutil
+import stat
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Optional
+
+import yaml
+
+from ..models import GameDef, InstalledMod, PackageVersion, ThunderstorePackage
+from .launcher import configure_bepinex_console
+from .storage import StorageManager
+from .thunderstore import ThunderstoreClient
+
+METADATA_FILES = {"manifest.json", "icon.png", "readme.md", "changelog.md", "license", "license.txt"}
+ROR2MM_URI_RE = re.compile(
+    r"^ror2mm://v1/install/thunderstore\.io/([^/]+)/([^/]+)/([^/]+)/?$",
+    re.IGNORECASE,
+)
+
+
+def parse_dependency_string(dep: str) -> tuple[str, str]:
+    parts = dep.strip().rsplit("-", 1)
+    if len(parts) == 2:
+        return parts[0], parts[1]
+    return dep.strip(), ""
+
+
+def parse_ror2mm_uri(uri: str) -> Optional[tuple[str, str, str]]:
+    m = ROR2MM_URI_RE.match(uri.strip())
+    if not m:
+        return None
+    owner, name, version = m.group(1), m.group(2), m.group(3)
+    return f"{owner}-{name}", version, owner
+
+
+def _is_safe_relpath(parts: tuple[str, ...]) -> bool:
+    if not parts:
+        return False
+    for p in parts:
+        if p in ("", ".", "..") or ":" in p:
+            return False
+    return True
+
+
+def _force_remove_readonly(func, path, _excinfo) -> None:
+    """Clear read-only attribute on Windows before retrying file/dir deletion."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        pass
+
+
+def _detect_bepinex_pack(full_name: str, namelist: list[str]) -> tuple[bool, str]:
+    lower_full = full_name.lower()
+    top_dirs: set[str] = set()
+    for entry in namelist:
+        norm = entry.replace("\\", "/").lstrip("/")
+        if "/" in norm:
+            top_dirs.add(norm.split("/", 1)[0])
+
+    for td in sorted(top_dirs):
+        if td.lower().startswith("bepinexpack"):
+            return True, td + "/"
+
+    norm_set = {n.replace("\\", "/").lstrip("/").lower() for n in namelist}
+    has_preloader = any(n.endswith("bepinex/core/bepinex.preloader.dll") for n in norm_set)
+    has_doorstop = any(
+        n.endswith("winhttp.dll") or n.endswith("doorstop_config.ini")
+        for n in norm_set
+    )
+    if has_preloader and (has_doorstop or "bepinexpack" in lower_full or lower_full.endswith("-bepinex")):
+        for td in sorted(top_dirs):
+            if any(
+                n.startswith(td.lower() + "/bepinex/core/bepinex.preloader.dll")
+                for n in norm_set
+            ):
+                return True, td + "/"
+        return True, ""
+
+    return False, ""
+
+
+def _resolve_extract_destination(
+    rel_posix: str,
+    full_name: str,
+    is_bepinex_pack: bool,
+    pack_prefix: str,
+) -> Optional[Path]:
+    norm = rel_posix.replace("\\", "/").lstrip("/")
+    if not norm or norm.endswith("/"):
+        return None
+
+    parts = tuple(p for p in norm.split("/") if p)
+    if not _is_safe_relpath(parts):
+        return None
+
+    if is_bepinex_pack:
+        if pack_prefix:
+            prefix_name = pack_prefix.rstrip("/")
+            if parts[0] != prefix_name:
+                return None
+            sub_parts = parts[1:]
+            return Path(*sub_parts) if sub_parts else None
+        else:
+            if len(parts) == 1 and parts[0].lower() in METADATA_FILES:
+                return None
+            return Path(*parts)
+
+    top_low = parts[0].lower()
+    if len(parts) == 1 and top_low in METADATA_FILES:
+        return None
+
+    if top_low == "bepinex":
+        if len(parts) < 2:
+            return None
+        sub_low = parts[1].lower()
+        rest = parts[2:]
+        if not rest:
+            return Path("BepInEx", *parts[1:])
+        if sub_low == "plugins":
+            return Path("BepInEx", "plugins", full_name, *rest)
+        if sub_low == "patchers":
+            return Path("BepInEx", "patchers", full_name, *rest)
+        if sub_low == "monomod":
+            return Path("BepInEx", "monomod", full_name, *rest)
+        if sub_low == "config":
+            return Path("BepInEx", "config", *rest)
+        if sub_low == "core":
+            return Path("BepInEx", "core", *rest)
+        return Path("BepInEx", *parts[1:])
+
+    if top_low == "plugins":
+        return Path("BepInEx", "plugins", full_name, *parts[1:])
+    if top_low == "patchers":
+        return Path("BepInEx", "patchers", full_name, *parts[1:])
+    if top_low == "monomod":
+        return Path("BepInEx", "monomod", full_name, *parts[1:])
+    if top_low == "config":
+        return Path("BepInEx", "config", *parts[1:])
+    if top_low == "core":
+        return Path("BepInEx", "core", *parts[1:])
+
+    return Path("BepInEx", "plugins", full_name, *parts)
+
+
+class ModInstaller:
+    def __init__(self, storage: StorageManager, client: ThunderstoreClient) -> None:
+        self.storage = storage
+        self.client = client
+
+    def install_package(
+        self,
+        game: GameDef,
+        profile_name: str,
+        pkg: ThunderstorePackage,
+        packages_index: list[ThunderstorePackage],
+        version: Optional[PackageVersion] = None,
+        install_dependencies: bool = True,
+        exact_dep_versions: bool = False,
+        progress_cb: Optional[Callable[[str], None]] = None,
+        _visited: Optional[set[str]] = None,
+    ) -> list[InstalledMod]:
+        visited = _visited if _visited is not None else set()
+        if pkg.full_name.lower() in visited:
+            return self.storage.load_installed_mods(game.slug, profile_name)
+        visited.add(pkg.full_name.lower())
+
+        target_ver = version or pkg.latest
+        by_full = {p.full_name.lower(): p for p in packages_index}
+
+        if install_dependencies and target_ver.dependencies:
+            current_mods = {
+                m.full_name.lower(): m
+                for m in self.storage.load_installed_mods(game.slug, profile_name)
+            }
+            for dep_str in target_ver.dependencies:
+                dep_full, dep_ver_str = parse_dependency_string(dep_str)
+                dep_key = dep_full.lower()
+                if dep_key in visited:
+                    continue
+                dep_pkg = by_full.get(dep_key)
+                if not dep_pkg:
+                    continue
+
+                existing = current_mods.get(dep_key)
+                if existing is not None and existing.version_tuple >= _ver_tuple(dep_ver_str):
+                    continue
+
+                chosen_dep_ver: Optional[PackageVersion] = None
+                if exact_dep_versions and dep_ver_str:
+                    chosen_dep_ver = next(
+                        (v for v in dep_pkg.versions if v.version_number == dep_ver_str),
+                        None,
+                    )
+                if chosen_dep_ver is None:
+                    chosen_dep_ver = dep_pkg.latest
+
+                self.install_package(
+                    game=game,
+                    profile_name=profile_name,
+                    pkg=dep_pkg,
+                    packages_index=packages_index,
+                    version=chosen_dep_ver,
+                    install_dependencies=True,
+                    exact_dep_versions=exact_dep_versions,
+                    progress_cb=progress_cb,
+                    _visited=visited,
+                )
+                current_mods = {
+                    m.full_name.lower(): m
+                    for m in self.storage.load_installed_mods(game.slug, profile_name)
+                }
+
+        if progress_cb:
+            progress_cb(f"Descargando {pkg.name} v{target_ver.version_number}...")
+        zip_path = self.client.download_package_zip(target_ver)
+
+        if progress_cb:
+            progress_cb(f"Instalando {pkg.name} v{target_ver.version_number}...")
+
+        return self._install_zip_into_profile(
+            game_slug=game.slug,
+            profile_name=profile_name,
+            zip_path=zip_path,
+            full_name=pkg.full_name,
+            name=pkg.name,
+            author=pkg.owner,
+            version=target_ver.version_number,
+            description=target_ver.description or pkg.description,
+            website_url=target_ver.website_url or pkg.package_url,
+            icon_url=target_ver.icon or pkg.icon,
+            dependencies=list(target_ver.dependencies),
+            is_local=False,
+        )
+
+    def _install_zip_into_profile(
+        self,
+        game_slug: str,
+        profile_name: str,
+        zip_path: Path,
+        full_name: str,
+        name: str,
+        author: str,
+        version: str,
+        description: str = "",
+        website_url: str = "",
+        icon_url: str = "",
+        dependencies: Optional[list[str]] = None,
+        is_local: bool = False,
+    ) -> list[InstalledMod]:
+        pdir = self.storage.profile_dir(game_slug, profile_name)
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+
+        existing = next((m for m in mods if m.full_name.lower() == full_name.lower()), None)
+        was_enabled = True
+        if existing:
+            was_enabled = existing.enabled
+            self._remove_mod_files(pdir, existing, keep_configs=True)
+            mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
+
+        installed_files: list[str] = []
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            namelist = zf.namelist()
+            is_pack, pack_prefix = _detect_bepinex_pack(full_name, namelist)
+
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                dest_rel = _resolve_extract_destination(
+                    info.filename, full_name, is_pack, pack_prefix
+                )
+                if dest_rel is None:
+                    continue
+                dest_abs = pdir / dest_rel
+                pdir_resolved = pdir.resolve()
+                if pdir_resolved not in dest_abs.resolve().parents:
+                    continue
+                dest_abs.parent.mkdir(parents=True, exist_ok=True)
+
+                rel_posix = dest_rel.as_posix()
+                is_config_file = rel_posix.lower().startswith("bepinex/config/")
+                if existing and is_config_file and dest_abs.exists():
+                    installed_files.append(rel_posix)
+                    continue
+
+                if dest_abs.exists():
+                    try:
+                        os.chmod(dest_abs, stat.S_IWRITE)
+                    except OSError:
+                        pass
+
+                with zf.open(info, "r") as src, dest_abs.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+
+                installed_files.append(rel_posix)
+
+        if is_pack:
+            ov = self.storage.settings.get_game_override(game_slug)
+            configure_bepinex_console(pdir, enable_console=ov.bepinex_console)
+
+        new_mod = InstalledMod(
+            full_name=full_name,
+            name=name,
+            author=author,
+            version=version,
+            enabled=True,
+            description=description,
+            website_url=website_url,
+            icon_url=icon_url,
+            dependencies=list(dependencies or []),
+            installed_files=sorted(set(installed_files)),
+            is_bepinex_pack=is_pack,
+            is_local=is_local,
+            installed_at=datetime.now(timezone.utc).isoformat(),
+        )
+        mods.append(new_mod)
+        mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
+        self.storage.save_installed_mods(game_slug, profile_name, mods)
+
+        if not was_enabled:
+            mods = self.set_mod_enabled(game_slug, profile_name, full_name, False)
+        return mods
+
+    def install_local_mod(
+        self, game_slug: str, profile_name: str, file_path: str | Path
+    ) -> tuple[InstalledMod, list[InstalledMod]]:
+        src = Path(file_path)
+        if not src.is_file():
+            raise FileNotFoundError(f"Archivo no encontrado: {src}")
+
+        suffix = src.suffix.lower()
+        if suffix == ".zip":
+            author = "Local"
+            mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
+            version = "1.0.0"
+            description = f"Mod local importado desde {src.name}"
+            website_url = ""
+            dependencies: list[str] = []
+
+            with zipfile.ZipFile(src, "r") as zf:
+                manifest_entry = next(
+                    (n for n in zf.namelist() if n.replace("\\", "/").lower() == "manifest.json"),
+                    None,
+                )
+                if manifest_entry:
+                    try:
+                        mdata = json.loads(
+                            zf.read(manifest_entry).decode("utf-8-sig", errors="replace")
+                        )
+                        if mdata.get("name"):
+                            mod_name = str(mdata["name"])
+                        if mdata.get("author"):
+                            author = str(mdata["author"])
+                        if mdata.get("version_number"):
+                            version = str(mdata["version_number"])
+                        if mdata.get("description"):
+                            description = str(mdata["description"])
+                        if mdata.get("website_url"):
+                            website_url = str(mdata["website_url"])
+                        if isinstance(mdata.get("dependencies"), list):
+                            dependencies = [str(d) for d in mdata["dependencies"]]
+                    except (json.JSONDecodeError, KeyError, ValueError):
+                        pass
+
+            full_name = f"{author}-{mod_name}"
+            mods = self._install_zip_into_profile(
+                game_slug=game_slug,
+                profile_name=profile_name,
+                zip_path=src,
+                full_name=full_name,
+                name=mod_name,
+                author=author,
+                version=version,
+                description=description,
+                website_url=website_url,
+                dependencies=dependencies,
+                is_local=True,
+            )
+            installed = next(m for m in mods if m.full_name == full_name)
+            return installed, mods
+
+        elif suffix == ".dll":
+            mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
+            full_name = f"Local-{mod_name}"
+            pdir = self.storage.profile_dir(game_slug, profile_name)
+            dest_rel = Path("BepInEx", "plugins", full_name, src.name)
+            dest_abs = pdir / dest_rel
+            dest_abs.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest_abs)
+
+            mods = self.storage.load_installed_mods(game_slug, profile_name)
+            mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
+            new_mod = InstalledMod(
+                full_name=full_name,
+                name=mod_name,
+                author="Local",
+                version="1.0.0",
+                enabled=True,
+                description=f"Plugin DLL local ({src.name})",
+                installed_files=[dest_rel.as_posix()],
+                is_local=True,
+                installed_at=datetime.now(timezone.utc).isoformat(),
+            )
+            mods.append(new_mod)
+            mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
+            self.storage.save_installed_mods(game_slug, profile_name, mods)
+            return new_mod, mods
+        else:
+            raise ValueError("Solo se soportan archivos .zip o .dll para importar mods locales.")
+
+    def set_mod_enabled(
+        self, game_slug: str, profile_name: str, full_name: str, enabled: bool
+    ) -> list[InstalledMod]:
+        pdir = self.storage.profile_dir(game_slug, profile_name)
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+
+        for mod in mods:
+            if mod.full_name.lower() != full_name.lower():
+                continue
+            if mod.enabled == enabled:
+                return mods
+
+            if not mod.is_bepinex_pack:
+                updated_files: list[str] = []
+                for rel in mod.installed_files:
+                    abs_path = pdir / rel
+                    low = rel.lower()
+                    if not enabled:
+                        if low.endswith(".dll") and abs_path.is_file():
+                            old_rel = rel + ".old"
+                            abs_path.replace(pdir / old_rel)
+                            updated_files.append(old_rel)
+                        else:
+                            updated_files.append(rel)
+                    else:
+                        if low.endswith(".dll.old") and abs_path.is_file():
+                            active_rel = rel[:-4]
+                            abs_path.replace(pdir / active_rel)
+                            updated_files.append(active_rel)
+                        elif low.endswith(".dll") and not abs_path.exists():
+                            old_abs = pdir / (rel + ".old")
+                            if old_abs.is_file():
+                                old_abs.replace(abs_path)
+                            updated_files.append(rel)
+                        else:
+                            updated_files.append(rel)
+                mod.installed_files = updated_files
+
+            mod.enabled = enabled
+            break
+
+        self.storage.save_installed_mods(game_slug, profile_name, mods)
+        return mods
+
+    def set_all_mods_enabled(
+        self, game_slug: str, profile_name: str, enabled: bool
+    ) -> list[InstalledMod]:
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+        for m in list(mods):
+            if m.is_bepinex_pack:
+                continue
+            mods = self.set_mod_enabled(game_slug, profile_name, m.full_name, enabled)
+        return mods
+
+    def uninstall_mod(
+        self,
+        game_slug: str,
+        profile_name: str,
+        full_name: str,
+        keep_configs: bool = True,
+    ) -> list[InstalledMod]:
+        pdir = self.storage.profile_dir(game_slug, profile_name)
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+        target = next((m for m in mods if m.full_name.lower() == full_name.lower()), None)
+        if not target:
+            return mods
+
+        self._remove_mod_files(pdir, target, keep_configs=keep_configs)
+        mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
+        self.storage.save_installed_mods(game_slug, profile_name, mods)
+        return mods
+
+    def _remove_mod_files(
+        self, pdir: Path, mod: InstalledMod, keep_configs: bool = True
+    ) -> None:
+        dirs_to_prune: set[Path] = set()
+        for rel in mod.installed_files:
+            if keep_configs and rel.lower().startswith("bepinex/config/"):
+                continue
+            for candidate in (pdir / rel, pdir / (rel + ".old")):
+                if candidate.is_file() or candidate.is_symlink():
+                    try:
+                        os.chmod(candidate, stat.S_IWRITE)
+                        candidate.unlink()
+                        dirs_to_prune.add(candidate.parent)
+                    except OSError:
+                        pass
+
+        if not mod.is_bepinex_pack:
+            for sub in ("plugins", "patchers", "monomod"):
+                mod_folder = pdir / "BepInEx" / sub / mod.full_name
+                if mod_folder.is_dir():
+                    shutil.rmtree(mod_folder, onexc=_force_remove_readonly)
+
+        protected = {
+            os.path.normcase(str(pdir.resolve())),
+            os.path.normcase(str((pdir / "BepInEx").resolve())),
+            os.path.normcase(str((pdir / "BepInEx" / "plugins").resolve())),
+            os.path.normcase(str((pdir / "BepInEx" / "config").resolve())),
+            os.path.normcase(str((pdir / "BepInEx" / "patchers").resolve())),
+        }
+        for d in sorted(dirs_to_prune, key=lambda p: len(p.parts), reverse=True):
+            cur = d
+            while cur.is_dir():
+                try:
+                    if os.path.normcase(str(cur.resolve())) in protected:
+                        break
+                    if not any(cur.iterdir()):
+                        cur.rmdir()
+                        cur = cur.parent
+                    else:
+                        break
+                except OSError:
+                    break
+
+    @staticmethod
+    def find_available_updates(
+        installed_mods: list[InstalledMod], packages: list[ThunderstorePackage]
+    ) -> dict[str, PackageVersion]:
+        by_full = {p.full_name.lower(): p for p in packages}
+        updates: dict[str, PackageVersion] = {}
+        for mod in installed_mods:
+            if mod.is_local:
+                continue
+            pkg = by_full.get(mod.full_name.lower())
+            if not pkg or not pkg.versions:
+                continue
+            if pkg.latest.version_tuple > mod.version_tuple:
+                updates[mod.full_name] = pkg.latest
+        return updates
+
+    def export_profile_r2z(self, game_slug: str, profile_name: str) -> bytes:
+        pdir = self.storage.profile_dir(game_slug, profile_name)
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+
+        r2x_mods = []
+        for m in mods:
+            if m.is_local:
+                continue
+            vt = m.version_tuple
+            r2x_mods.append(
+                {
+                    "name": m.full_name,
+                    "version": {"major": vt[0], "minor": vt[1], "patch": vt[2]},
+                    "enabled": bool(m.enabled),
+                }
+            )
+
+        export_doc = {"profileName": profile_name, "mods": r2x_mods}
+        yaml_text = yaml.safe_dump(export_doc, sort_keys=False, allow_unicode=True)
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("export.r2x", yaml_text.encode("utf-8"))
+            cfg_dir = pdir / "BepInEx" / "config"
+            if cfg_dir.is_dir():
+                for cfg_file in cfg_dir.rglob("*"):
+                    if cfg_file.is_file():
+                        rel = cfg_file.relative_to(cfg_dir).as_posix()
+                        zf.write(cfg_file, arcname=f"config/{rel}")
+
+        return buf.getvalue()
+
+    def import_profile_r2z(
+        self,
+        game: GameDef,
+        r2z_bytes: bytes,
+        packages_index: list[ThunderstorePackage],
+        target_profile_name: Optional[str] = None,
+        progress_cb: Optional[Callable[[str], None]] = None,
+    ) -> tuple[str, int, list[str]]:
+        warnings: list[str] = []
+        with zipfile.ZipFile(io.BytesIO(r2z_bytes), "r") as zf:
+            r2x_name = next(
+                (n for n in zf.namelist() if n.lower().endswith("export.r2x")), None
+            )
+            if not r2x_name:
+                raise ValueError("El archivo de perfil no contiene 'export.r2x'.")
+            r2x_data = yaml.safe_load(zf.read(r2x_name).decode("utf-8", errors="replace")) or {}
+
+            suggested_name = target_profile_name or str(r2x_data.get("profileName") or "Importado")
+            existing = set(self.storage.list_profiles(game.slug))
+            final_name = self.storage.sanitize_profile_name(suggested_name)
+            if final_name in existing and not target_profile_name:
+                idx = 2
+                while f"{final_name}_{idx}" in existing:
+                    idx += 1
+                final_name = f"{final_name}_{idx}"
+
+            profile_name = self.storage.create_profile(game.slug, final_name)
+            pdir = self.storage.profile_dir(game.slug, profile_name)
+
+            by_full = {p.full_name.lower(): p for p in packages_index}
+            mod_entries = r2x_data.get("mods") or []
+            installed_count = 0
+
+            for idx, entry in enumerate(mod_entries, start=1):
+                if not isinstance(entry, dict):
+                    continue
+                mod_full = str(entry.get("name", "")).strip()
+                if not mod_full:
+                    continue
+                ver_obj = entry.get("version") or {}
+                ver_str = ""
+                if isinstance(ver_obj, dict):
+                    ver_str = (
+                        f"{ver_obj.get('major', 0)}."
+                        f"{ver_obj.get('minor', 0)}."
+                        f"{ver_obj.get('patch', 0)}"
+                    )
+                enabled = bool(entry.get("enabled", True))
+
+                pkg = by_full.get(mod_full.lower())
+                if not pkg:
+                    warnings.append(f"Mod no encontrado en Thunderstore: {mod_full}")
+                    continue
+
+                chosen_ver = next(
+                    (v for v in pkg.versions if v.version_number == ver_str),
+                    pkg.latest,
+                )
+                if progress_cb:
+                    progress_cb(
+                        f"[{idx}/{len(mod_entries)}] Instalando {pkg.name} v{chosen_ver.version_number}..."
+                    )
+                try:
+                    self.install_package(
+                        game=game,
+                        profile_name=profile_name,
+                        pkg=pkg,
+                        packages_index=packages_index,
+                        version=chosen_ver,
+                        install_dependencies=False,
+                        progress_cb=progress_cb,
+                    )
+                    if not enabled:
+                        self.set_mod_enabled(game.slug, profile_name, pkg.full_name, False)
+                    installed_count += 1
+                except Exception as exc:
+                    warnings.append(f"Error al instalar {mod_full}: {exc}")
+
+            cfg_root = pdir / "BepInEx" / "config"
+            cfg_root.mkdir(parents=True, exist_ok=True)
+            for info in zf.infolist():
+                if info.is_dir():
+                    continue
+                norm = info.filename.replace("\\", "/").lstrip("/")
+                if norm.lower().startswith("config/"):
+                    sub = norm[len("config/") :]
+                    parts = tuple(p for p in sub.split("/") if p)
+                    if not _is_safe_relpath(parts):
+                        continue
+                    dest = cfg_root / Path(*parts)
+                    if cfg_root.resolve() not in dest.resolve().parents:
+                        continue
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(info, "r") as src, dest.open("wb") as dst:
+                        shutil.copyfileobj(src, dst)
+
+            ov = self.storage.settings.get_game_override(game.slug)
+            configure_bepinex_console(pdir, enable_console=ov.bepinex_console)
+
+        return profile_name, installed_count, warnings
+
+
+def _ver_tuple(ver_str: str) -> tuple[int, ...]:
+    parts = []
+    for p in ver_str.split("."):
+        try:
+            parts.append(int(p))
+        except ValueError:
+            parts.append(0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
