@@ -6,6 +6,7 @@ import base64
 import hashlib
 import json
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Optional
@@ -70,6 +71,7 @@ class ThunderstoreClient:
         self.session.headers.update({"User-Agent": USER_AGENT})
         self._mem_cache: dict[str, list[ThunderstorePackage]] = {}
         self._communities_cache: Optional[list[dict[str, str]]] = None
+        self._communities_lock = threading.Lock()
 
     def get_cached_package_count(self, game: GameDef) -> Optional[int]:
         ts_slug = game.effective_ts_slug
@@ -229,56 +231,60 @@ class ThunderstoreClient:
         if self._communities_cache is not None:
             return self._communities_cache
 
-        cache_file = self.storage.cache_dir / "communities.json"
-        if cache_file.is_file():
-            try:
-                age = time.time() - cache_file.stat().st_mtime
-                data = json.loads(cache_file.read_text(encoding="utf-8"))
-                if isinstance(data, list) and data and (age < 86400 or not allow_network):
-                    self._communities_cache = data
-                    return data
-            except Exception:
-                pass
+        with self._communities_lock:
+            if self._communities_cache is not None:
+                return self._communities_cache
 
-        if not allow_network:
-            return self._communities_cache or []
-
-        results: list[dict[str, str]] = []
-        url: Optional[str] = COMMUNITIES_URL
-        pages = 0
-        try:
-            while url and pages < 12:
-                resp = self.session.get(url, timeout=8)
-                resp.raise_for_status()
-                data = resp.json()
-                items = data.get("results", []) if isinstance(data, dict) else data
-                for item in items:
-                    name = str(item.get("name", "")).strip()
-                    ident = str(item.get("identifier", "")).strip().lower()
-                    if ident:
-                        results.append({"name": name or ident, "identifier": ident})
-                pag = data.get("pagination") if isinstance(data, dict) else None
-                url = pag.get("next_link") if isinstance(pag, dict) else None
-                pages += 1
-        except Exception:
+            cache_file = self.storage.cache_dir / "communities.json"
             if cache_file.is_file():
                 try:
-                    fallback = json.loads(cache_file.read_text(encoding="utf-8"))
-                    if isinstance(fallback, list):
-                        self._communities_cache = fallback
-                        return fallback
+                    age = time.time() - cache_file.stat().st_mtime
+                    data = json.loads(cache_file.read_text(encoding="utf-8"))
+                    if isinstance(data, list) and data and (age < 86400 or not allow_network):
+                        self._communities_cache = data
+                        return data
                 except Exception:
                     pass
-            return []
 
-        if results:
-            self._communities_cache = results
+            if not allow_network:
+                return self._communities_cache or []
+
+            results: list[dict[str, str]] = []
+            url: Optional[str] = COMMUNITIES_URL
+            pages = 0
             try:
-                cache_file.parent.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
-            except OSError:
-                pass
-        return results
+                while url and pages < 25:
+                    resp = self.session.get(url, timeout=8)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    items = data.get("results", []) if isinstance(data, dict) else data
+                    for item in items:
+                        name = str(item.get("name", "")).strip()
+                        ident = str(item.get("identifier", "")).strip().lower()
+                        if ident:
+                            results.append({"name": name or ident, "identifier": ident})
+                    pag = data.get("pagination") if isinstance(data, dict) else None
+                    url = pag.get("next_link") if isinstance(pag, dict) else None
+                    pages += 1
+            except Exception:
+                if cache_file.is_file():
+                    try:
+                        fallback = json.loads(cache_file.read_text(encoding="utf-8"))
+                        if isinstance(fallback, list):
+                            self._communities_cache = fallback
+                            return fallback
+                    except Exception:
+                        pass
+                return []
+
+            if results:
+                self._communities_cache = results
+                try:
+                    cache_file.parent.mkdir(parents=True, exist_ok=True)
+                    cache_file.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
+                except OSError:
+                    pass
+            return results
 
     def match_community(
         self,
@@ -289,14 +295,28 @@ class ThunderstoreClient:
         allow_network: bool = False,
     ) -> Optional[dict[str, str]]:
         candidates: list[str] = []
+
+        def _push(val: str) -> None:
+            if not val:
+                return
+            s = slugify(val)
+            if s and s not in candidates:
+                candidates.append(s)
+            alnum = re.sub(r"[^a-z0-9]+", "", val.lower())
+            if alnum and alnum not in candidates:
+                candidates.append(alnum)
+
         for raw in (slug_hint, folder_hint, name, Path(exe_hint).stem if exe_hint else ""):
             if raw and raw.strip():
-                s = slugify(raw)
-                if s and s not in candidates:
-                    candidates.append(s)
-                alnum = re.sub(r"[^a-z0-9]+", "", raw.lower())
-                if alnum and alnum not in candidates:
-                    candidates.append(alnum)
+                _push(raw)
+                stripped = re.sub(
+                    r"(?:[-_\s]+(?:local|win64|x64|demo|goty|deluxe|edition|\d+))+$",
+                    "",
+                    raw.strip(),
+                    flags=re.IGNORECASE,
+                )
+                if stripped and stripped != raw:
+                    _push(stripped)
 
         for cand in candidates:
             if (self.storage.packages_cache_dir / f"{cand}.json").is_file():

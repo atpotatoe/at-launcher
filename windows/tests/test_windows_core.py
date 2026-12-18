@@ -84,7 +84,7 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 st = requests.get(f"{base_url}/api/state", timeout=5).json()
                 self.assertEqual(st["system"]["platform"], "windows")
                 self.assertEqual(st["system"]["version"], __version__)
-                self.assertEqual(__version__, "0.1.1-alpha")
+                self.assertEqual(__version__, "0.1.2-alpha")
 
                 r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
                 self.assertEqual(r_i18n.status_code, 200)
@@ -290,6 +290,111 @@ class ATLauncherWindowsTests(unittest.TestCase):
         iss_text = (win_root / "ATLauncher-Setup.iss").read_text(encoding="utf-8")
         for expected in ("CreateDownloadPage", "IsWebView2Installed", "IsVCRedistX64Installed", "IsDotNet472OrNewerInstalled", "ATLauncher.exe.config"):
             self.assertIn(expected, iss_text)
+
+    def test_fresh_install_auto_discovers_thunderstore_mods_on_game_select(self) -> None:
+        """Regression test: selecting a Steam or local game with empty thunderstore_slug auto-discovers its Thunderstore mods."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            steam_root = tmp / "Steam"
+            steamapps = steam_root / "steamapps"
+            (steamapps / "common" / "SampleCoop").mkdir(parents=True)
+            (steamapps / "common" / "SampleCoop" / "SampleCoop.exe").write_bytes(b"MZ" + b"\x00" * 64)
+            (steam_root / "steam.exe").write_bytes(b"MZ" + b"\x00" * 64)
+            escaped_root = str(steam_root).replace("\\", "\\\\")
+            (steamapps / "libraryfolders.vdf").write_text(
+                f'"libraryfolders"\n{{\n  "0"\n  {{\n    "path"\t\t"{escaped_root}"\n  }}\n}}\n',
+                encoding="utf-8",
+            )
+            # Game NOT in BUILTIN_GAMES so initial refresh_games() without communities.json leaves thunderstore_slug=""
+            (steamapps / "appmanifest_999111.acf").write_text(
+                '"AppState"\n{\n  "appid"\t\t"999111"\n  "name"\t\t"S.A.M.P.L.E."\n  "installdir"\t\t"SampleCoop"\n}\n',
+                encoding="utf-8",
+            )
+
+            sys_info = detect_system(custom_steam_roots=[steam_root])
+            sys_info.recommended_data_dir = str(tmp / "AppData" / "ATLauncher")
+            ctx = BackendContext(
+                system_override=sys_info,
+                config_path=tmp / "AppData" / "ATLauncher" / "settings.json",
+            )
+
+            # Force unlinked initial state (simulating race before communities.json finished downloading)
+            steam_game = ctx.get_game("sample")
+            self.assertIsNotNone(steam_game)
+            assert steam_game is not None
+            steam_game.thunderstore_slug = ""
+
+            # Seed mock Thunderstore communities & packages cache after initial refresh_games()
+            ctx.ts_client._communities_cache = [{"name": "S.A.M.P.L.E.", "identifier": "sample"}]
+            mock_pkg = [
+                {
+                    "name": "BepInExPack",
+                    "full_name": "BepInEx-BepInExPack",
+                    "owner": "BepInEx",
+                    "package_url": "https://thunderstore.io/c/sample/p/BepInEx/BepInExPack/",
+                    "date_created": "2026-01-01T00:00:00Z",
+                    "date_updated": "2026-06-01T00:00:00Z",
+                    "uuid4": "1111-2222",
+                    "rating_score": 42,
+                    "is_pinned": True,
+                    "is_deprecated": False,
+                    "has_nsfw_content": False,
+                    "categories": ["Modpacks"],
+                    "versions": [
+                        {
+                            "name": "BepInExPack",
+                            "full_name": "BepInEx-BepInExPack-5.4.2305",
+                            "version_number": "5.4.2305",
+                            "description": "Core mod loader",
+                            "icon": "",
+                            "download_url": "https://thunderstore.io/package/download/BepInEx/BepInExPack/5.4.2305/",
+                            "downloads": 5000,
+                            "date_created": "2026-06-01T00:00:00Z",
+                            "website_url": "",
+                            "is_active": True,
+                            "file_size": 1024,
+                            "dependencies": [],
+                        }
+                    ],
+                }
+            ]
+            ctx.storage.packages_cache_dir.mkdir(parents=True, exist_ok=True)
+            (ctx.storage.packages_cache_dir / "sample.json").write_text(json.dumps(mock_pkg), encoding="utf-8")
+
+            srv, base_url = start_api_server(ctx, port=0, background=True)
+            try:
+                # 1. Selecting the Steam game queries /api/thunderstore/packages -> must auto-link & return packages!
+                r_ts = requests.get(f"{base_url}/api/thunderstore/packages?game=sample", timeout=5).json()
+                self.assertTrue(r_ts["has_thunderstore"])
+                self.assertEqual(r_ts["thunderstore_slug"], "sample")
+                self.assertEqual(r_ts["total_catalog"], 1)
+                self.assertEqual(r_ts["packages"][0]["full_name"], "BepInEx-BepInExPack")
+
+                # 2. Local custom game added previously with empty thunderstore_slug must ALSO auto-link (not blocked by explicit_unlinked)
+                local_dir = tmp / "LocalSample"
+                local_dir.mkdir()
+                local_exe = local_dir / "Sample.exe"
+                local_exe.write_bytes(b"MZ" + b"\x00" * 64)
+                ctx.storage.settings.custom_games.append(
+                    {
+                        "slug": "sample-local",
+                        "name": "S.A.M.P.L.E.",
+                        "thunderstore_slug": "",
+                        "exe_path": str(local_exe),
+                        "install_dir": str(local_dir),
+                        "origin": "local",
+                        "is_custom": True,
+                        "is_local_only": True,
+                    }
+                )
+                ctx.refresh_games()
+                r_local_ts = requests.get(f"{base_url}/api/thunderstore/packages?game=sample-local", timeout=5).json()
+                self.assertTrue(r_local_ts["has_thunderstore"])
+                self.assertEqual(r_local_ts["thunderstore_slug"], "sample")
+                self.assertEqual(r_local_ts["total_catalog"], 1)
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":

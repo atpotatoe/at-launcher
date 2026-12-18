@@ -134,10 +134,12 @@ class BackendContext:
         self._progress_text = ""
         self.games: list[GameDef] = []
         self.refresh_games()
-        threading.Thread(
-            target=lambda: self.ts_client.get_communities_index(allow_network=True),
-            daemon=True,
-        ).start()
+
+        def _warm_communities() -> None:
+            if self.ts_client.get_communities_index(allow_network=True):
+                self.refresh_games()
+
+        threading.Thread(target=_warm_communities, daemon=True).start()
 
     # ---- progress ----
     def set_progress(self, active: bool, text: str = "") -> None:
@@ -152,13 +154,44 @@ class BackendContext:
     def bump_art_version(self, slug: str) -> None:
         self._art_version[slug] = int(time.time() * 1000)
 
+    def is_explicitly_unlinked(self, slug: str) -> bool:
+        clean = slug.strip().lower()
+        return any(
+            isinstance(cg, dict) and str(cg.get("slug", "")).lower() == clean and bool(cg.get("thunderstore_unlinked"))
+            for cg in self.storage.settings.custom_games
+        )
+
+    def auto_resolve_thunderstore_slug(self, game: GameDef, allow_network: bool = True) -> bool:
+        if game.has_thunderstore or self.is_explicitly_unlinked(game.slug):
+            return game.has_thunderstore
+        comm = self.ts_client.match_community(
+            name=game.name,
+            slug_hint=game.slug,
+            folder_hint=game.steam_folder_name,
+            exe_hint=game.exe_path,
+            allow_network=allow_network,
+        )
+        if not comm:
+            return False
+        resolved = comm["identifier"]
+        with self.lock:
+            game.thunderstore_slug = resolved
+            changed_settings = False
+            for cg in self.storage.settings.custom_games:
+                if isinstance(cg, dict) and str(cg.get("slug", "")).lower() == game.slug and not cg.get("thunderstore_slug"):
+                    cg["thunderstore_slug"] = resolved
+                    changed_settings = True
+            if changed_settings:
+                self.storage.save_settings()
+        return True
+
     # ---- games ----
     def refresh_games(self) -> list[GameDef]:
         with self.lock:
             explicit_unlinked = {
                 str(cg.get("slug", "")).lower()
                 for cg in self.storage.settings.custom_games
-                if isinstance(cg, dict) and "thunderstore_slug" in cg and not str(cg.get("thunderstore_slug") or "").strip()
+                if isinstance(cg, dict) and bool(cg.get("thunderstore_unlinked"))
             }
             base = get_catalog_and_custom_games(self.storage.settings.custom_games)
             self.games = detect_and_hydrate_games(self.system, base, self.storage.settings.game_overrides)
@@ -522,18 +555,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 if not game:
                     return
                 if not game.has_thunderstore:
-                    comm = ctx.ts_client.match_community(
-                        name=game.name,
-                        slug_hint=game.slug,
-                        folder_hint=game.steam_folder_name,
-                        exe_hint=game.exe_path,
-                        allow_network=True,
-                    )
-                    if comm:
-                        game.thunderstore_slug = comm["identifier"]
+                    ctx.auto_resolve_thunderstore_slug(game, allow_network=True)
                 if not game.has_thunderstore:
-                    return self._json({"has_thunderstore": False, "packages": [], "categories": [], "total": 0,
-                                       "total_catalog": 0, "page": 1, "total_pages": 1})
+                    return self._json({"has_thunderstore": False, "thunderstore_slug": "", "packages": [], "categories": [],
+                                       "total": 0, "total_catalog": 0, "page": 1, "total_pages": 1})
                 pkgs = ctx.ts_client.get_packages(game, force_refresh=q("refresh") == "1")
                 search_q, sort_by, category = q("search").lower(), q("sort", "downloads"), q("category", "all")
                 inc_dep, inc_nsfw = q("deprecated") == "1", q("nsfw") == "1"
@@ -577,10 +602,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         "has_update": bool(inst and not inst.is_local and p.latest.version_tuple > inst.version_tuple),
                     })
                 return self._json({
-                    "has_thunderstore": True, "packages": items, "categories": sorted(cats), "total": total,
-                    "total_catalog": len(pkgs), "page": page, "per_page": per_page,
-                    "start_index": start + 1 if total else 0, "end_index": min(start + per_page, total),
-                    "total_pages": total_pages,
+                    "has_thunderstore": True, "thunderstore_slug": game.effective_ts_slug, "packages": items,
+                    "categories": sorted(cats), "total": total, "total_catalog": len(pkgs), "page": page,
+                    "per_page": per_page, "start_index": start + 1 if total else 0,
+                    "end_index": min(start + per_page, total), "total_pages": total_pages,
                 })
 
             if path == "/api/thunderstore/package-detail":
@@ -763,7 +788,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             if s("name"):
                                 cg["name"] = s("name")
                             if ts_changed:
-                                cg["thunderstore_slug"] = s("thunderstore_slug").lower()
+                                new_ts = s("thunderstore_slug").lower()
+                                cg["thunderstore_slug"] = new_ts
+                                cg["thunderstore_unlinked"] = not bool(new_ts)
                             if "game_dir" in body:
                                 cg["install_dir"] = ov.game_dir
                             if "exe_path" in body:
@@ -774,8 +801,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     if ts_changed and not found_custom:
                         g = ctx.get_game(slug)
                         if g:
+                            new_ts = s("thunderstore_slug").lower()
                             entry = {
-                                "slug": g.slug, "name": g.name, "thunderstore_slug": s("thunderstore_slug").lower(),
+                                "slug": g.slug, "name": g.name, "thunderstore_slug": new_ts,
+                                "thunderstore_unlinked": not bool(new_ts),
                                 "steam_appid": g.steam_appid, "artwork_appid": g.artwork_appid,
                                 "exe_names": g.exe_names, "steam_folder_name": g.steam_folder_name,
                                 "bepinex_pack_name": g.bepinex_pack_name, "origin": g.origin,
@@ -1118,6 +1147,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         if not ts_slug:
             comm = ctx.ts_client.match_community(
                 name=name,
+                folder_hint=Path(install_dir).name if install_dir else "",
                 exe_hint=Path(exe_path).name if exe_path else "",
                 allow_network=False,
             )

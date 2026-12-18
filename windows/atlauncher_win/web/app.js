@@ -34,6 +34,8 @@
     tsTotal: 0,
     tsDeprecated: false,
     tsNsfw: false,
+    tsPrefetchCache: {},
+    tsInflight: {},
 
     // Config Editor state
     configFiles: [],
@@ -241,7 +243,18 @@
   function selectGame(slug, options = {}) {
     const game = state.games.find((g) => g.slug === slug);
     if (!game) return;
+    const changedGame = state.selectedSlug !== game.slug;
     state.selectedSlug = game.slug;
+
+    if (changedGame) {
+      state.tsPage = 1;
+      state.tsCategory = 'all';
+      state.tsSearch = '';
+      const tsInput = $('thunderstore-search-input');
+      if (tsInput) tsInput.value = '';
+      const catLabel = $('thunderstore-cat-label');
+      if (catLabel) catLabel.textContent = t('Todas las categorías');
+    }
 
     // Expand selected game menu in left rail
     const menu = $('selected-game-menu');
@@ -259,14 +272,18 @@
     if (options.openDetails) {
       setLibraryViewMode('details');
       setActiveView('biblioteca');
+      autoSearchThunderstoreForGame(game.slug);
     } else if (options.openMods) {
       setActiveView('mods');
+      autoSearchThunderstoreForGame(game.slug);
     } else {
       renderBiblioteca();
       if (state.activeView === 'mods') loadInstalledMods();
       if (state.activeView === 'thunderstore') {
         state.tsPage = 1;
         loadThunderstorePackages(false);
+      } else {
+        autoSearchThunderstoreForGame(game.slug);
       }
       if (state.activeView === 'config') loadConfigFiles();
       if (state.activeView === 'logs') loadLogs();
@@ -302,7 +319,22 @@
     if (game) {
       if (label) label.textContent = game.name;
       if (modsBadge) modsBadge.textContent = String(game.mods_count || 0);
-      if (tsCount) tsCount.textContent = game.has_thunderstore ? (game.ts_mods_count != null ? String(game.ts_mods_count) : 'Online') : 'Local';
+      if (tsCount) {
+        if (game._tsSearching && game.ts_mods_count == null) {
+          tsCount.textContent = '...';
+        } else {
+          tsCount.textContent = game.has_thunderstore ? (game.ts_mods_count != null ? String(game.ts_mods_count) : 'Online') : 'Local';
+        }
+      }
+      const detailTsPill = $('detail-ts-count-pill');
+      if (detailTsPill) {
+        if (game.has_thunderstore && game.ts_mods_count != null) {
+          detailTsPill.textContent = formatNumber(game.ts_mods_count);
+          detailTsPill.removeAttribute('hidden');
+        } else {
+          detailTsPill.setAttribute('hidden', '');
+        }
+      }
       if (profPill) profPill.textContent = game.active_profile || 'Default';
 
       const sub = t('{game} • Perfil: {profile}{extra}', {
@@ -788,47 +820,167 @@
 
   // ---- Thunderstore Online Catalog View ----
 
+  function isDefaultThunderstoreQuery() {
+    return (
+      !state.tsSearch &&
+      state.tsCategory === 'all' &&
+      state.tsPage === 1 &&
+      state.tsSort === 'downloads' &&
+      !state.tsDeprecated &&
+      !state.tsNsfw
+    );
+  }
+
+  function renderThunderstoreUnlinkedState(game) {
+    const listEl = $('thunderstore-mods-list');
+    const summaryEl = $('thunderstore-count-summary');
+    if (summaryEl) summaryEl.textContent = 'Sin comunidad de Thunderstore vinculada';
+    if (!listEl) return;
+    listEl.innerHTML = `
+      <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+        <span class="material-symbols-outlined text-display-lg text-accent opacity-80">cloud_off</span>
+        <div class="flex flex-col gap-gutter-xs max-w-lg">
+          <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(game.name)} no tiene un slug de Thunderstore asignado</h2>
+          <p class="font-body text-body-md text-dark-on-surface-variant">Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:</p>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <input id="ts-inline-slug-input" type="text" placeholder="Slug en thunderstore.io (ej. lethal-company, valheim)" class="w-72 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0">
+          <button id="ts-inline-link-btn" type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">${escapeHtml(t('Vincular catálogo'))}</button>
+        </div>
+      </div>`;
+    const linkBtn = $('ts-inline-link-btn');
+    if (linkBtn) {
+      linkBtn.addEventListener('click', async () => {
+        const val = ($('ts-inline-slug-input')?.value || '').trim().toLowerCase();
+        if (!val) return;
+        try {
+          delete state.tsPrefetchCache[game.slug];
+          const res = await apiPost('/api/games/update', { slug: game.slug, thunderstore_slug: val });
+          ingestState(res.state, true);
+          loadThunderstorePackages(true);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+  }
+
+  function applyThunderstoreResponse(game, data, renderDom = true) {
+    game.has_thunderstore = Boolean(data.has_thunderstore);
+    if (data.thunderstore_slug) {
+      game.thunderstore_slug = data.thunderstore_slug;
+    }
+    game.ts_mods_count = data.has_thunderstore ? data.total_catalog : null;
+
+    if (state.selectedSlug === game.slug) {
+      state.tsPackages = data.packages || [];
+      state.tsCategories = data.categories || [];
+      state.tsPage = data.page || 1;
+      state.tsTotalPages = data.total_pages || 1;
+      state.tsTotal = data.total || 0;
+    }
+
+    renderShellAndRail();
+    if (!renderDom || state.selectedSlug !== game.slug) return;
+
+    if (!data.has_thunderstore) {
+      renderThunderstoreUnlinkedState(game);
+      return;
+    }
+
+    renderThunderstoreCategories();
+    const summaryEl = $('thunderstore-count-summary');
+    if (summaryEl) {
+      summaryEl.textContent = data.total > 0
+        ? t('Mostrando {start}–{end} de {total} mods disponibles en Thunderstore', {
+            start: data.start_index,
+            end: data.end_index,
+            total: formatNumber(data.total),
+          })
+        : t('No se encontraron resultados');
+    }
+    if ($('ts-page-indicator')) $('ts-page-indicator').textContent = `${state.tsPage} / ${state.tsTotalPages}`;
+    if ($('ts-prev-page-btn')) $('ts-prev-page-btn').disabled = state.tsPage <= 1;
+    if ($('ts-next-page-btn')) $('ts-next-page-btn').disabled = state.tsPage >= state.tsTotalPages;
+    renderThunderstoreList();
+  }
+
+  async function autoSearchThunderstoreForGame(slug) {
+    const game = state.games.find((g) => g.slug === slug);
+    if (!game) return null;
+    if (state.tsPrefetchCache[slug]) {
+      applyThunderstoreResponse(game, state.tsPrefetchCache[slug], state.activeView === 'thunderstore');
+      return state.tsPrefetchCache[slug];
+    }
+    if (state.tsInflight[slug]) {
+      return state.tsInflight[slug];
+    }
+
+    game._tsSearching = true;
+    renderShellAndRail();
+
+    const qs = new URLSearchParams({
+      game: slug,
+      refresh: '0',
+      search: '',
+      sort: 'downloads',
+      category: 'all',
+      page: '1',
+      per_page: '20',
+      deprecated: '0',
+      nsfw: '0',
+    });
+
+    const reqPromise = apiGet(`/api/thunderstore/packages?${qs.toString()}`)
+      .then((data) => {
+        game._tsSearching = false;
+        state.tsPrefetchCache[slug] = data;
+        applyThunderstoreResponse(game, data, state.activeView === 'thunderstore');
+        if (state.selectedSlug === slug && state.activeView === 'mods' && (game.mods_count || 0) > 0 && data.has_thunderstore) {
+          loadInstalledMods();
+        }
+        return data;
+      })
+      .catch(() => {
+        game._tsSearching = false;
+        renderShellAndRail();
+        return null;
+      })
+      .finally(() => {
+        delete state.tsInflight[slug];
+      });
+
+    state.tsInflight[slug] = reqPromise;
+    return reqPromise;
+  }
+
   async function loadThunderstorePackages(forceRefresh = false) {
     const game = getSelectedGame();
     if (!game) return;
 
-    const listEl = $('thunderstore-mods-list');
     const summaryEl = $('thunderstore-count-summary');
-
-    if (!game.has_thunderstore) {
-      if (summaryEl) summaryEl.textContent = 'Sin comunidad de Thunderstore vinculada';
-      if (listEl) {
-        listEl.innerHTML = `
-          <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
-            <span class="material-symbols-outlined text-display-lg text-accent opacity-80">cloud_off</span>
-            <div class="flex flex-col gap-gutter-xs max-w-lg">
-              <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(game.name)} no tiene un slug de Thunderstore asignado</h2>
-              <p class="font-body text-body-md text-dark-on-surface-variant">Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:</p>
-            </div>
-            <div class="flex items-center gap-gutter-sm">
-              <input id="ts-inline-slug-input" type="text" placeholder="Slug en thunderstore.io (ej. lethal-company, valheim)" class="w-72 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0">
-              <button id="ts-inline-link-btn" type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">Vincular catálogo</button>
-            </div>
-          </div>`;
-        const linkBtn = $('ts-inline-link-btn');
-        if (linkBtn) {
-          linkBtn.addEventListener('click', async () => {
-            const val = ($('ts-inline-slug-input')?.value || '').trim().toLowerCase();
-            if (!val) return;
-            try {
-              const res = await apiPost('/api/games/update', { slug: game.slug, thunderstore_slug: val });
-              ingestState(res.state, true);
-              loadThunderstorePackages(true);
-            } catch (err) {
-              showToast(err.message, true);
-            }
-          });
-        }
-      }
-      return;
+    if (forceRefresh) {
+      delete state.tsPrefetchCache[game.slug];
     }
 
-    if (summaryEl) summaryEl.textContent = 'Consultando Thunderstore...';
+    if (!forceRefresh && isDefaultThunderstoreQuery()) {
+      if (state.tsPrefetchCache[game.slug]) {
+        applyThunderstoreResponse(game, state.tsPrefetchCache[game.slug], true);
+        return;
+      }
+      if (state.tsInflight[game.slug]) {
+        if (summaryEl) summaryEl.textContent = t('Consultando Thunderstore...');
+        const inflightData = await withProgress(`Cargando mods de ${game.name} desde Thunderstore...`, () =>
+          state.tsInflight[game.slug]
+        );
+        if (inflightData) {
+          applyThunderstoreResponse(game, inflightData, true);
+          return;
+        }
+      }
+    }
+
+    if (summaryEl) summaryEl.textContent = t('Consultando Thunderstore...');
     try {
       const qs = new URLSearchParams({
         game: game.slug,
@@ -845,30 +997,10 @@
         apiGet(`/api/thunderstore/packages?${qs.toString()}`)
       );
 
-      state.tsPackages = data.packages || [];
-      state.tsCategories = data.categories || [];
-      state.tsPage = data.page || 1;
-      state.tsTotalPages = data.total_pages || 1;
-      state.tsTotal = data.total || 0;
-
-      game.ts_mods_count = data.total_catalog;
-      renderShellAndRail();
-      renderThunderstoreCategories();
-
-      if (summaryEl) {
-        summaryEl.textContent = data.total > 0
-          ? t('Mostrando {start}–{end} de {total} mods disponibles en Thunderstore', {
-              start: data.start_index,
-              end: data.end_index,
-              total: formatNumber(data.total),
-            })
-          : t('No se encontraron resultados');
+      if (isDefaultThunderstoreQuery()) {
+        state.tsPrefetchCache[game.slug] = data;
       }
-      $('ts-page-indicator').textContent = `${state.tsPage} / ${state.tsTotalPages}`;
-      $('ts-prev-page-btn').disabled = state.tsPage <= 1;
-      $('ts-next-page-btn').disabled = state.tsPage >= state.tsTotalPages;
-
-      renderThunderstoreList();
+      applyThunderstoreResponse(game, data, true);
     } catch (err) {
       if (summaryEl) summaryEl.textContent = 'Error al conectar con Thunderstore';
       showToast(err.message, true);
@@ -994,6 +1126,7 @@
         })
       );
       showToast(`Instalado ${fullName} v${res.installed_version}`);
+      delete state.tsPrefetchCache[game.slug];
       const st = await apiGet('/api/state');
       ingestState(st, true);
       if (state.activeView === 'thunderstore') loadThunderstorePackages(false);
@@ -1622,6 +1755,7 @@
     $('detail-launch-modded-btn')?.addEventListener('click', () => launchSelectedGame(true));
     $('detail-launch-vanilla-btn')?.addEventListener('click', () => launchSelectedGame(false));
     $('detail-open-mods-btn')?.addEventListener('click', () => setActiveView('mods'));
+    $('detail-open-thunderstore-btn')?.addEventListener('click', () => setActiveView('thunderstore'));
     $('detail-fav-btn')?.addEventListener('click', () => {
       const g = getSelectedGame();
       if (g) toggleFavorite(g.slug);
@@ -2267,6 +2401,7 @@
       const g = getSelectedGame();
       if (!g) return;
       const val = ($('settings-ts-slug-input')?.value || '').trim().toLowerCase();
+      delete state.tsPrefetchCache[g.slug];
       const res = await apiPost('/api/games/update', { slug: g.slug, thunderstore_slug: val });
       ingestState(res.state, true);
       showToast(val ? `Comunidad Thunderstore vinculada: ${val}` : 'Comunidad Thunderstore desvinculada');
@@ -2467,6 +2602,8 @@
       ingestState(fullState, false);
       if (qGame && state.games.some((g) => g.slug === qGame)) {
         selectGame(qGame);
+      } else if (state.selectedSlug) {
+        autoSearchThunderstoreForGame(state.selectedSlug);
       }
 
       if (ror2mm) {
