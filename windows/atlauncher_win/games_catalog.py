@@ -316,6 +316,8 @@ def build_custom_game_def(entry: dict[str, Any]) -> Optional[GameDef]:
         is_local_only=is_local,
         custom_cover_path=str(entry.get("custom_cover_path") or ""),
         custom_banner_path=str(entry.get("custom_banner_path") or ""),
+        extra_mod_sources=[str(x) for x in (entry.get("extra_mod_sources") or []) if str(x).strip()],
+        nexus_domain=str(entry.get("nexus_domain") or "").strip().lower(),
     )
     inst_dir = str(entry.get("install_dir") or "").strip()
     if inst_dir:

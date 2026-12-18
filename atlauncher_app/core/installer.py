@@ -13,12 +13,15 @@ from typing import Callable, Optional
 
 import yaml
 
+from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.loaders.base import METADATA_FILES, is_safe_relpath  # noqa: F401  (METADATA_FILES re-exported)
+from atlauncher_shared.loaders.bepinex import detect_bepinex_pack, resolve_bepinex_destination
+
 from ..models import GameDef, InstalledMod, PackageVersion, ThunderstorePackage
 from .launcher import configure_bepinex_console
 from .storage import StorageManager
 from .thunderstore import ThunderstoreClient
 
-METADATA_FILES = {"manifest.json", "icon.png", "readme.md", "changelog.md", "license", "license.txt"}
 ROR2MM_URI_RE = re.compile(
     r"^ror2mm://v1/install/thunderstore\.io/([^/]+)/([^/]+)/([^/]+)/?$",
     re.IGNORECASE,
@@ -40,106 +43,10 @@ def parse_ror2mm_uri(uri: str) -> Optional[tuple[str, str, str]]:
     return f"{owner}-{name}", version, owner
 
 
-def _is_safe_relpath(parts: tuple[str, ...]) -> bool:
-    if not parts:
-        return False
-    for p in parts:
-        if p in ("", ".", "..") or ":" in p:
-            return False
-    return True
-
-
-def _detect_bepinex_pack(full_name: str, namelist: list[str]) -> tuple[bool, str]:
-    lower_full = full_name.lower()
-    top_dirs: set[str] = set()
-    for entry in namelist:
-        norm = entry.replace("\\", "/").lstrip("/")
-        if "/" in norm:
-            top_dirs.add(norm.split("/", 1)[0])
-
-    for td in sorted(top_dirs):
-        if td.lower().startswith("bepinexpack"):
-            return True, td + "/"
-
-    norm_set = {n.replace("\\", "/").lstrip("/").lower() for n in namelist}
-    has_preloader = any(n.endswith("bepinex/core/bepinex.preloader.dll") for n in norm_set)
-    has_doorstop = any(
-        n.endswith("winhttp.dll") or n.endswith("doorstop_config.ini") or n.endswith("libdoorstop.so")
-        for n in norm_set
-    )
-    if has_preloader and (has_doorstop or "bepinexpack" in lower_full or lower_full.endswith("-bepinex")):
-        for td in sorted(top_dirs):
-            if any(
-                n.startswith(td.lower() + "/bepinex/core/bepinex.preloader.dll")
-                for n in norm_set
-            ):
-                return True, td + "/"
-        return True, ""
-
-    return False, ""
-
-
-def _resolve_extract_destination(
-    rel_posix: str,
-    full_name: str,
-    is_bepinex_pack: bool,
-    pack_prefix: str,
-) -> Optional[Path]:
-    norm = rel_posix.replace("\\", "/").lstrip("/")
-    if not norm or norm.endswith("/"):
-        return None
-
-    parts = tuple(p for p in norm.split("/") if p)
-    if not _is_safe_relpath(parts):
-        return None
-
-    if is_bepinex_pack:
-        if pack_prefix:
-            prefix_name = pack_prefix.rstrip("/")
-            if parts[0] != prefix_name:
-                return None
-            sub_parts = parts[1:]
-            return Path(*sub_parts) if sub_parts else None
-        else:
-            if len(parts) == 1 and parts[0].lower() in METADATA_FILES:
-                return None
-            return Path(*parts)
-
-    top_low = parts[0].lower()
-    if len(parts) == 1 and top_low in METADATA_FILES:
-        return None
-
-    if top_low == "bepinex":
-        if len(parts) < 2:
-            return None
-        sub_low = parts[1].lower()
-        rest = parts[2:]
-        if not rest:
-            return Path("BepInEx", *parts[1:])
-        if sub_low == "plugins":
-            return Path("BepInEx", "plugins", full_name, *rest)
-        if sub_low == "patchers":
-            return Path("BepInEx", "patchers", full_name, *rest)
-        if sub_low == "monomod":
-            return Path("BepInEx", "monomod", full_name, *rest)
-        if sub_low == "config":
-            return Path("BepInEx", "config", *rest)
-        if sub_low == "core":
-            return Path("BepInEx", "core", *rest)
-        return Path("BepInEx", *parts[1:])
-
-    if top_low == "plugins":
-        return Path("BepInEx", "plugins", full_name, *parts[1:])
-    if top_low == "patchers":
-        return Path("BepInEx", "patchers", full_name, *parts[1:])
-    if top_low == "monomod":
-        return Path("BepInEx", "monomod", full_name, *parts[1:])
-    if top_low == "config":
-        return Path("BepInEx", "config", *parts[1:])
-    if top_low == "core":
-        return Path("BepInEx", "core", *parts[1:])
-
-    return Path("BepInEx", "plugins", full_name, *parts)
+# BepInEx placement rules now live in atlauncher_shared; the old private names stay for callers.
+_is_safe_relpath = is_safe_relpath
+_detect_bepinex_pack = detect_bepinex_pack
+_resolve_extract_destination = resolve_bepinex_destination
 
 
 class ModInstaller:
@@ -225,6 +132,8 @@ class ModInstaller:
 
         return self._install_zip_into_profile(
             game_slug=game.slug,
+            loader_id=game.mod_loader,
+            source="thunderstore",
             profile_name=profile_name,
             zip_path=zip_path,
             full_name=pkg.full_name,
@@ -252,7 +161,11 @@ class ModInstaller:
         icon_url: str = "",
         dependencies: Optional[list[str]] = None,
         is_local: bool = False,
+        loader_id: str = "bepinex",
+        source: str = "",
+        source_ref: str = "",
     ) -> list[InstalledMod]:
+        loader = get_loader(loader_id)
         pdir = self.storage.profile_dir(game_slug, profile_name)
         mods = self.storage.load_installed_mods(game_slug, profile_name)
 
@@ -266,14 +179,12 @@ class ModInstaller:
         installed_files: list[str] = []
         with zipfile.ZipFile(zip_path, "r") as zf:
             namelist = zf.namelist()
-            is_pack, pack_prefix = _detect_bepinex_pack(full_name, namelist)
+            is_pack, pack_prefix = loader.detect_runtime_archive(full_name, namelist)
 
             for info in zf.infolist():
                 if info.is_dir():
                     continue
-                dest_rel = _resolve_extract_destination(
-                    info.filename, full_name, is_pack, pack_prefix
-                )
+                dest_rel = loader.map_archive_member(info.filename, full_name, is_pack, pack_prefix)
                 if dest_rel is None:
                     continue
                 dest_abs = pdir / dest_rel
@@ -283,7 +194,7 @@ class ModInstaller:
                 dest_abs.parent.mkdir(parents=True, exist_ok=True)
 
                 rel_posix = dest_rel.as_posix()
-                is_config_file = rel_posix.lower().startswith("bepinex/config/")
+                is_config_file = loader.is_config_path(rel_posix)
                 if existing and is_config_file and dest_abs.exists():
                     installed_files.append(rel_posix)
                     continue
@@ -300,7 +211,7 @@ class ModInstaller:
 
                 installed_files.append(rel_posix)
 
-        if is_pack:
+        if is_pack and loader.id.startswith("bepinex"):
             ov = self.storage.settings.get_game_override(game_slug)
             configure_bepinex_console(pdir, enable_console=ov.bepinex_console)
 
@@ -318,6 +229,9 @@ class ModInstaller:
             is_bepinex_pack=is_pack,
             is_local=is_local,
             installed_at=datetime.now(timezone.utc).isoformat(),
+            source=source or ("local" if is_local else "thunderstore"),
+            source_ref=source_ref,
+            loader=loader.id,
         )
         mods.append(new_mod)
         mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
@@ -328,7 +242,7 @@ class ModInstaller:
         return mods
 
     def install_local_mod(
-        self, game_slug: str, profile_name: str, file_path: str | Path
+        self, game_slug: str, profile_name: str, file_path: str | Path, loader_id: str = "bepinex"
     ) -> tuple[InstalledMod, list[InstalledMod]]:
         src = Path(file_path)
         if not src.is_file():
@@ -381,6 +295,8 @@ class ModInstaller:
                 website_url=website_url,
                 dependencies=dependencies,
                 is_local=True,
+                loader_id=loader_id,
+                source="local",
             )
             installed = next(m for m in mods if m.full_name == full_name)
             return installed, mods
@@ -389,7 +305,10 @@ class ModInstaller:
             mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
             full_name = f"Local-{mod_name}"
             pdir = self.storage.profile_dir(game_slug, profile_name)
-            dest_rel = Path("BepInEx", "plugins", full_name, src.name)
+            loader = get_loader(loader_id)
+            dest_rel = loader.map_local_file(full_name, src.name)
+            if dest_rel is None:
+                raise ValueError(f"{loader.display_name} no admite importar {src.name} directamente.")
             dest_abs = pdir / dest_rel
             dest_abs.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest_abs)
@@ -406,6 +325,8 @@ class ModInstaller:
                 installed_files=[dest_rel.as_posix()],
                 is_local=True,
                 installed_at=datetime.now(timezone.utc).isoformat(),
+                source="local",
+                loader=loader.id,
             )
             mods.append(new_mod)
             mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
@@ -489,9 +410,10 @@ class ModInstaller:
     def _remove_mod_files(
         self, pdir: Path, mod: InstalledMod, keep_configs: bool = True
     ) -> None:
+        loader = get_loader(mod.loader)
         dirs_to_prune: set[Path] = set()
         for rel in mod.installed_files:
-            if keep_configs and rel.lower().startswith("bepinex/config/"):
+            if keep_configs and loader.is_config_path(rel):
                 continue
             for candidate in (pdir / rel, pdir / (rel + ".old")):
                 if candidate.is_file() or candidate.is_symlink():
@@ -502,18 +424,12 @@ class ModInstaller:
                         pass
 
         if not mod.is_bepinex_pack:
-            for sub in ("plugins", "patchers", "monomod"):
-                mod_folder = pdir / "BepInEx" / sub / mod.full_name
+            for owned in loader.mod_owned_dirs(mod.full_name):
+                mod_folder = pdir / owned
                 if mod_folder.is_dir():
                     shutil.rmtree(mod_folder, ignore_errors=True)
 
-        protected = {
-            pdir.resolve(),
-            (pdir / "BepInEx").resolve(),
-            (pdir / "BepInEx" / "plugins").resolve(),
-            (pdir / "BepInEx" / "config").resolve(),
-            (pdir / "BepInEx" / "patchers").resolve(),
-        }
+        protected = {(pdir / d).resolve() for d in loader.protected_dirs()}
         for d in sorted(dirs_to_prune, key=lambda p: len(p.parts), reverse=True):
             cur = d
             while cur.is_dir():
@@ -535,7 +451,7 @@ class ModInstaller:
         by_full = {p.full_name.lower(): p for p in packages}
         updates: dict[str, PackageVersion] = {}
         for mod in installed_mods:
-            if mod.is_local:
+            if mod.is_local or mod.effective_source != "thunderstore":
                 continue
             pkg = by_full.get(mod.full_name.lower())
             if not pkg or not pkg.versions:

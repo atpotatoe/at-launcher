@@ -44,6 +44,10 @@ class GameDef:
     is_local_only: bool = False
     custom_cover_path: str = ""
     custom_banner_path: str = ""
+    # Online mod sources besides Thunderstore and Nexus (those two follow thunderstore_slug / nexus_domain),
+    # e.g. ["hk_modlinks"] for Hollow Knight's community mod list.
+    extra_mod_sources: list[str] = field(default_factory=list)
+    nexus_domain: str = ""  # Game domain on nexusmods.com (e.g. "hollowknight"); empty = no Nexus
 
     # Runtime-detected fields
     detected_install_dir: Optional[str] = None
@@ -62,6 +66,16 @@ class GameDef:
     @property
     def has_thunderstore(self) -> bool:
         return bool(self.effective_ts_slug)
+
+    @property
+    def online_sources(self) -> list[str]:
+        """Online mod sources for this game, Thunderstore first and Nexus last."""
+        out = [s for s in self.extra_mod_sources if s and s not in ("thunderstore", "nexus")]
+        if self.has_thunderstore:
+            out.insert(0, "thunderstore")
+        if self.nexus_domain.strip():
+            out.append("nexus")
+        return out
 
     def api_url(self) -> str:
         if self.package_url:
@@ -147,6 +161,9 @@ class InstalledMod:
     is_bepinex_pack: bool = False
     is_local: bool = False
     installed_at: str = ""
+    source: str = ""  # "thunderstore", "hk_modlinks", "nexus", "local"; empty in mods.json from older releases
+    source_ref: str = ""  # Source-specific reference, e.g. Nexus "mod_id/file_id"
+    loader: str = ""  # Loader that placed the files ("bepinex", "hk_api", ...); empty = bepinex
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -163,6 +180,9 @@ class InstalledMod:
             "is_bepinex_pack": self.is_bepinex_pack,
             "is_local": self.is_local,
             "installed_at": self.installed_at,
+            "source": self.effective_source,
+            "source_ref": self.source_ref,
+            "loader": self.loader,
         }
 
     @classmethod
@@ -181,7 +201,14 @@ class InstalledMod:
             is_bepinex_pack=bool(data.get("is_bepinex_pack", False)),
             is_local=bool(data.get("is_local", False)),
             installed_at=data.get("installed_at", ""),
+            source=str(data.get("source") or ""),
+            source_ref=str(data.get("source_ref") or ""),
+            loader=str(data.get("loader") or ""),
         )
+
+    @property
+    def effective_source(self) -> str:
+        return self.source or ("local" if self.is_local else "thunderstore")
 
     @property
     def version_tuple(self) -> tuple[int, ...]:

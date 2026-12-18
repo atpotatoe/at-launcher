@@ -23,6 +23,8 @@ from . import __version__
 from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.installer import ModInstaller, parse_ror2mm_uri
+from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.routes import describe_sources, thunderstore_route_alias
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
 from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_winhttp_configured, remove_dll_override
 from .core.storage import StorageManager
@@ -294,7 +296,10 @@ class BackendContext:
             "runner": game.runner,
             "proton_name": ov.proton_name or "",
             "platform_label": platform_label,
-            "mod_loader_label": "BepInEx IL2CPP" if game.mod_loader == "bepinex_il2cpp" else "BepInEx",
+            "mod_loader": get_loader(game.mod_loader).id,
+            "mod_loader_label": get_loader(game.mod_loader).display_name,
+            "online_sources": describe_sources(game.online_sources),
+            "nexus_domain": game.nexus_domain,
             "card_subtitle": card_subtitle,
             "install_dir": install_dir or "",
             "exe_path": str(exe_file) if exe_file else (ov.exe_path or game.exe_path or ""),
@@ -509,6 +514,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
         qs = parse_qs(parsed.query)
+        path = thunderstore_route_alias(path, (qs.get("source") or [""])[0])
 
         try:
             if path in ("/", "/index.html"):
@@ -931,6 +937,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
 
         try:
             body = self._read_json_body()
+            path = thunderstore_route_alias(path, str(body.get("source") or ""))
 
             if path == "/api/dialog/pick":
                 chosen = self.ctx.pick_native_file(body)
@@ -1323,9 +1330,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     with tempfile.TemporaryDirectory() as tmpd:
                         tmp_file = Path(tmpd) / Path(file_name).name
                         tmp_file.write_bytes(base64.b64decode(file_b64))
-                        installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, tmp_file)
+                        installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, tmp_file, loader_id=game.mod_loader)
                 elif file_path:
-                    installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, file_path)
+                    installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, file_path, loader_id=game.mod_loader)
                 else:
                     self._send_json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
                     return

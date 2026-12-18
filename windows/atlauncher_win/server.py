@@ -27,6 +27,8 @@ from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.doorstop_win import install_windows_integration, is_doorstop_deployed
 from .core.installer import ModInstaller, parse_ror2mm_uri
+from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.routes import describe_sources, thunderstore_route_alias
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
 from .core.storage import StorageManager
 from .core.system_detect import (
@@ -288,7 +290,10 @@ class BackendContext:
             "runner": "native",
             "proton_name": "",
             "platform_label": "Windows (Directo .exe)" if is_local else "Windows (Steam)",
-            "mod_loader_label": "BepInEx IL2CPP" if game.mod_loader == "bepinex_il2cpp" else "BepInEx",
+            "mod_loader": get_loader(game.mod_loader).id,
+            "mod_loader_label": get_loader(game.mod_loader).display_name,
+            "online_sources": describe_sources(game.online_sources),
+            "nexus_domain": game.nexus_domain,
             "card_subtitle": " • ".join(parts),
             "install_dir": install_dir or "",
             "exe_path": str(exe_file) if exe_file else (ov.exe_path or game.exe_path or ""),
@@ -468,6 +473,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
         qs = parse_qs(parsed.query)
         q = lambda k, d="": (qs.get(k) or [d])[0].strip()  # noqa: E731
+        path = thunderstore_route_alias(path, q("source"))
         ctx = self.ctx
         try:
             if path in ("/", "/index.html"):
@@ -712,6 +718,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         try:
             body = self._body()
             s = lambda k, d="": str(body.get(k) or d).strip()  # noqa: E731
+            path = thunderstore_route_alias(path, s("source"))
 
             if path == "/api/dialog/pick":
                 return self._json({"path": ctx.pick_native_file(body) or ""})
@@ -867,9 +874,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     with tempfile.TemporaryDirectory() as tmpd:
                         tmp_file = Path(tmpd) / Path(s("file_name")).name
                         tmp_file.write_bytes(base64.b64decode(s("file_base64")))
-                        installed, _ = ctx.installer.install_local_mod(game.slug, prof, tmp_file)
+                        installed, _ = ctx.installer.install_local_mod(game.slug, prof, tmp_file, loader_id=game.mod_loader)
                 elif s("file_path"):
-                    installed, _ = ctx.installer.install_local_mod(game.slug, prof, s("file_path"))
+                    installed, _ = ctx.installer.install_local_mod(game.slug, prof, s("file_path"), loader_id=game.mod_loader)
                 else:
                     return self._json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
                 return self._json({"ok": True, "mod": installed.to_dict()})
