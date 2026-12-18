@@ -177,6 +177,7 @@
     state.settings = fullState.settings;
     state.games = fullState.games || [];
     state.catalog = fullState.catalog || [];
+    state.nexus = fullState.nexus || null;
 
     if (!keepSelection || !state.selectedSlug || !state.games.some((g) => g.slug === state.selectedSlug)) {
       state.selectedSlug = fullState.settings.selected_game || (state.games[0] && state.games[0].slug) || '';
@@ -918,9 +919,51 @@
     renderThunderstoreList();
   }
 
+  function renderOnlineSourceHint(source, data) {
+    const el = $('online-source-hint');
+    if (!el) return;
+    let text = '';
+    if (source === 'nexus' && data) {
+      text = data.download_via_site
+        ? t('Cuenta gratuita de Nexus: usa "Abrir en Nexus" y pulsa "Mod Manager Download"; AT Launcher instalará el mod. Para buscar uno concreto, pega su enlace o su número.')
+        : t('Nexus Mods muestra aquí los mods populares y recientes. Para buscar uno concreto, pega su enlace o su número.');
+    }
+    el.textContent = text;
+    el.toggleAttribute('hidden', !text);
+  }
+
+  function renderNexusConnectState(game) {
+    const listEl = $('thunderstore-mods-list');
+    const summaryEl = $('thunderstore-count-summary');
+    if (summaryEl) summaryEl.textContent = t('Nexus Mods: cuenta sin conectar');
+    if (!listEl) return;
+    listEl.innerHTML = `
+      <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+        <span class="material-symbols-outlined text-display-lg text-accent opacity-80">key</span>
+        <div class="flex flex-col gap-gutter-xs max-w-lg">
+          <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(t('Conecta tu cuenta de Nexus Mods'))}</h2>
+          <p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Para ver e instalar mods de {game} desde Nexus Mods, pega tu clave de API en Ajustes → Nexus Mods.', { game: game.name }))}</p>
+        </div>
+        <button id="nexus-goto-settings-btn" type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">${escapeHtml(t('Ir a Ajustes'))}</button>
+      </div>`;
+    $('nexus-goto-settings-btn')?.addEventListener('click', () => {
+      setActiveView('settings');
+      const sec = $('settings-nexus-section');
+      if (sec) sec.scrollIntoView({ block: 'start' });
+      $('nexus-api-key-input')?.focus();
+    });
+  }
+
   async function loadOtherSourcePackages(game, source, forceRefresh) {
     const summaryEl = $('thunderstore-count-summary');
     const name = sourceLabel(source);
+    renderOnlineSourceHint(source, null);
+    if (source === 'nexus' && !(state.nexus && state.nexus.connected)) {
+      state.onlineExtras = null;
+      state.tsPackages = [];
+      renderNexusConnectState(game);
+      return;
+    }
     if (summaryEl) summaryEl.textContent = t('Consultando {source}...', { source: name });
     try {
       const qs = new URLSearchParams({
@@ -945,7 +988,9 @@
       state.tsPage = data.page || 1;
       state.tsTotalPages = data.total_pages || 1;
       state.tsTotal = data.total || 0;
+      state.onlineExtras = data;
       renderShellAndRail();
+      renderOnlineSourceHint(source, data);
       renderOnlineResults(data, name);
     } catch (err) {
       if (summaryEl) summaryEl.textContent = t('Error al conectar con {source}', { source: name });
@@ -1108,6 +1153,8 @@
       await loadOtherSourcePackages(game, source, forceRefresh);
       return;
     }
+    renderOnlineSourceHint(source, null);
+    state.onlineExtras = null;
 
     const summaryEl = $('thunderstore-count-summary');
     if (forceRefresh) {
@@ -1210,7 +1257,9 @@
       const actionBtnClass = p.installed && !p.has_update
         ? 'bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest'
         : 'bg-dark-primary-container text-dark-on-primary-container hover:opacity-90';
-      const actionLabel = t(p.has_update ? 'Actualizar' : (p.installed ? 'Reinstalar' : 'Instalar'));
+      const viaSite = Boolean(state.onlineExtras && state.onlineExtras.download_via_site && p.source === 'nexus');
+      const actionLabel = viaSite ? t('Abrir en Nexus') : t(p.has_update ? 'Actualizar' : (p.installed ? 'Reinstalar' : 'Instalar'));
+      const siteUrl = viaSite && p.package_url ? `${p.package_url}?tab=files` : '';
 
       const catChips = (p.categories || []).slice(0, 4).map((c) =>
         `<span class="px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container-high text-label-sm font-label text-dark-on-surface-variant">${escapeHtml(c)}</span>`
@@ -1243,7 +1292,7 @@
               class="ts-info-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
               <span class="font-label text-label-lg">${escapeHtml(t('Versiones / Info'))}</span>
             </button>
-            <button type="button" data-install-pkg="${escapeHtml(p.full_name)}"
+            <button type="button" data-install-pkg="${escapeHtml(p.full_name)}" data-site-url="${escapeHtml(siteUrl)}"
               class="ts-install-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded ${actionBtnClass} transition-opacity duration-state-change">
               <span class="font-label text-label-lg">${actionLabel}</span>
             </button>
@@ -1253,6 +1302,12 @@
 
     listEl.querySelectorAll('.ts-install-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const siteUrl = btn.getAttribute('data-site-url');
+        if (siteUrl) {
+          apiPost('/api/open-path', { target: siteUrl }).catch(() => {});
+          showToast(t('Pulsa "Mod Manager Download" en Nexus Mods; AT Launcher instalará el mod.'));
+          return;
+        }
         const fullName = btn.getAttribute('data-install-pkg');
         await installThunderstorePackage(fullName, '');
       });
@@ -1585,9 +1640,24 @@
 
   // ---- Settings View ----
 
+  function renderNexusSettings(game) {
+    const nx = state.nexus || {};
+    const statusEl = $('nexus-account-status');
+    if (statusEl) {
+      statusEl.textContent = nx.connected
+        ? t('Conectada como {name} ({plan})', { name: nx.name || '—', plan: nx.is_premium ? 'Premium' : t('cuenta gratuita') })
+        : t('No conectada');
+    }
+    $('nexus-logout-btn')?.toggleAttribute('hidden', !nx.connected);
+    $('nexus-key-row')?.toggleAttribute('hidden', Boolean(nx.connected));
+    const dom = $('settings-nexus-domain-input');
+    if (dom && document.activeElement !== dom) dom.value = (game && game.nexus_domain) || '';
+  }
+
   function renderSettingsView() {
     const sys = state.system;
     const game = getSelectedGame();
+    renderNexusSettings(game);
     if (sys) {
       $('settings-steam-bin-input').value = state.settings?.steam_executable || sys.steam_executable || '';
       const pSelect = $('settings-proton-select');
@@ -2625,6 +2695,59 @@
       showToast('Parámetros adicionales guardados');
     });
 
+    $('settings-save-nexus-domain-btn')?.addEventListener('click', async () => {
+      const g = getSelectedGame();
+      if (!g) return;
+      const val = ($('settings-nexus-domain-input')?.value || '').trim();
+      try {
+        const res = await apiPost('/api/games/update', { slug: g.slug, nexus_domain: val });
+        ingestState(res.state, true);
+        const saved = (getSelectedGame() || {}).nexus_domain || '';
+        showToast(saved ? t('Dominio de Nexus Mods: {domain}', { domain: saved }) : t('Nexus Mods desvinculado de este juego'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $('nexus-connect-btn')?.addEventListener('click', async () => {
+      const input = $('nexus-api-key-input');
+      const key = (input && input.value ? input.value : '').trim();
+      if (!key) return;
+      try {
+        const acc = await withProgress(t('Comprobando la clave con Nexus Mods...'), () => apiPost('/api/nexus/account', { api_key: key }));
+        if (input) input.value = '';
+        state.nexus = acc;
+        renderNexusSettings(getSelectedGame());
+        showToast(t('Conectado a Nexus Mods como {name}', { name: acc.name || '—' }));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    $('nexus-api-key-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') $('nexus-connect-btn')?.click();
+    });
+    $('nexus-logout-btn')?.addEventListener('click', async () => {
+      try {
+        state.nexus = await apiPost('/api/nexus/logout', {});
+        renderNexusSettings(getSelectedGame());
+        showToast(t('Cuenta de Nexus Mods desconectada'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    $('nexus-api-keys-link')?.addEventListener('click', () => {
+      const url = (state.nexus && state.nexus.api_keys_url) || 'https://www.nexusmods.com/settings/api-keys';
+      apiPost('/api/open-path', { target: url }).catch(() => {});
+    });
+    $('nexus-register-nxm-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await apiPost('/api/nexus/register-nxm', {});
+        showToast(t(res.message || 'Listo'));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
     $('settings-save-ts-slug-btn')?.addEventListener('click', async () => {
       const g = getSelectedGame();
       if (!g) return;
@@ -2817,6 +2940,51 @@
     });
   }
 
+  // ---- Server events (mods installed from nxm:// links) ----
+  let eventsLastId = 0;
+  try {
+    eventsLastId = Number(sessionStorage.getItem('at-events-last') || 0) || 0;
+  } catch (_) {}
+  let eventsTimer = null;
+  let nxmRunning = 0;
+
+  async function pollEvents() {
+    try {
+      const res = await apiGet(`/api/events?since=${eventsLastId}`);
+      if ((res.last_id || 0) < eventsLastId) {
+        eventsLastId = 0; // The app restarted: its numbering did too
+        return;
+      }
+      for (const ev of res.events || []) {
+        eventsLastId = Math.max(eventsLastId, ev.id);
+        if (ev.kind === 'nxm_start') {
+          nxmRunning += 1;
+          startProgressPolling();
+        } else if (ev.kind === 'nxm' && nxmRunning > 0) {
+          nxmRunning -= 1;
+          if (!nxmRunning) stopProgressPolling();
+        }
+        showToast(ev.key ? t(ev.key, ev.params || {}) : t(ev.message), Boolean(ev.error));
+        if (ev.kind === 'nxm' && !ev.error) {
+          const st = await apiGet('/api/state');
+          ingestState(st, true);
+          if (ev.slug && ev.slug !== state.selectedSlug) selectGame(ev.slug, { openMods: true });
+          else if (state.activeView === 'mods') loadInstalledMods();
+          else if (state.activeView === 'thunderstore') loadThunderstorePackages(false);
+        }
+      }
+      try {
+        sessionStorage.setItem('at-events-last', String(eventsLastId));
+      } catch (_) {}
+    } catch (_) {}
+  }
+
+  function startEventPolling() {
+    if (eventsTimer) return;
+    pollEvents();
+    eventsTimer = setInterval(pollEvents, 2000);
+  }
+
   // ---- Bootstrap ----
 
   async function bootstrap() {
@@ -2828,6 +2996,7 @@
       const ror2mm = params.get('ror2mm');
 
       ingestState(fullState, false);
+      startEventPolling();
       if (qGame && state.games.some((g) => g.slug === qGame)) {
         selectGame(qGame);
       } else if (state.selectedSlug) {

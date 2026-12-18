@@ -629,6 +629,7 @@
           </div>
 
           <div id="online-source-switcher" hidden role="tablist" aria-label="Fuente de mods" class="flex flex-wrap items-center gap-gutter-xs"></div>
+          <p id="online-source-hint" hidden class="font-body text-body-md text-dark-on-surface-variant"></p>
 
           <div class="flex flex-wrap items-center gap-gutter-sm">
             <form role="search" onsubmit="return false;" class="flex-1 min-w-[16rem] relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">
@@ -1089,6 +1090,13 @@
                   <span class="font-label text-label-lg">Vincular Mods</span>
                 </button>
               </div>
+              <div class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm">
+                <input id="settings-nexus-domain-input" type="text" placeholder="Dominio de Nexus Mods (ej. ultrakill, de nexusmods.com/ultrakill)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">hub</span>
+                <button id="settings-save-nexus-domain-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                  <span class="font-label text-label-lg">Guardar dominio</span>
+                </button>
+              </div>
             </div>
           </section>
 
@@ -1157,6 +1165,53 @@
                 <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">edit</span>
                 <button id="settings-save-steam-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
                   <span class="font-label text-label-lg">Guardar</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Nexus Mods account -->
+          <section id="settings-nexus-section" class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <h2 class="font-title text-title-md text-dark-on-surface">Nexus Mods</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant">Conecta tu cuenta para ver e instalar mods de Nexus Mods en los juegos que tengan un dominio de Nexus.</p>
+            </div>
+            <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Cuenta</span>
+                  <span id="nexus-account-status" class="font-body text-body-md text-dark-on-surface-variant">No conectada</span>
+                </div>
+                <button id="nexus-logout-btn" type="button" hidden class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                  <span class="font-label text-label-lg">Desconectar</span>
+                </button>
+              </div>
+              <div id="nexus-key-row" class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                <div class="flex items-center gap-gutter-sm">
+                  <input id="nexus-api-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Pega tu clave de API personal de Nexus Mods" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                  <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">key</span>
+                  <button id="nexus-connect-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span class="font-label text-label-lg">Conectar</span>
+                  </button>
+                </div>
+                <span class="font-body text-body-md text-dark-on-surface-variant">Tu clave personal es solo para tu propio equipo: AT Launcher la guarda en este equipo y nunca la muestra ni la envía a otro sitio que no sea Nexus Mods. <button id="nexus-api-keys-link" type="button" class="underline text-accent hover:opacity-90">Obtener mi clave de API</button></span>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Iniciar sesión con Nexus Mods</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Estará disponible cuando Nexus Mods registre AT Launcher; mientras tanto usa tu clave de API.</span>
+                </div>
+                <button id="nexus-sso-btn" type="button" disabled class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                  <span class="font-label text-label-lg">Iniciar sesión</span>
+                </button>
+              </div>
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Abrir enlaces nxm:// con AT Launcher</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">El botón "Mod Manager Download" de Nexus abrirá AT Launcher e instalará el mod. Reemplaza al gestor que los abra ahora (Vortex, Mod Organizer...).</span>
+                </div>
+                <button id="nexus-register-nxm-btn" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change disabled:opacity-50 disabled:cursor-not-allowed">
+                  <span class="font-label text-label-lg">Usar AT Launcher</span>
                 </button>
               </div>
             </div>

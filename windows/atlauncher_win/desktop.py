@@ -13,6 +13,8 @@ from typing import Any, Iterable, Optional
 from urllib.parse import quote
 
 from .prereqs import ensure_windows_prerequisites
+from atlauncher_shared.instance import clear_instance, write_instance
+
 from .server import ASSETS_ROOT, BackendContext, start_api_server, tk_file_dialog
 
 DOTNET_EXE_CONFIG_XML = """<?xml version="1.0" encoding="utf-8"?>
@@ -238,7 +240,7 @@ def _run_browser_app_fallback(url: str) -> None:
     threading.Event().wait()
 
 
-def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0) -> int:
+def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0, nxm_uri: str = "") -> int:
     _set_app_user_model_id()
     prepare_windows_dotnet_runtime()
     ensure_windows_prerequisites(interactive=True)
@@ -284,6 +286,13 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0)
         ctx.storage.save_settings()
 
     srv, base_url = start_api_server(ctx, port=port)
+    config_dir = ctx.storage.config_path.parent
+    write_instance(config_dir, base_url, ctx.api_token)  # Later nxm:// clicks come here instead of a new window
+    if nxm_uri:
+        try:
+            ctx.nexus.handle_nxm(nxm_uri)
+        except Exception:  # noqa: BLE001 - shown in the window as an event
+            pass
     params = []
     if initial_game:
         params.append(f"game={quote(initial_game)}")
@@ -326,6 +335,7 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0)
     except KeyboardInterrupt:
         pass
     finally:
+        clear_instance(config_dir, ctx.api_token)
         srv.shutdown()
         srv.server_close()
     return 0

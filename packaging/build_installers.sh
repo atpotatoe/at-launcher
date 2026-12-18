@@ -47,7 +47,7 @@ Icon=at-launcher
 Terminal=false
 Categories=Game;
 Keywords=mods;thunderstore;r2modman;bepinex;proton;steam;launcher;
-MimeType=x-scheme-handler/ror2mm;
+MimeType=x-scheme-handler/ror2mm;x-scheme-handler/nxm;
 StartupNotify=true
 StartupWMClass=at-launcher
 EOF

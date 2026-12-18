@@ -15,6 +15,8 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 
+from atlauncher_shared.instance import clear_instance, write_instance
+
 from .server import ASSETS_ROOT, BackendContext, start_api_server  # noqa: E402
 
 
@@ -137,6 +139,7 @@ def run_desktop_app(
     initial_game: str = "",
     ror2mm_uri: str = "",
     port: int = 0,
+    nxm_uri: str = "",
 ) -> int:
     window_ref: list[Optional[ATLauncherDesktopWindow]] = [None]
 
@@ -152,6 +155,13 @@ def run_desktop_app(
         ctx.storage.save_settings()
 
     srv, base_url = start_api_server(ctx, host="127.0.0.1", port=port, background=True)
+    config_dir = ctx.storage.config_path.parent
+    write_instance(config_dir, base_url, ctx.api_token)  # Later nxm:// clicks come here instead of a new window
+    if nxm_uri:
+        try:
+            ctx.nexus.handle_nxm(nxm_uri)
+        except Exception:  # noqa: BLE001 - shown in the window as an event
+            pass
     target_url = base_url
     params = []
     if initial_game:
@@ -172,6 +182,7 @@ def run_desktop_app(
     try:
         Gtk.main()
     finally:
+        clear_instance(config_dir, ctx.api_token)
         srv.shutdown()
         srv.server_close()
     return 0

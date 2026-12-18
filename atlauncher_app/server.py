@@ -23,7 +23,9 @@ from . import __version__
 from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.installer import ModInstaller, parse_ror2mm_uri
-from atlauncher_shared.game_entries import set_game_mod_loader
+from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
+from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
+from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
@@ -119,12 +121,23 @@ class BackendContext:
         self.ts_client = ThunderstoreClient(self.storage)
         self.installer = ModInstaller(self.storage, self.ts_client)
         self.launcher = GameLauncher(self.system, self.storage)
+        self.nexus_keys = NexusKeyStore(self.storage.config_path.parent)
         self.online = OnlineModsService(
             self.storage,
             self.installer,
-            build_default_sources(self.ts_client.session, self.storage.cache_dir, self.storage.downloads_cache_dir),
+            build_default_sources(
+                self.ts_client.session,
+                self.storage.cache_dir,
+                self.storage.downloads_cache_dir,
+                nexus_keys=self.nexus_keys,
+                app_version=__version__,
+            ),
             self.set_progress,
             game_dir_fn=lambda g: self.launcher.resolve_game_dir(g),
+        )
+        self.events = EventLog()
+        self.nexus = NexusController(
+            self.nexus_keys, self.online.sources["nexus"], self.online, lambda: list(self.games), self.events  # type: ignore[arg-type]
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -455,6 +468,7 @@ class BackendContext:
 
             return {
                 "system": self.serialize_system_state(),
+                "nexus": self.nexus.account_state(),
                 "settings": {
                     "default_launch_mode": self.storage.settings.default_launch_mode,
                     "default_game": self.storage.settings.default_game,
@@ -557,6 +571,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         path = thunderstore_route_alias(path, (qs.get("source") or [""])[0])
 
         try:
+            nexus_res = handle_nexus_get(self.ctx.nexus, path, {k: v[0] for k, v in qs.items()})
+            if nexus_res is not None:
+                self._send_json(nexus_res[1], nexus_res[0])
+                return
             if path in ("/", "/index.html"):
                 html_txt = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
                 token_meta = f'<meta name="at-api-token" content="{self.ctx.api_token}">\n</head>'
@@ -989,6 +1007,21 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         try:
             body = self._read_json_body()
             path = thunderstore_route_alias(path, str(body.get("source") or ""))
+            nexus_res = handle_nexus_post(self.ctx.nexus, path, body)
+            if nexus_res is not None:
+                self._send_json(nexus_res[1], nexus_res[0])
+                return
+            if path == "/api/nexus/register-nxm":
+                script = PROJECT_ROOT / "install_desktop.sh"
+                if not script.is_file():
+                    self._send_json({"error": "No se encontró install_desktop.sh"}, 404)
+                    return
+                res = subprocess.run(["bash", str(script), "--nxm"], capture_output=True, text=True, timeout=20)
+                if res.returncode != 0:
+                    self._send_json({"error": res.stderr.strip() or "No se pudo registrar nxm://"}, 500)
+                    return
+                self._send_json({"ok": True, "message": "Los enlaces nxm:// de Nexus Mods se abrirán con AT Launcher"})
+                return
 
             if path == "/api/dialog/pick":
                 chosen = self.ctx.pick_native_file(body)
@@ -1333,6 +1366,13 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             "is_local_only": game.is_standalone_local,
                         }
                         self.ctx.storage.settings.custom_games.append(entry)
+
+                    if "nexus_domain" in body:
+                        try:
+                            set_game_nexus_domain(self.ctx.storage.settings.custom_games, game, str(body["nexus_domain"] or ""))
+                        except ValueError as exc:
+                            self._send_json({"error": str(exc)}, 400)
+                            return
 
                     self.ctx.storage.save_settings()
                     self._send_json({"ok": True, "state": self.ctx.build_full_state()})

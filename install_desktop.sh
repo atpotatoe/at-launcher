@@ -2,6 +2,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# --nxm: also make AT Launcher the default app for Nexus Mods' nxm:// links ("Mod Manager Download").
+# Off by default so it never takes over from another mod manager (Vortex, MO2...) without asking.
+SET_NXM_DEFAULT=0
+for arg in "$@"; do
+  [ "${arg}" = "--nxm" ] && SET_NXM_DEFAULT=1
+done
 BIN_DIR="${HOME}/.local/bin"
 APPS_DIR="${HOME}/.local/share/applications"
 ICON_DIR="${HOME}/.local/share/icons/hicolor/scalable/apps"
@@ -24,7 +30,7 @@ Icon=${ICON_DIR}/at-launcher.svg
 Terminal=false
 Categories=Game;
 Keywords=mods;thunderstore;r2modman;bepinex;proton;steam;launcher;
-MimeType=x-scheme-handler/ror2mm;
+MimeType=x-scheme-handler/ror2mm;x-scheme-handler/nxm;
 StartupNotify=true
 StartupWMClass=at-launcher
 EOF
@@ -36,6 +42,13 @@ if command -v update-desktop-database >/dev/null 2>&1; then
 fi
 if command -v xdg-mime >/dev/null 2>&1; then
   xdg-mime default at-launcher.desktop x-scheme-handler/ror2mm >/dev/null 2>&1 || true
+  if [ "${SET_NXM_DEFAULT}" = "1" ]; then
+    xdg-mime default at-launcher.desktop x-scheme-handler/nxm >/dev/null 2>&1 || true
+  fi
 fi
 
-echo "AT Launcher registered in your applications menu and linked to ror2mm:// URLs."
+if [ "${SET_NXM_DEFAULT}" = "1" ]; then
+  echo "AT Launcher registered in your applications menu and linked to ror2mm:// and nxm:// URLs."
+else
+  echo "AT Launcher registered in your applications menu and linked to ror2mm:// URLs."
+fi

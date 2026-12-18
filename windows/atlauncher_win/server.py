@@ -27,7 +27,9 @@ from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.doorstop_win import install_windows_integration, is_doorstop_deployed
 from .core.installer import ModInstaller, parse_ror2mm_uri
-from atlauncher_shared.game_entries import set_game_mod_loader
+from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
+from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
+from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
@@ -90,6 +92,29 @@ def _format_relative_date(ts: int) -> str:
     return f"{dt.day} {MONTHS[dt.month - 1]} {dt.year}"
 
 
+def register_nxm_handler() -> tuple[bool, str]:
+    """Make nxm:// links (Nexus "Mod Manager Download") open AT Launcher, for the current user only."""
+    if sys.platform != "win32":
+        return False, "Solo disponible en Windows."
+    if not getattr(sys, "frozen", False):
+        return False, "Disponible en la versión instalada de AT Launcher (o marca la opción en el instalador)."
+    import winreg
+
+    exe = sys.executable
+    base = r"Software\Classes\nxm"
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, "URL:Nexus Mods (AT Launcher)")
+            winreg.SetValueEx(k, "URL Protocol", 0, winreg.REG_SZ, "")
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\DefaultIcon") as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, f'"{exe}",0')
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r"\shell\open\command") as k:
+            winreg.SetValueEx(k, "", 0, winreg.REG_SZ, f'"{exe}" "%1"')
+    except OSError as exc:
+        return False, f"No se pudo registrar nxm:// ({exc.strerror or exc})."
+    return True, "Los enlaces nxm:// de Nexus Mods se abrirán con AT Launcher"
+
+
 def open_in_explorer(target: str, data_dir: Optional[Path] = None) -> bool:
     if target.startswith(("http://", "https://")):
         if sys.platform == "win32":
@@ -141,12 +166,23 @@ class BackendContext:
         self.ts_client = ThunderstoreClient(self.storage)
         self.installer = ModInstaller(self.storage, self.ts_client)
         self.launcher = GameLauncher(self.system, self.storage)
+        self.nexus_keys = NexusKeyStore(self.storage.config_path.parent)
         self.online = OnlineModsService(
             self.storage,
             self.installer,
-            build_default_sources(self.ts_client.session, self.storage.cache_dir, self.storage.downloads_cache_dir),
+            build_default_sources(
+                self.ts_client.session,
+                self.storage.cache_dir,
+                self.storage.downloads_cache_dir,
+                nexus_keys=self.nexus_keys,
+                app_version=__version__,
+            ),
             self.set_progress,
             game_dir_fn=lambda g: self.launcher.resolve_game_dir(g),
+        )
+        self.events = EventLog()
+        self.nexus = NexusController(
+            self.nexus_keys, self.online.sources["nexus"], self.online, lambda: list(self.games), self.events  # type: ignore[arg-type]
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -390,6 +426,7 @@ class BackendContext:
                 sel = games[0]["slug"] if games else ""
             return {
                 "system": self.serialize_system_state(),
+                "nexus": self.nexus.account_state(),
                 "settings": {
                     "default_launch_mode": self.storage.settings.default_launch_mode,
                     "default_game": self.storage.settings.default_game,
@@ -506,6 +543,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         path = thunderstore_route_alias(path, q("source"))
         ctx = self.ctx
         try:
+            nexus_res = handle_nexus_get(ctx.nexus, path, {k: v[0] for k, v in qs.items()})
+            if nexus_res is not None:
+                return self._json(nexus_res[1], nexus_res[0])
             if path in ("/", "/index.html"):
                 html_txt = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
                 token_meta = f'<meta name="at-api-token" content="{ctx.api_token}">\n</head>'
@@ -757,6 +797,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
             body = self._body()
             s = lambda k, d="": str(body.get(k) or d).strip()  # noqa: E731
             path = thunderstore_route_alias(path, s("source"))
+            nexus_res = handle_nexus_post(ctx.nexus, path, body)
+            if nexus_res is not None:
+                return self._json(nexus_res[1], nexus_res[0])
+            if path == "/api/nexus/register-nxm":
+                ok, msg = register_nxm_handler()
+                return self._json({"ok": True, "message": msg} if ok else {"error": msg}, 200 if ok else 400)
 
             if path == "/api/dialog/pick":
                 return self._json({"path": ctx.pick_native_file(body) or ""})
@@ -876,6 +922,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                                 "bepinex_pack_name": g.bepinex_pack_name, "origin": g.origin,
                             }
                             ctx.storage.settings.custom_games.append(entry)
+                    if "nexus_domain" in body:
+                        try:
+                            set_game_nexus_domain(ctx.storage.settings.custom_games, ctx.get_game(slug), s("nexus_domain"))
+                        except ValueError as exc:
+                            return self._json({"error": str(exc)}, 400)
                     ctx.storage.save_settings()
                     return self._json({"ok": True, "state": ctx.build_full_state()})
 

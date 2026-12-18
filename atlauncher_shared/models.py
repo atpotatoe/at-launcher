@@ -29,6 +29,7 @@ class RemoteVersion:
     description: str = ""
     date: str = ""  # ISO date
     dependencies: list[str] = field(default_factory=list)  # Source-specific ids of other packages
+    ref: str = ""  # Source-specific file reference (Nexus: "domain/mod_id/file_id")
 
     @property
     def version_tuple(self) -> tuple[int, ...]:

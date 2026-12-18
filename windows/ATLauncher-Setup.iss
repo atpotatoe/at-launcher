@@ -43,6 +43,8 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+; Unchecked: taking nxm:// over from Vortex / Mod Organizer must be the user's choice
+Name: "nxmhandler"; Description: "Open Nexus Mods links (nxm://, ""Mod Manager Download"") with AT Launcher"; GroupDescription: "Nexus Mods:"; Flags: unchecked
 
 [Files]
 Source: "dist\ATLauncher\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
@@ -59,6 +61,10 @@ Root: HKA; Subkey: "Software\Classes\ror2mm"; ValueType: string; ValueName: ""; 
 Root: HKA; Subkey: "Software\Classes\ror2mm"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\ror2mm\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"
 Root: HKA; Subkey: "Software\Classes\ror2mm\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\nxm"; ValueType: string; ValueName: ""; ValueData: "URL:Nexus Mods (AT Launcher)"; Flags: uninsdeletekey; Tasks: nxmhandler
+Root: HKA; Subkey: "Software\Classes\nxm"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Tasks: nxmhandler
+Root: HKA; Subkey: "Software\Classes\nxm\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: nxmhandler
+Root: HKA; Subkey: "Software\Classes\nxm\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: nxmhandler
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent

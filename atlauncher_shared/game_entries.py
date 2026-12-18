@@ -49,3 +49,20 @@ def set_game_mod_loader(
     entry = ensure_custom_entry(custom_games, game)
     entry["mod_loader"] = new_id
     entry["mod_loader_custom"] = True
+
+
+def set_game_nexus_domain(custom_games: list[dict[str, Any]], game: Any, domain: str) -> str:
+    """Save the game's Nexus Mods domain (the part after nexusmods.com/, e.g. "ultrakill"); a full nexusmods.com
+    link is accepted too. Raises ValueError for anything else. Returns the saved domain."""
+    import re
+
+    text = (domain or "").strip()
+    m = re.search(r"nexusmods\.com/([^/?#\s]+)", text, re.IGNORECASE)
+    value = (m.group(1) if m else text).strip().lower()
+    if value in ("games", "mods", "users"):
+        value = ""
+    if value and not re.fullmatch(r"[a-z0-9_-]{1,64}", value):
+        raise ValueError("Dominio de Nexus Mods no válido (ej.: ultrakill, para nexusmods.com/ultrakill).")
+    entry = ensure_custom_entry(custom_games, game)
+    entry["nexus_domain"] = value
+    return value

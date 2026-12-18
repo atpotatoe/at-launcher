@@ -17,8 +17,30 @@ ProgressCb = Callable[[str], None]
 _UNSAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._+-]+")
 
 
+class SourceUserError(RuntimeError):
+    """A problem the user can act on (missing account, unsupported file...); shown as is, not as a crash."""
+
+
 class ChecksumMismatchError(RuntimeError):
     pass
+
+
+_MAGIC = (
+    (b"PK\x03\x04", "zip"),
+    (b"PK\x05\x06", "zip"),  # Empty zip
+    (b"7z\xbc\xaf\x27\x1c", "7z"),
+    (b"Rar!\x1a\x07", "rar"),
+)
+
+
+def archive_kind(path: Path) -> str:
+    """'zip', '7z', 'rar' or 'other', from the file's first bytes (never from its name)."""
+    try:
+        with Path(path).open("rb") as f:
+            head = f.read(8)
+    except OSError:
+        return "other"
+    return next((kind for magic, kind in _MAGIC if head.startswith(magic)), "other")
 
 
 def safe_file_name(name: str, fallback: str = "download.bin") -> str:
@@ -108,6 +130,14 @@ class ModSource:
     def get_package(self, package_id: str, game_key: str = "") -> Optional[RemotePackage]:
         low = package_id.lower()
         return next((p for p in self.list_packages(game_key) if p.id.lower() == low), None)
+
+    def lookup(self, query: str, game_key: str = "") -> Optional[RemotePackage]:
+        """A package the search text names directly (an id or a link), for sources without full search."""
+        return None
+
+    def list_extras(self, game_key: str = "") -> dict:
+        """Extra fields for the list response (account state, links...)."""
+        return {}
 
     def download(self, pkg: RemotePackage, version: RemoteVersion) -> Path:
         file_name = safe_file_name(
