@@ -18,7 +18,16 @@ from .models import RemotePackage, RemoteVersion, remote_package_to_api, version
 from .routes import SOURCE_DISPLAY_NAMES
 from .nxm import NxmLink
 from .sources.base import ModSource, SourceUserError, archive_kind
-from .sources.nexus import NexusAuthRequired, package_id as nexus_package_id, unsupported_archive_message
+from .sources.nexus import (
+    NexusAuthRequired,
+    files_page as nexus_files_page,
+    is_outdated as nexus_file_outdated,
+    package_id as nexus_package_id,
+    parse_package_id as nexus_parse_package_id,
+    parse_ref as nexus_parse_ref,
+    successor_chain as nexus_successor_chain,
+    unsupported_archive_message,
+)
 
 ProgressFn = Callable[[bool, str], None]
 
@@ -154,6 +163,8 @@ class OnlineModsService:
         page = min(max(1, page), total_pages)
         start = (page - 1) * per_page
         rows = [remote_package_to_api(p, installed.get(p.id.lower())) for p in filtered[start : start + per_page]]
+        if source_id == "nexus":
+            self._nexus_row_status(game, rows)
         return {
             **src.list_extras(key),
             "source": source_id,
@@ -249,6 +260,8 @@ class OnlineModsService:
         """Install a package (and missing dependencies, and the loader runtime if needed). Returns installed ids."""
         src = self.get_source(game, source_id)
         key = self.game_key(game, source_id)
+        if source_id == "nexus":
+            return self._install_nexus(game, src, key, package_id, version, manage_progress)
         pkg = src.get_package(package_id, key)
         if pkg is None:
             raise OnlineSourceError(f"No se encontró {package_id} en {src.info.display_name}.")
@@ -335,8 +348,6 @@ class OnlineModsService:
         try:
             self._progress(True, f"Consultando Nexus Mods (mod {link.mod_id})...")
             pkg, ver, is_main = src.file_info(domain, link.mod_id, link.file_id)  # type: ignore[attr-defined]
-            if not ver.file_name:
-                ver.file_name = f"{link.file_id}.zip"
             profile = self.storage.get_active_profile(game.slug)
             done: list[str] = []
             rt = self._runtime_plan(game, profile)
@@ -344,18 +355,180 @@ class OnlineModsService:
                 self._progress(True, f"Instalando {rt[1].name} v{rt[2].version}...")
                 self._install_one(game, profile, *rt)
                 done.append(rt[1].id)
-            file_title = (ver.description or "").split(" — ", 1)[0].strip()
-            full_name = pkg.id if is_main else nexus_package_id(link.mod_id, link.file_id)
-            name = pkg.name if is_main or not file_title else f"{pkg.name} · {file_title}"
-            self._progress(True, f"Descargando {name} v{ver.version} desde Nexus Mods...")
-            path = src.download_file(ver.ref, ver.file_name, key=link.key, expires=link.expires)  # type: ignore[attr-defined]
-            self._progress(True, f"Instalando {name} v{ver.version}...")
-            self._install_path(game, profile, "nexus", pkg, ver, path, full_name=full_name, name=name)
+            full_name, name = self._install_nexus_file(
+                game, profile, src, domain, pkg, ver, is_main, key=link.key, expires=link.expires
+            )
             done.append(full_name)
         finally:
             if manage_progress:
                 self._progress(False, "")
         return {"installed": done, "name": name, "version": ver.version}
+
+    # ---- Nexus: one entry per installed file ----
+    # A mod's first main file is "nexus-<mod>"; other files (optional files, other main variants) are
+    # "nexus-<mod>-<file>". A newer file takes over the entry of the file it replaces, so the old one goes.
+    def _nexus_entries(self, game: Any, profile: str, mod_id: int = 0) -> list[Any]:
+        out = []
+        for m in self.storage.load_installed_mods(game.slug, profile):
+            if getattr(m, "effective_source", "") != "nexus":
+                continue
+            try:
+                mid, _ = nexus_parse_package_id(m.full_name)
+            except SourceUserError:
+                continue
+            if not mod_id or mid == mod_id:
+                out.append(m)
+        return out
+
+    @staticmethod
+    def _nexus_file_of(m: Any) -> int:
+        file_id = nexus_parse_ref(getattr(m, "source_ref", ""))[2]
+        if not file_id:
+            try:
+                file_id = nexus_parse_package_id(m.full_name)[1]
+            except SourceUserError:
+                file_id = 0
+        return file_id
+
+    @staticmethod
+    def _is_main_entry(m: Any) -> bool:
+        try:
+            return nexus_parse_package_id(m.full_name)[1] == 0
+        except SourceUserError:
+            return False
+
+    def _nexus_entry_for(self, game: Any, profile: str, src: Any, domain: str, mod_id: int, file_id: int, is_main: bool) -> str:
+        """Which entry a file goes into: the one it updates, else a new one."""
+        entries = self._nexus_entries(game, profile, mod_id)
+        record = src.cached_record(domain, mod_id) or {}
+        for m in entries:
+            if self._nexus_file_of(m) == file_id:
+                return m.full_name  # Reinstall
+        for m in entries:
+            if file_id in nexus_successor_chain(record, self._nexus_file_of(m)):
+                return m.full_name  # Nexus lists this file as the update of the installed one
+        main_id = nexus_package_id(mod_id)
+        for m in entries:
+            if is_main and m.full_name.lower() == main_id and nexus_file_outdated(record, self._nexus_file_of(m)):
+                return m.full_name  # A new main file for an installed main file that's now an old version
+        if is_main and all(m.full_name.lower() != main_id for m in entries):
+            return main_id
+        return nexus_package_id(mod_id, file_id)  # A variant or an optional file: installed alongside
+
+    def _install_nexus_file(
+        self,
+        game: Any,
+        profile: str,
+        src: Any,
+        domain: str,
+        pkg: RemotePackage,
+        ver: RemoteVersion,
+        is_main: bool,
+        key: str = "",
+        expires: int = 0,
+        entry: str = "",
+    ) -> tuple[str, str]:
+        """Download one Nexus file and install it. Returns (entry id, display name)."""
+        _, mod_id, file_id = nexus_parse_ref(ver.ref)
+        full_name = entry or self._nexus_entry_for(game, profile, src, domain, mod_id, file_id, is_main)
+        file_title = (ver.description or "").split(" — ", 1)[0].strip()
+        name = pkg.name if full_name.lower() == nexus_package_id(mod_id) or not file_title else f"{pkg.name} · {file_title}"
+        self._progress(True, f"Descargando {name} v{ver.version} desde Nexus Mods...")
+        path = src.download_file(ver.ref, ver.file_name or f"{file_id}.zip", key=key, expires=expires)
+        self._progress(True, f"Instalando {name} v{ver.version}...")
+        self._install_path(game, profile, "nexus", pkg, ver, path, full_name=full_name, name=name)
+        return full_name, name
+
+    def _install_nexus(
+        self, game: Any, src: Any, domain: str, package_id: str, version: str, manage_progress: bool
+    ) -> list[str]:
+        """Install from the list (Premium: the API gives the download). Installed: update or reinstall its
+        files; not installed: the primary main file (or the file of the version picked in the details)."""
+        mod_id, file_id = nexus_parse_package_id(package_id)
+        pkg = src.get_package(nexus_package_id(mod_id), domain)
+        if pkg is None:
+            raise OnlineSourceError(f"No se encontró {package_id} en Nexus Mods.")
+        if not file_id and version:
+            picked = pkg.find_version(version)
+            file_id = nexus_parse_ref(picked.ref)[2] if picked else 0
+        profile = self.storage.get_active_profile(game.slug)
+        jobs: list[tuple[str, int]] = []  # (entry id or "" for a new one, file id)
+        entries = self._nexus_entries(game, profile, mod_id)
+        if file_id:
+            jobs.append(("", file_id))
+        elif entries:
+            updates = []
+            for m in entries:
+                upd = src.installed_update(domain, m.source_ref, self._is_main_entry(m))
+                if upd:
+                    updates.append((m.full_name, nexus_parse_ref(upd[1].ref)[2]))
+            jobs = updates or [(m.full_name, self._nexus_file_of(m)) for m in entries if self._nexus_file_of(m)]
+        elif pkg.latest is not None:
+            jobs.append(("", nexus_parse_ref(pkg.latest.ref)[2]))
+        if not jobs:
+            raise OnlineSourceError(f"{pkg.name} no tiene archivos para descargar.")
+        done: list[str] = []
+        try:
+            rt = self._runtime_plan(game, profile)
+            if rt is not None:
+                self._progress(True, f"Instalando {rt[1].name} v{rt[2].version}...")
+                self._install_one(game, profile, *rt)
+                done.append(rt[1].id)
+            for entry, fid in jobs:
+                fpkg, ver, is_main = src.file_info(domain, mod_id, fid)
+                done.append(self._install_nexus_file(game, profile, src, domain, fpkg, ver, is_main, entry=entry)[0])
+        finally:
+            if manage_progress:
+                self._progress(False, "")
+        return done
+
+    def _nexus_updates(self, game: Any, mods: list[Any]) -> dict[str, tuple[RemotePackage, RemoteVersion]]:
+        """{entry id lower: (package, version)} for installed Nexus files that have a newer file."""
+        src = self.sources.get("nexus")
+        domain = self.game_key(game, "nexus")
+        out: dict[str, tuple[RemotePackage, RemoteVersion]] = {}
+        if src is None or not domain:
+            return out
+        for m in mods:
+            if getattr(m, "effective_source", "") != "nexus":
+                continue
+            upd = src.installed_update(domain, getattr(m, "source_ref", ""), self._is_main_entry(m))  # type: ignore[attr-defined]
+            if upd:
+                out[m.full_name.lower()] = upd
+        return out
+
+    def _nexus_row_status(self, game: Any, rows: list[dict[str, Any]]) -> None:
+        """A Nexus row is installed/updatable if any file of that mod is (its main file or a variant)."""
+        profile = self.storage.get_active_profile(game.slug)
+        entries = self._nexus_entries(game, profile)
+        updates = self._nexus_updates(game, entries)
+        by_mod: dict[int, list[Any]] = {}
+        for m in entries:
+            by_mod.setdefault(nexus_parse_package_id(m.full_name)[0], []).append(m)
+        for r in rows:
+            try:
+                ms = by_mod.get(nexus_parse_package_id(r["full_name"])[0], [])
+            except SourceUserError:
+                continue
+            main = next((m for m in ms if self._is_main_entry(m)), ms[0] if ms else None)
+            upd = next((updates[m.full_name.lower()] for m in ms if m.full_name.lower() in updates), None)
+            r["installed"] = bool(ms)
+            r["installed_version"] = main.version if main else ""
+            r["has_update"] = upd is not None
+            if upd is not None:
+                r["version"] = upd[1].version
+
+    def update_links(self, game: Any, mods: list[Any]) -> dict[str, str]:
+        """{entry id lower: page to update from} for updates the app can't download itself (Nexus, free
+        accounts: the website's "Mod Manager Download" button sends the file back to the app)."""
+        src = self.sources.get("nexus")
+        if src is None or src.is_premium():  # type: ignore[attr-defined]
+            return {}
+        domain = self.game_key(game, "nexus")
+        out: dict[str, str] = {}
+        for key in self._nexus_updates(game, mods):
+            out[key] = nexus_files_page(domain, nexus_parse_package_id(key)[0])
+        return out
 
     def _refresh_nexus_installed(self, game: Any, src: ModSource, key: str, force: bool) -> None:
         """Look for new files of this game's installed Nexus mods (cheap: one call, then only changed mods)."""
@@ -363,12 +536,7 @@ class OnlineModsService:
         if refresh is None:
             return
         profile = self.storage.get_active_profile(game.slug)
-        ids: list[int] = []
-        for m in self.storage.load_installed_mods(game.slug, profile):
-            if getattr(m, "effective_source", "") == "nexus":
-                parts = m.full_name.split("-")
-                if len(parts) == 2 and parts[1].isdigit():  # Main files only; optional files have no "newer"
-                    ids.append(int(parts[1]))
+        ids = sorted({nexus_parse_package_id(m.full_name)[0] for m in self._nexus_entries(game, profile)})
         if ids:
             try:
                 refresh(key, ids, force=force)
@@ -385,6 +553,9 @@ class OnlineModsService:
             mine = [m for m in mods if getattr(m, "effective_source", "") == source_id]
             if not mine:
                 continue
+            if source_id == "nexus":
+                out.update({k: v[1].version for k, v in self._nexus_updates(game, mine).items()})
+                continue
             try:
                 cached = src.cached_packages(self.game_key(game, source_id))  # Never waits on the network
             except Exception:
@@ -398,17 +569,38 @@ class OnlineModsService:
                     out[m.full_name.lower()] = p.latest.version
         return out
 
-    def update(self, game: Any, targets: Optional[list[str]] = None) -> int:
+    def update(self, game: Any, targets: Optional[list[str]] = None, report: Optional[dict[str, list[str]]] = None) -> int:
+        """Update installed mods (all, or `targets`). One failing mod doesn't stop the others: their errors go
+        to report["errors"]; Nexus mods a free account must update from the website go to report["via_site"]."""
+        report = report if report is not None else {}
+        report.setdefault("errors", [])
+        report.setdefault("via_site", [])
         profile = self.storage.get_active_profile(game.slug)
         mods = self.storage.load_installed_mods(game.slug, profile)
         avail = self.available_updates(game, mods)
+        nexus_upd = self._nexus_updates(game, mods)
+        nexus = self.sources.get("nexus")
         wanted = {t.lower() for t in targets} if targets else set(avail)
         count = 0
         for m in mods:
             key = m.full_name.lower()
-            if key in avail and key in wanted:
-                self.install(game, m.effective_source, m.full_name, avail[key], with_dependencies=True, manage_progress=False)
+            if key not in avail or key not in wanted:
+                continue
+            try:
+                if key in nexus_upd:
+                    if nexus is None or not nexus.is_premium():  # type: ignore[attr-defined]
+                        report["via_site"].append(m.name)
+                        continue
+                    pkg, ver = nexus_upd[key]
+                    fpkg, fver, is_main = nexus.file_info(self.game_key(game, "nexus"), *nexus_parse_ref(ver.ref)[1:])  # type: ignore[attr-defined]
+                    self._install_nexus_file(game, profile, nexus, self.game_key(game, "nexus"), fpkg, fver, is_main, entry=m.full_name)
+                else:
+                    self.install(game, m.effective_source, m.full_name, avail[key], with_dependencies=True, manage_progress=False)
                 count += 1
+            except SourceUserError as exc:
+                report["errors"].append(f"{m.name}: {exc}")
+            except Exception as exc:  # A network or disk problem with one mod: keep updating the rest
+                report["errors"].append(f"{m.name}: no se pudo actualizar ({type(exc).__name__})")
         return count
 
 

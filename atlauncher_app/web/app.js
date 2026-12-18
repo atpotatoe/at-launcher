@@ -85,7 +85,11 @@
   async function apiGet(url) {
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error || `Error HTTP ${resp.status}`);
+    if (!resp.ok) {
+      const err = new Error(data.error || `Error HTTP ${resp.status}`);
+      err.status = resp.status;
+      throw err;
+    }
     return data;
   }
 
@@ -746,9 +750,9 @@
 
           <div class="flex items-center gap-gutter-sm shrink-0">
             ${m.has_update ? `
-              <button type="button" data-update-mod="${escapeHtml(m.full_name)}"
+              <button type="button" data-update-mod="${escapeHtml(m.full_name)}" data-update-url="${escapeHtml(m.update_url || '')}"
                 class="mod-row-update-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
-                <span class="font-label text-label-lg">Actualizar</span>
+                <span class="font-label text-label-lg">${escapeHtml(m.update_url ? t('Abrir en Nexus') : t('Actualizar'))}</span>
               </button>` : ''}
             ${m.website_url ? `
               <button type="button" data-open-url="${escapeHtml(m.website_url)}" aria-label="Abrir página del mod" title="Abrir sitio web"
@@ -812,11 +816,17 @@
         const game = getSelectedGame();
         if (!game) return;
         const fullName = btn.getAttribute('data-update-mod');
+        const updateUrl = btn.getAttribute('data-update-url');
+        if (updateUrl) {
+          apiPost('/api/open-path', { target: updateUrl }).catch(() => {});
+          showToast(t('Pulsa "Mod Manager Download" en Nexus Mods; AT Launcher instalará el mod.'));
+          return;
+        }
         try {
           const res = await withProgress(`Actualizando ${fullName}...`, () =>
             apiPost('/api/mods/update', { game: game.slug, full_names: [fullName] })
           );
-          showToast(`${res.updated_count} mod actualizado correctamente`);
+          if (!showUpdateProblems(res)) showToast(`${res.updated_count} mod actualizado correctamente`);
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
@@ -825,6 +835,19 @@
         }
       });
     });
+  }
+
+  /** Toast for mods an update couldn't do (errors, or Nexus files a free account gets from the website). */
+  function showUpdateProblems(res) {
+    const errors = (res && res.errors) || [];
+    const viaSite = (res && res.via_site) || [];
+    if (!errors.length && !viaSite.length) return false;
+    const parts = [];
+    if (res.updated_count) parts.push(t('{n} mods actualizados.', { n: res.updated_count }));
+    if (viaSite.length) parts.push(t('Actualiza desde Nexus Mods ("Abrir en Nexus"): {mods}.', { mods: viaSite.join(', ') }));
+    if (errors.length) parts.push(t('No se pudieron actualizar: {mods}', { mods: errors.join('; ') }));
+    showToast(parts.join(' '), errors.length > 0);
+    return true;
   }
 
   // ---- Thunderstore Online Catalog View ----
@@ -993,7 +1016,9 @@
       renderOnlineSourceHint(source, data);
       renderOnlineResults(data, name);
     } catch (err) {
-      if (summaryEl) summaryEl.textContent = t('Error al conectar con {source}', { source: name });
+      // 4xx: the source answered and said why (a link for another game, an expired key...); else it's the connection
+      const answered = err.status >= 400 && err.status < 500;
+      if (summaryEl) summaryEl.textContent = answered ? err.message : t('Error al conectar con {source}', { source: name });
       showToast(err.message, true);
     }
   }
@@ -2280,10 +2305,10 @@
       const g = getSelectedGame();
       if (!g) return;
       try {
-        const res = await withProgress('Actualizando mods desde Thunderstore...', () =>
+        const res = await withProgress('Actualizando mods...', () =>
           apiPost('/api/mods/update', { game: g.slug })
         );
-        showToast(`${res.updated_count} mods actualizados correctamente`);
+        if (!showUpdateProblems(res)) showToast(`${res.updated_count} mods actualizados correctamente`);
         await loadInstalledMods();
         const st = await apiGet('/api/state');
         ingestState(st, true);
@@ -2942,8 +2967,13 @@
 
   // ---- Server events (mods installed from nxm:// links) ----
   let eventsLastId = 0;
+  let eventsPrimed = false; // This tab has polled before (sessionStorage survives reloads, not new tabs)
   try {
-    eventsLastId = Number(sessionStorage.getItem('at-events-last') || 0) || 0;
+    const saved = sessionStorage.getItem('at-events-last');
+    if (saved !== null) {
+      eventsLastId = Number(saved) || 0;
+      eventsPrimed = true;
+    }
   } catch (_) {}
   let eventsTimer = null;
   let nxmRunning = 0;
@@ -2955,8 +2985,11 @@
         eventsLastId = 0; // The app restarted: its numbering did too
         return;
       }
+      const fresh = eventsPrimed;
+      eventsPrimed = true;
       for (const ev of res.events || []) {
         eventsLastId = Math.max(eventsLastId, ev.id);
+        if (!fresh && Date.now() / 1000 - (ev.time || 0) > 30) continue; // Old news for a new tab
         if (ev.kind === 'nxm_start') {
           nxmRunning += 1;
           startProgressPolling();

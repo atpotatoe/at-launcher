@@ -405,6 +405,22 @@ class ATLauncherWindowsTests(unittest.TestCase):
             self.assertEqual(res.command, [str(exe)])
             self.assertFalse((game_dir / "version.dll").exists())
 
+    def test_unlinking_nexus_from_a_builtin_game_sticks(self) -> None:
+        from atlauncher_shared.game_entries import set_game_nexus_domain
+        from atlauncher_win.games_catalog import get_catalog_and_custom_games
+
+        def sr2(entries):
+            return next(g for g in get_catalog_and_custom_games(entries) if g.slug == "slime-rancher-2")
+
+        entries: list = []
+        self.assertEqual(sr2(entries).nexus_domain, "slimerancher2")  # The catalog's own domain
+        set_game_nexus_domain(entries, sr2(entries), "https://www.nexusmods.com/games/slimerancher2")
+        self.assertEqual(sr2(entries).nexus_domain, "slimerancher2")
+        set_game_nexus_domain(entries, sr2(entries), "")
+        self.assertEqual(sr2(entries).nexus_domain, "")
+        # Entries saved before the setting existed still get the catalog's domain
+        self.assertEqual(sr2([{"slug": "slime-rancher-2", "name": "Slime Rancher 2"}]).nexus_domain, "slimerancher2")
+
     def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
         """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""
         win_root = Path(__file__).resolve().parent.parent

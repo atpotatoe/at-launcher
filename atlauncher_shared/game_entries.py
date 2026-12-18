@@ -53,11 +53,12 @@ def set_game_mod_loader(
 
 def set_game_nexus_domain(custom_games: list[dict[str, Any]], game: Any, domain: str) -> str:
     """Save the game's Nexus Mods domain (the part after nexusmods.com/, e.g. "ultrakill"); a full nexusmods.com
-    link is accepted too. Raises ValueError for anything else. Returns the saved domain."""
+    link is accepted too. Empty unlinks the game, built-in ones included. Raises ValueError for anything else.
+    Returns the saved domain."""
     import re
 
     text = (domain or "").strip()
-    m = re.search(r"nexusmods\.com/([^/?#\s]+)", text, re.IGNORECASE)
+    m = re.search(r"nexusmods\.com/(?:games/)?([^/?#\s]+)", text, re.IGNORECASE)
     value = (m.group(1) if m else text).strip().lower()
     if value in ("games", "mods", "users"):
         value = ""
@@ -65,4 +66,5 @@ def set_game_nexus_domain(custom_games: list[dict[str, Any]], game: Any, domain:
         raise ValueError("Dominio de Nexus Mods no válido (ej.: ultrakill, para nexusmods.com/ultrakill).")
     entry = ensure_custom_entry(custom_games, game)
     entry["nexus_domain"] = value
+    entry["nexus_domain_custom"] = True  # Kept even when empty: the built-in domain doesn't come back
     return value

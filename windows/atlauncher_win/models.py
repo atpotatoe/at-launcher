@@ -162,7 +162,7 @@ class InstalledMod:
     is_local: bool = False
     installed_at: str = ""
     source: str = ""  # "thunderstore", "hk_modlinks", "nexus", "local"; empty in mods.json from older releases
-    source_ref: str = ""  # Source-specific reference, e.g. Nexus "mod_id/file_id"
+    source_ref: str = ""  # Source-specific reference, e.g. Nexus "domain/mod_id/file_id"
     loader: str = ""  # Loader that placed the files ("bepinex", "hk_api", ...); empty = bepinex
 
     def to_dict(self) -> dict[str, Any]:

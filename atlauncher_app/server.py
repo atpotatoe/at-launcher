@@ -679,8 +679,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
 
+                update_links: dict[str, str] = {}
                 try:
                     updates_map.update(self.ctx.online.available_updates(game, mods))
+                    update_links = self.ctx.online.update_links(game, mods)
                 except Exception:
                     pass
 
@@ -690,6 +692,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     new_ver = updates_map.get(m.full_name.lower(), "")
                     d["has_update"] = bool(new_ver)
                     d["latest_version"] = new_ver
+                    d["update_url"] = update_links.get(m.full_name.lower(), "")
                     d["proxied_icon_url"] = f"/api/mod-icon?url={quote(m.icon_url, safe='')}" if m.icon_url else ""
                     out_mods.append(d)
 
@@ -1520,8 +1523,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 prof = self.ctx.storage.get_active_profile(game.slug)
                 self.ctx.set_progress(True, "Buscando actualizaciones...")
                 updated_count = 0
+                report: dict[str, list[str]] = {}
                 try:
-                    updated_count += self.ctx.online.update(game, targets or None)
+                    updated_count += self.ctx.online.update(game, targets or None, report=report)
                     if not game.has_thunderstore:
                         raise _NoThunderstore()
                     pkgs = self.ctx.ts_client.get_packages(game, force_refresh=False)
@@ -1555,7 +1559,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     pass
                 finally:
                     self.ctx.set_progress(False, "")
-                self._send_json({"ok": True, "updated_count": updated_count})
+                self._send_json({"ok": True, "updated_count": updated_count, **report})
                 return
 
             if path == "/api/profiles/select":

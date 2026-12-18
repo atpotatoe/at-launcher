@@ -354,7 +354,7 @@ def inherit_builtin_modding(cg: GameDef, builtin: GameDef, entry: dict[str, Any]
             cg.bepinex_pack_name = builtin.bepinex_pack_name
     if not cg.extra_mod_sources:
         cg.extra_mod_sources = list(builtin.extra_mod_sources)
-    if not cg.nexus_domain:
+    if not cg.nexus_domain and not entry.get("nexus_domain_custom"):
         cg.nexus_domain = builtin.nexus_domain
     return cg
 

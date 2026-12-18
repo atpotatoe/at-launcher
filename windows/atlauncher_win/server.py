@@ -613,8 +613,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         updates = {k.lower(): v.version_number for k, v in ctx.installer.find_available_updates(mods, pkgs).items()}
                     except Exception:
                         pass
+                update_links: dict[str, str] = {}
                 try:
                     updates.update(ctx.online.available_updates(game, mods))
+                    update_links = ctx.online.update_links(game, mods)
                 except Exception:
                     pass
                 out = []
@@ -622,6 +624,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     d = m.to_dict()
                     d["latest_version"] = updates.get(m.full_name.lower(), "")
                     d["has_update"] = bool(d["latest_version"])
+                    d["update_url"] = update_links.get(m.full_name.lower(), "")
                     d["proxied_icon_url"] = f"/api/mod-icon?url={quote(m.icon_url, safe='')}" if m.icon_url else ""
                     out.append(d)
                 return self._json({
@@ -1025,11 +1028,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 prof = ctx.storage.get_active_profile(game.slug)
                 targets = {t.lower() for t in (body.get("full_names") or [])}
                 count = 0
+                report: dict[str, list[str]] = {}
                 ctx.set_progress(True, "Buscando actualizaciones...")
                 try:
-                    count += ctx.online.update(game, sorted(targets) or None)
+                    count += ctx.online.update(game, sorted(targets) or None, report=report)
                     if not game.has_thunderstore:
-                        return self._json({"ok": True, "updated_count": count})
+                        return self._json({"ok": True, "updated_count": count, **report})
                     pkgs = ctx.ts_client.get_packages(game)
                     avail = ctx.installer.find_available_updates(ctx.storage.load_installed_mods(game.slug, prof), pkgs)
                     by_full = {p.full_name.lower(): p for p in pkgs}
@@ -1043,7 +1047,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         count += 1
                 finally:
                     ctx.set_progress(False)
-                return self._json({"ok": True, "updated_count": count})
+                return self._json({"ok": True, "updated_count": count, **report})
 
             # ---- profiles ----
             if path == "/api/profiles/select":

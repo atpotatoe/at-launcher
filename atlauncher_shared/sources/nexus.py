@@ -7,7 +7,10 @@ Needs the user's own API key (see ``nexus_auth``). Every request carries the ``a
   plus a direct lookup when the search box holds a mod id or a nexusmods.com link.
 - Downloads: Premium accounts get a link straight from the API. Free accounts must click "Mod Manager
   Download" on the website; that opens an ``nxm://`` link whose ``key``/``expires`` unlock one file.
-- Updates: one ``updated.json`` call tells which installed mods changed in the last month.
+- Updates: one ``updated.json`` call tells which installed mods changed in the last month. A newer file is
+  the one Nexus lists as replacing the installed file (``file_updates``); a mod's other main files are
+  variants (Lite/Full, x86/x64...), not updates. Without that list, an outdated main file is replaced by the
+  mod's only main file, if there is just one.
 
 Secrets (the API key, nxm keys, signed CDN links) never reach logs or error messages: network errors are
 reworded instead of passing on the exception text, which would include the request URL.
@@ -29,6 +32,7 @@ from typing import Any, Callable, Optional
 import requests
 
 from ..models import RemotePackage, RemoteVersion, SourceInfo
+from ..nxm import same_domain
 from .base import ModSource, SourceUserError, archive_kind, download_verified, safe_file_name
 
 NEXUS_API = "https://api.nexusmods.com"
@@ -39,9 +43,10 @@ LIST_TTL = 15 * 60  # Seconds the trending/latest lists are reused
 MOD_TTL = 5 * 60  # Nexus caches mod info for 5 minutes too
 UPDATE_CHECK_TTL = 6 * 3600
 UNSUPPORTED_ARCHIVES = (".7z", ".rar")
+OUTDATED_FILE_CATEGORIES = ("OLD_VERSION", "ARCHIVED", "REMOVED")
 
 _ID_RE = re.compile(r"^nexus-(\d+)(?:-(\d+))?$")
-_LOOKUP_RE = re.compile(r"(?:nexusmods\.com/[^/\s]+/mods/|^#?)(\d+)(?:[/?#\s]|$)", re.IGNORECASE)
+_LOOKUP_RE = re.compile(r"(?:nexusmods\.com/(?:games/)?([^/\s]+)/mods/|^#?)(\d+)(?:[/?#\s]|$)", re.IGNORECASE)
 _BBCODE_RE = re.compile(r"\[/?[a-z*]+(?:=[^\]]*)?\]", re.IGNORECASE)
 _TAG_RE = re.compile(r"<[^>]+>")
 
@@ -69,6 +74,63 @@ def parse_package_id(pid: str) -> tuple[int, int]:
     if not m:
         raise NexusApiError(f"'{pid}' no es un mod de Nexus Mods.")
     return int(m.group(1)), int(m.group(2) or 0)
+
+
+def parse_ref(ref: str) -> tuple[str, int, int]:
+    """An installed file's "domain/mod_id/file_id" (``source_ref``); ("", 0, 0) when it isn't one."""
+    parts = (ref or "").split("/")
+    if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+        return "", 0, 0
+    return parts[0], int(parts[1]), int(parts[2])
+
+
+def file_category(f: dict[str, Any]) -> str:
+    return str(f.get("category_name") or "").upper()
+
+
+def _files_by_id(record: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    return {_int(f.get("file_id")): f for f in record.get("files") or [] if isinstance(f, dict) and _int(f.get("file_id"))}
+
+
+def successor_chain(record: dict[str, Any], file_id: int) -> list[int]:
+    """The files that replaced ``file_id``, oldest first, from Nexus's ``file_updates`` list."""
+    nxt: dict[int, tuple[int, int]] = {}
+    for u in record.get("file_updates") or []:
+        if not isinstance(u, dict):
+            continue
+        old, new, ts = _int(u.get("old_file_id")), _int(u.get("new_file_id")), _int(u.get("uploaded_timestamp"))
+        if old and new and old != new and (old not in nxt or ts > nxt[old][1]):
+            nxt[old] = (new, ts)
+    chain: list[int] = []
+    cur, seen = file_id, {file_id}
+    while cur in nxt and nxt[cur][0] not in seen:
+        cur = nxt[cur][0]
+        seen.add(cur)
+        chain.append(cur)
+    return chain
+
+
+def is_outdated(record: dict[str, Any], file_id: int) -> bool:
+    """The file was moved to old versions/archived, or is gone from the mod's file list."""
+    f = _files_by_id(record).get(file_id)
+    return f is None or file_category(f) in OUTDATED_FILE_CATEGORIES
+
+
+def update_target(record: dict[str, Any], file_id: int, main_entry: bool) -> Optional[dict[str, Any]]:
+    """The file that replaces an installed one, or None when it's current (or the successor is unclear).
+
+    ``main_entry``: the installed entry holds the mod's main file (id "nexus-<mod>"); only those fall back to
+    the mod's single main file when Nexus doesn't say what replaced them.
+    """
+    files = _files_by_id(record)
+    for fid in reversed(successor_chain(record, file_id)):
+        f = files.get(fid)
+        if f is not None and file_category(f) not in OUTDATED_FILE_CATEGORIES:
+            return f
+    if not main_entry or not is_outdated(record, file_id):
+        return None
+    mains = [f for fid, f in files.items() if fid != file_id and file_category(f) == "MAIN"]
+    return mains[0] if len(mains) == 1 else None
 
 
 def mod_page(domain: str, mod_id: int) -> str:
@@ -316,7 +378,11 @@ class NexusSource(ModSource):
         m = _LOOKUP_RE.search((query or "").strip())
         if not m or not game_key:
             return None
-        return self.get_package(package_id(int(m.group(1))), game_key)
+        if m.group(1) and not same_domain(m.group(1), game_key):
+            raise NexusApiError(
+                f"Ese enlace es de otro juego en Nexus Mods ({m.group(1)}). Búscalo desde la lista de mods de ese juego."
+            )
+        return self.get_package(package_id(int(m.group(2))), game_key)
 
     def _fetch_record(self, domain: str, mod_id: int, force: bool = False) -> dict[str, Any]:
         mem_key = f"{domain.lower()}/{mod_id}"
@@ -330,6 +396,7 @@ class NexusSource(ModSource):
             "fetched_at": time.time(),
             "mod": mod if isinstance(mod, dict) else {},
             "files": (files or {}).get("files", []) if isinstance(files, dict) else [],
+            "file_updates": (files or {}).get("file_updates", []) if isinstance(files, dict) else [],
         }
         self._write_json(self._cache_file(domain, "mods", f"{mod_id}.json"), record)
         with self._lock:
@@ -356,8 +423,8 @@ class NexusSource(ModSource):
         if pkg is None:
             return None
         files = [f for f in record.get("files") or [] if isinstance(f, dict) and _int(f.get("file_id"))]
-        main = [f for f in files if str(f.get("category_name") or "").upper() == "MAIN"]
-        usable = main or [f for f in files if str(f.get("category_name") or "").upper() not in ("ARCHIVED", "OLD_VERSION", "DELETED")]
+        main = [f for f in files if file_category(f) == "MAIN"]
+        usable = main or [f for f in files if file_category(f) not in OUTDATED_FILE_CATEGORIES]
         usable.sort(key=lambda f: (bool(f.get("is_primary")), _int(f.get("uploaded_timestamp"))), reverse=True)
         versions = []
         for f in usable:
@@ -390,7 +457,27 @@ class NexusSource(ModSource):
             raise NexusApiError("Nexus Mods no encontró ese archivo del mod (¿lo retiraron?).", 404)
         ver = self._file_version(f, record.get("mod") or {})
         ver.ref = f"{domain}/{mod_id}/{file_id}"
-        return pkg, ver, str(f.get("category_name") or "").upper() == "MAIN"
+        return pkg, ver, file_category(f) == "MAIN"
+
+    def cached_record(self, game_key: str, mod_id: int) -> Optional[dict[str, Any]]:
+        """The mod and its files as last read from Nexus (disk cache); never touches the network."""
+        record = self._read_json(self._cache_file(game_key, "mods", f"{mod_id}.json")) if game_key else None
+        return record if isinstance(record, dict) else None
+
+    def installed_update(self, game_key: str, ref: str, main_entry: bool) -> Optional[tuple[RemotePackage, RemoteVersion]]:
+        """(package, version) of the file that replaces the installed file ``ref``; None when it's current.
+        Reads only the disk cache (``refresh_installed`` keeps it fresh)."""
+        _, mod_id, file_id = parse_ref(ref)
+        record = self.cached_record(game_key, mod_id) if mod_id else None
+        if record is None:
+            return None
+        f = update_target(record, file_id, main_entry)
+        pkg = self._package_from_record(game_key, record) if f is not None else None
+        if f is None or pkg is None:
+            return None
+        ver = self._file_version(f, record.get("mod") or {})
+        ver.ref = f"{game_key}/{mod_id}/{_int(f.get('file_id'))}"
+        return pkg, ver
 
     # ---- updates ----
     def refresh_installed(self, game_key: str, mod_ids: list[int], force: bool = False) -> int:

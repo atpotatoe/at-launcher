@@ -31,7 +31,14 @@ from atlauncher_shared.nxm import NxmError, find_game_for_domain, parse_nxm
 from atlauncher_shared.service import OnlineModsService, OnlineSourceError, handle_online_get, handle_online_install
 from atlauncher_shared.sources.base import SourceUserError, archive_kind
 from atlauncher_shared.sources.melonloader import MelonLoaderSource
-from atlauncher_shared.sources.nexus import NEXUS_API, NexusApiError, NexusAuthRequired, NexusPremiumRequired, NexusSource
+from atlauncher_shared.sources.nexus import (
+    NEXUS_API,
+    NexusApiError,
+    NexusAuthRequired,
+    NexusPremiumRequired,
+    NexusSource,
+    update_target,
+)
 
 GOOD_KEY = "good-key-0123456789"
 NXM_KEY = "nxmKey_abc123"
@@ -55,6 +62,10 @@ BLOBS = {
     "1001": _zip({"Mods/CoolFast.dll": b"cool fast 1.2", "README.txt": b"docs"}),
     "1002": _zip({"ExtraColors.dll": b"colors"}),
     "1004": _zip({"Mods/CoolFast.dll": b"cool fast 1.3"}),
+    "1005": _zip({"Mods/CoolFastLite.dll": b"cool fast lite"}),
+    "1006": _zip({"Mods/CoolFast.dll": b"cool fast 1.4"}),
+    "5001": _zip({"Mods/Glow.dll": b"glow 1"}),
+    "5002": _zip({"Mods/Glow.dll": b"glow 2"}),
     "2001": b"7z\xbc\xaf\x27\x1c" + b"\x00" * 40,  # Named .zip on Nexus, really a 7z
     "3001": _zip({"plugins/Speed.dll": b"speed"}),
 }
@@ -73,12 +84,24 @@ def _mod(mod_id: int, name: str, **extra: Any) -> dict[str, Any]:
     return base
 
 
+_FILE_CATEGORY_IDS = {"MAIN": 1, "UPDATE": 2, "OPTIONAL": 3, "OLD_VERSION": 4, "MISCELLANEOUS": 5, "ARCHIVED": 7}
+
+
 def _file(file_id: int, name: str, version: str, category: str, file_name: str, primary: bool = False, ts: int = 0) -> dict:
+    """One row of files.json, shaped like IFileInfo in Nexus's own client (node-nexus-api, src/types.ts)."""
     return {
-        "file_id": file_id, "name": name, "version": version, "category_name": category, "is_primary": primary,
-        "file_name": file_name, "size_in_bytes": len(BLOBS.get(str(file_id), b"")), "size_kb": 1,
-        "uploaded_timestamp": ts or NOW - 86400, "description": f"{name} file",
+        "file_id": file_id, "category_id": _FILE_CATEGORY_IDS.get(category, 5), "category_name": category,
+        "name": name, "description": f"{name} file", "version": version, "mod_version": version,
+        "size": 1, "size_kb": 1, "file_name": file_name, "is_primary": primary,
+        "uploaded_timestamp": ts or NOW - 86400, "uploaded_time": "", "changelog_html": "",
+        "content_preview_link": "", "external_virus_scan_url": "",
     }
+
+
+def _replaced(old: int, new: int, ts: int = 0) -> dict:
+    """One row of files.json's file_updates (IFileUpdate): Nexus's record that `new` replaces `old`."""
+    return {"old_file_id": old, "new_file_id": new, "old_file_name": "", "new_file_name": "",
+            "uploaded_timestamp": ts or NOW, "uploaded_time": ""}
 
 
 class _Resp:
@@ -130,6 +153,7 @@ class _FakeNexus:
             102: [_file(2001, "Packed", "1.0", "MAIN", "Packed-102.zip", primary=True)],
             104: [],
         }
+        self.file_updates: dict[int, list[dict[str, Any]]] = {}
         self.updated: list[dict[str, Any]] = []
 
     def _rate_headers(self) -> dict[str, str]:
@@ -170,7 +194,7 @@ class _FakeNexus:
             if len(parts) == 5:
                 return _Resp(self.mods[mod_id], headers=rh)
             if parts[5:] == ["files.json"]:
-                return _Resp({"files": self.files.get(mod_id, []), "file_updates": []}, headers=rh)
+                return _Resp({"files": self.files.get(mod_id, []), "file_updates": self.file_updates.get(mod_id, [])}, headers=rh)
             if len(parts) == 8 and parts[5] == "files" and parts[7] == "download_link.json":
                 file_id = parts[6]
                 p = params or {}
@@ -221,12 +245,19 @@ class NxmLinkTests(unittest.TestCase):
             "nxm://skyrim/mods/1/files/2?expires=soon&key=a": "expires",
             "nxm://bad domain/mods/1/files/2": "juego válido",
             "https://www.nexusmods.com/skyrim/mods/1": "No es un enlace nxm",
-            "nxm://skyrim/mods/1/files/2?key=<script>&expires=1": "clave",
+            "nxm://skyrim/mods/1/files/2?key=a%09b&expires=1": "clave",  # Control character
+            "nxm://skyrim/mods/1/files/2?key=a%20b&expires=1": "clave",
+            f"nxm://skyrim/mods/1/files/2?key={'k' * 513}&expires=1": "clave",
         }
         for uri, words in cases.items():
             with self.subTest(uri=uri), self.assertRaises(NxmError) as cm:
                 parse_nxm(uri)
             self.assertIn(words, str(cm.exception))
+
+    def test_the_download_key_goes_back_exactly_as_it_came(self) -> None:
+        # Nexus's key format isn't documented: anything printable passes, and "+" isn't turned into a space
+        self.assertEqual(parse_nxm("nxm://skyrim/mods/1/files/2?key=Ab+c/d=_-.~&expires=5").key, "Ab+c/d=_-.~")
+        self.assertEqual(parse_nxm("nxm://skyrim/mods/1/files/2?key=a%2Bb&expires=5").key, "a+b")
 
     def test_link_domain_matches_the_game_ignoring_case(self) -> None:
         games = [_Game("hk", nexus_domain="hollowknight"), _Game("sr2"), _Game("none", nexus_domain="")]
@@ -338,6 +369,10 @@ class NexusClientTests(unittest.TestCase):
         self.assertEqual(pkg.latest.file_name, "CoolFast-101-1-2-0.zip")
         self.assertEqual(self.src.lookup("https://www.nexusmods.com/slimerancher2/mods/101?tab=files", DOMAIN).id, "nexus-101")
         self.assertEqual(self.src.lookup("101", DOMAIN).id, "nexus-101")
+        self.assertEqual(self.src.lookup("https://www.nexusmods.com/SlimeRancher2/mods/101", DOMAIN).id, "nexus-101")
+        with self.assertRaises(NexusApiError) as cm:  # Another game's link: not this game's mod 101
+            self.src.lookup("https://www.nexusmods.com/hollowknight/mods/101", DOMAIN)
+        self.assertIn("otro juego", str(cm.exception))
         self.assertIsNone(self.src.lookup("fast slimes", DOMAIN))
         self.assertIsNone(self.src.get_package("nexus-999", DOMAIN))
         self.assertEqual([p.id for p in self.src.cached_packages(DOMAIN)], ["nexus-101"])  # From disk, offline
@@ -370,6 +405,21 @@ class NexusClientTests(unittest.TestCase):
         self.assertIn("límite", str(cm.exception))
         self.assertEqual(len(self.web.calls), n)
         self.assertEqual(self.src.rate_status(), {"daily_remaining": 0, "hourly_remaining": 0})
+
+    def test_what_counts_as_a_newer_file(self) -> None:
+        files = [_file(1, "A", "1.0", "OLD_VERSION", "a1.zip"), _file(2, "A", "1.1", "OLD_VERSION", "a2.zip"),
+                 _file(3, "A", "1.2", "MAIN", "a3.zip"), _file(9, "Lite", "1.2", "MAIN", "lite.zip")]
+        rec = {"files": files, "file_updates": [_replaced(1, 2), _replaced(2, 3)]}
+        self.assertEqual(update_target(rec, 1, main_entry=False)["file_id"], 3)  # Follows the chain to the end
+        self.assertIsNone(update_target(rec, 3, main_entry=True))  # Current
+        self.assertIsNone(update_target(rec, 9, main_entry=True))  # Another main file is a variant, not an update
+        rec_loop = {"files": files, "file_updates": [_replaced(1, 2), _replaced(2, 1)]}
+        self.assertIsNone(update_target(rec_loop, 1, main_entry=False))  # A loop in Nexus's list ends safely
+        # No chain: an outdated main entry takes the single main file; never with two to choose from
+        no_chain = {"files": files[:3], "file_updates": []}
+        self.assertEqual(update_target(no_chain, 2, main_entry=True)["file_id"], 3)
+        self.assertIsNone(update_target(no_chain, 2, main_entry=False))  # An optional file is never guessed
+        self.assertIsNone(update_target({"files": files, "file_updates": []}, 2, main_entry=True))
 
     def test_archive_kind_reads_bytes_not_names(self) -> None:
         for name, data, kind in (("a.zip", BLOBS["1001"], "zip"), ("b.zip", BLOBS["2001"], "7z"),
@@ -455,8 +505,7 @@ class NexusInstallTests(unittest.TestCase):
 
         self.assertIn("LavaGang-MelonLoader", self._mods())  # The runtime went in before the refused download
 
-        self.web.premium = True
-        self.store.save(GOOD_KEY, {"name": "Tester", "is_premium": True})
+        self._premium(True)
         self.assertEqual(self.service.install(self.game, "nexus", "nexus-101"), ["nexus-101"])
         self.assertFalse(self.service.list(self.game, "nexus")["download_via_site"])
         dl = [c for c in self.web.calls if c["url"].endswith("download_link.json")][-1]
@@ -465,21 +514,109 @@ class NexusInstallTests(unittest.TestCase):
     def test_search_box_takes_a_mod_link(self) -> None:
         res = self.service.list(self.game, "nexus", search="https://www.nexusmods.com/slimerancher2/mods/102")
         self.assertEqual([p["full_name"] for p in res["packages"]], ["nexus-102"])
+        status, res = handle_online_get(self.service, self.game, "/api/mods/online",
+                                        {"source": "nexus", "search": "https://www.nexusmods.com/hollowknight/mods/102"})
+        self.assertEqual(status, 400)
+        self.assertIn("otro juego", res["error"])
 
-    def test_new_files_on_nexus_show_up_as_updates(self) -> None:
+    def _premium(self, on: bool) -> None:
+        self.web.premium = on
+        self.store.save(GOOD_KEY, {"name": "Tester", "is_premium": on})
+
+    def _nexus_changed(self, *mod_ids: int) -> dict[str, Any]:
+        """Nexus reports new files for these mods; the list (with refresh) re-reads them. Returns the list."""
+        self.web.updated = [{"mod_id": m, "latest_file_update": int(time.time()) + 60, "latest_mod_activity": NOW} for m in mod_ids]
+        status, res = handle_online_get(self.service, self.game, "/api/mods/online", {"source": "nexus", "refresh": "1"})
+        self.assertEqual(status, 200, res)
+        return res
+
+    def _updates(self) -> dict[str, str]:
+        return self.service.available_updates(self.game, list(self._mods().values()))
+
+    def test_newer_files_are_the_ones_nexus_says_replace_the_installed_file(self) -> None:
         self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
-        self.assertEqual(self.service.available_updates(self.game, list(self._mods().values())), {})
-        # The author uploads 1.3.0 as the new primary file
+        self.assertEqual(self._updates(), {})
+        # A second main file (say a Lite build) is a variant, not an update
         self.web.files[101][0]["is_primary"] = False
         self.web.files[101].insert(0, _file(1004, "Cool Fast", "1.3.0", "MAIN", "CoolFast-1-3-0.zip", primary=True, ts=NOW))
-        self.web.updated = [{"mod_id": 101, "latest_file_update": int(time.time()) + 60, "latest_mod_activity": NOW}]
-        status, _ = handle_online_get(self.service, self.game, "/api/mods/online", {"source": "nexus", "refresh": "1"})
-        self.assertEqual(status, 200)
-        self.assertEqual(self.service.available_updates(self.game, list(self._mods().values())), {"nexus-101": "1.3.0"})
-        # Updating uses the API download (Premium); free accounts update from the website link instead
-        self.web.premium = True
+        row = next(r for r in self._nexus_changed(101)["packages"] if r["full_name"] == "nexus-101")
+        self.assertEqual((row["installed"], row["has_update"]), (True, False))
+        self.assertEqual(self._updates(), {})
+        # Nexus lists 1004 as the update of 1001: now it is one
+        self.web.file_updates[101] = [_replaced(1001, 1004)]
+        row = next(r for r in self._nexus_changed(101)["packages"] if r["full_name"] == "nexus-101")
+        self.assertEqual((row["has_update"], row["version"]), (True, "1.3.0"))
+        self.assertEqual(self._updates(), {"nexus-101": "1.3.0"})
+        # Free account: the update comes from the website ("Mod Manager Download"), not the API
+        mods = list(self._mods().values())
+        self.assertEqual(self.service.update_links(self.game, mods),
+                         {"nexus-101": "https://www.nexusmods.com/slimerancher2/mods/101?tab=files"})
+        report: dict[str, list[str]] = {}
+        self.assertEqual(self.service.update(self.game, report=report), 0)
+        self.assertEqual(report, {"errors": [], "via_site": ["Cool & Fast"]})
+        # Premium: the app downloads it and the entry keeps its id
+        self._premium(True)
+        self.assertEqual(self.service.update_links(self.game, mods), {})
         self.assertEqual(self.service.update(self.game), 1)
-        self.assertEqual(self._mods()["nexus-101"].version, "1.3.0")
+        mod = self._mods()["nexus-101"]
+        self.assertEqual((mod.version, mod.source_ref), ("1.3.0", "slimerancher2/101/1004"))
+        self.assertEqual((self.pdir / "melonloader" / "Mods" / "CoolFast.dll").read_bytes(), b"cool fast 1.3")
+        self.assertEqual(self._updates(), {})
+
+    def test_another_main_file_from_the_website_installs_alongside(self) -> None:
+        self.web.files[101].append(_file(1005, "Cool Fast Lite", "1.2.0", "MAIN", "CoolFastLite.zip"))
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
+        res = self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1005)))
+        self.assertEqual(res["installed"], ["nexus-101-1005"])
+        mods = self._mods()
+        self.assertEqual(mods["nexus-101"].source_ref, "slimerancher2/101/1001")  # Not uninstalled
+        self.assertEqual(mods["nexus-101-1005"].name, "Cool & Fast · Cool Fast Lite")
+        self.assertTrue((self.pdir / "melonloader" / "Mods" / "CoolFast.dll").is_file())
+        self.assertTrue((self.pdir / "melonloader" / "Mods" / "CoolFastLite.dll").is_file())
+        # The same file again reinstalls its entry; nothing new appears
+        self.assertEqual(self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1005)))["installed"], ["nexus-101-1005"])
+        self.assertEqual(sorted(m for m in self._mods() if m.startswith("nexus")), ["nexus-101", "nexus-101-1005"])
+
+    def test_a_new_main_file_replaces_an_outdated_one_without_nexus_saying_so(self) -> None:
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
+        # The author moves 1.2.0 to old versions and uploads 1.4.0, without marking it as its update
+        self.web.files[101][0].update(category_name="OLD_VERSION", is_primary=False)
+        self.web.files[101].insert(0, _file(1006, "Cool Fast", "1.4.0", "MAIN", "CoolFast-1-4-0.zip", primary=True, ts=NOW))
+        self._nexus_changed(101)
+        self.assertEqual(self._updates(), {"nexus-101": "1.4.0"})
+        # The website link for 1.4.0 replaces the old main file instead of adding a second copy
+        self.assertEqual(self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1006)))["installed"], ["nexus-101"])
+        self.assertEqual(self._mods()["nexus-101"].source_ref, "slimerancher2/101/1006")
+        self.assertEqual((self.pdir / "melonloader" / "Mods" / "CoolFast.dll").read_bytes(), b"cool fast 1.4")
+
+    def test_one_failing_update_does_not_stop_the_others(self) -> None:
+        self.web.mods[105] = _mod(105, "Glow")
+        self.web.files[105] = [_file(5001, "Glow", "1.0", "MAIN", "Glow-1.zip", primary=True)]
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(105, 5001)))
+        # 101's update is a .7z (refused); 105's is fine
+        self.web.file_updates[101] = [_replaced(1001, 1003)]
+        self.web.files[105].insert(0, _file(5002, "Glow", "2.0", "MAIN", "Glow-2.zip", primary=True, ts=NOW))
+        self.web.files[105][1].update(category_name="OLD_VERSION", is_primary=False)
+        self._nexus_changed(101, 105)
+        self.assertEqual(self._updates(), {"nexus-101": "1.2.0", "nexus-105": "2.0"})
+        self._premium(True)
+        report: dict[str, list[str]] = {}
+        self.assertEqual(self.service.update(self.game, report=report), 1)
+        self.assertEqual(self._mods()["nexus-105"].version, "2.0")
+        self.assertEqual(len(report["errors"]), 1)
+        self.assertIn("Cool & Fast", report["errors"][0])
+        self.assertIn(".7z", report["errors"][0])
+
+    def test_premium_update_button_in_the_list_updates_the_installed_entry(self) -> None:
+        self._premium(True)
+        self.assertEqual(self.service.install(self.game, "nexus", "nexus-101"), ["LavaGang-MelonLoader", "nexus-101"])
+        self.web.file_updates[101] = [_replaced(1001, 1004)]
+        self.web.files[101].insert(0, _file(1004, "Cool Fast", "1.3.0", "MAIN", "CoolFast-1-3-0.zip", ts=NOW))
+        self._nexus_changed(101)
+        self.assertEqual(self.service.install(self.game, "nexus", "nexus-101"), ["nexus-101"])
+        self.assertEqual(self._mods()["nexus-101"].source_ref, "slimerancher2/101/1004")
+        self.assertEqual(sorted(m for m in self._mods() if m.startswith("nexus")), ["nexus-101"])
 
     def test_bepinex_game_gets_the_mod_in_its_plugins_folder(self) -> None:
         game = _Game("bep", mod_loader="bepinex")
@@ -587,7 +724,8 @@ class ServerRouteTests(unittest.TestCase):
                         with urllib.request.urlopen(req, timeout=90) as r:
                             return r.status, json.loads(r.read())
                     except urllib.error.HTTPError as e:
-                        return e.code, json.loads(e.read())
+                        with e:
+                            return e.code, json.loads(e.read())
 
                 self.assertEqual(call("/api/nexus/account")[1]["connected"], False)
                 status, acc = call("/api/nexus/account", {"api_key": GOOD_KEY})
@@ -602,13 +740,17 @@ class ServerRouteTests(unittest.TestCase):
                 self.assertTrue(events[-1]["error"])
                 self.assertEqual(call("/api/nexus/logout", {})[1]["connected"], False)
                 # Updating a game's Nexus domain
-                status, res = call("/api/games/update", {"slug": "slime-rancher-2", "nexus_domain": "https://www.nexusmods.com/slimerancher2/mods/5"})
-                self.assertEqual(status, 200)
-                sr2 = next(g for g in res["state"]["games"] if g["slug"] == "slime-rancher-2") if any(
-                    g["slug"] == "slime-rancher-2" for g in res["state"]["games"]) else None
-                if sr2:
-                    self.assertEqual(sr2["nexus_domain"], "slimerancher2")
+                def saved() -> dict[str, Any]:
+                    return next(e for e in ctx.storage.settings.custom_games if e.get("slug") == "slime-rancher-2")
+
+                status, res = call("/api/games/update", {"slug": "slime-rancher-2", "nexus_domain": "https://www.nexusmods.com/games/slimerancher2/mods"})
+                self.assertEqual(status, 200, res)
+                self.assertEqual(saved()["nexus_domain"], "slimerancher2")
                 self.assertEqual(call("/api/games/update", {"slug": "slime-rancher-2", "nexus_domain": "not a domain!"})[0], 400)
+                # Unlinking a built-in game sticks: the catalog's own domain doesn't come back
+                self.assertEqual(call("/api/games/update", {"slug": "slime-rancher-2", "nexus_domain": ""})[0], 200)
+                self.assertEqual((saved()["nexus_domain"], saved()["nexus_domain_custom"]), ("", True))
+                self.assertEqual(ctx.get_game("slime-rancher-2").nexus_domain, "")
             finally:
                 srv.shutdown()
                 srv.server_close()

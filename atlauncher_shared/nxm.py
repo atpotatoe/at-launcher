@@ -65,9 +65,10 @@ def parse_nxm(uri: str) -> NxmLink:
     m = _FILE_PATH_RE.match(parts.path or "")
     if not m:
         raise NxmError("El enlace nxm:// no apunta a un archivo de mod (…/mods/<id>/files/<id>).")
-    query = parse_qs(parts.query, keep_blank_values=True)
+    # A literal "+" stays "+" (parse_qs would make it a space): the key goes back to Nexus exactly as it came
+    query = parse_qs(parts.query.replace("+", "%2B"), keep_blank_values=True)
     key = _one(query, "key")
-    if key and not re.fullmatch(r"[A-Za-z0-9_\-=+/.]{1,256}", key):
+    if key and (len(key) > 512 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in key)):
         raise NxmError("El enlace nxm:// tiene una clave de descarga no válida.")
     return NxmLink(
         domain=domain,
@@ -83,13 +84,15 @@ def _norm_domain(domain: str) -> str:
     return re.sub(r"[^a-z0-9]", "", domain.lower())
 
 
+def same_domain(a: str, b: str) -> bool:
+    """Two Nexus game ids name the same game (links may differ in case and punctuation: SkyrimSE...)."""
+    na, nb = _norm_domain(a or ""), _norm_domain(b or "")
+    return bool(na) and na == nb
+
+
 def find_game_for_domain(games: Iterable[Any], domain: str) -> Optional[Any]:
     """The library game whose Nexus domain matches the link's game id (case and punctuation ignored)."""
-    want = _norm_domain(domain)
-    if not want:
-        return None
     for g in games:
-        nd = getattr(g, "nexus_domain", "") or ""
-        if nd and _norm_domain(nd) == want:
+        if same_domain(getattr(g, "nexus_domain", "") or "", domain):
             return g
     return None
