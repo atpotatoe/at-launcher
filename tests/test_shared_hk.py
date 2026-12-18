@@ -424,6 +424,11 @@ class HKCatalogTests(unittest.TestCase):
         self.assertEqual((hk_saved.mod_loader, hk_saved.extra_mod_sources), ("hk_api", ["hk_modlinks"]))
         picked = dict(old, mod_loader_custom=True)
         self.assertEqual({g.slug: g for g in get_catalog_and_custom_games([picked])}["hollow-knight"].mod_loader, "bepinex")
+        # Any loader other than the old default is the user's choice and survives
+        il2cpp = dict(old, mod_loader="bepinex_il2cpp")
+        self.assertEqual({g.slug: g for g in get_catalog_and_custom_games([il2cpp])}["hollow-knight"].mod_loader, "bepinex_il2cpp")
+        ror2 = {"slug": "riskofrain2", "name": "Risk of Rain 2", "mod_loader": "bepinex_il2cpp"}
+        self.assertEqual({g.slug: g for g in get_catalog_and_custom_games([ror2])}["riskofrain2"].mod_loader, "bepinex_il2cpp")
 
     def test_available_sources_hide_unbuilt_ones(self) -> None:
         service = OnlineModsService(None, None, {"hk_modlinks": object()})  # type: ignore[arg-type]

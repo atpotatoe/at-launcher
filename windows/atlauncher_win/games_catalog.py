@@ -333,7 +333,8 @@ def inherit_builtin_modding(cg: GameDef, builtin: GameDef, entry: dict[str, Any]
     Entries saved before a game got its own loader say "bepinex" (the only loader then), so the built-in's
     loader wins unless the user picked one (`mod_loader_custom`).
     """
-    if not entry.get("mod_loader_custom") and builtin.mod_loader != cg.mod_loader:
+    saved_loader = str(entry.get("mod_loader") or "bepinex")
+    if not entry.get("mod_loader_custom") and saved_loader == "bepinex" and builtin.mod_loader != saved_loader:
         cg.mod_loader = builtin.mod_loader
         if not entry.get("bepinex_pack_name") or not builtin.bepinex_pack_name:
             cg.bepinex_pack_name = builtin.bepinex_pack_name
