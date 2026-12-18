@@ -18,8 +18,10 @@ BUILTIN_GAMES: list[GameDef] = [
         artwork_appid="367520",
         exe_names=["hollow_knight.x86_64", "hollow_knight.exe", "Hollow Knight.exe"],
         steam_folder_name="Hollow Knight",
-        mod_loader="bepinex",
-        bepinex_pack_name="BepInEx-BepInExPack",
+        mod_loader="hk_api",
+        bepinex_pack_name="",
+        extra_mod_sources=["hk_modlinks"],  # hk-modding/modlinks, the list Lumafly and Scarab use
+        nexus_domain="hollowknight",
         accent_color="#6366f1",
     ),
     GameDef(
@@ -326,10 +328,28 @@ def build_custom_game_def(entry: dict[str, Any]) -> Optional[GameDef]:
     return g
 
 
+def inherit_builtin_modding(cg: GameDef, builtin: GameDef, entry: dict[str, Any]) -> GameDef:
+    """A saved entry for a built-in game (e.g. its install folder) keeps the built-in's way of modding.
+
+    Entries saved before a game got its own loader say "bepinex" (the only loader then), so the built-in's
+    loader wins unless the user picked one (`mod_loader_custom`).
+    """
+    if not entry.get("mod_loader_custom") and builtin.mod_loader != cg.mod_loader:
+        cg.mod_loader = builtin.mod_loader
+        if not entry.get("bepinex_pack_name") or not builtin.bepinex_pack_name:
+            cg.bepinex_pack_name = builtin.bepinex_pack_name
+    if not cg.extra_mod_sources:
+        cg.extra_mod_sources = list(builtin.extra_mod_sources)
+    if not cg.nexus_domain:
+        cg.nexus_domain = builtin.nexus_domain
+    return cg
+
+
 def get_catalog_and_custom_games(custom_games_data: list[dict[str, Any]] | None = None) -> list[GameDef]:
     """Merge built-in Thunderstore catalog with user-added custom / local games."""
     custom_list: list[GameDef] = []
     custom_by_slug: dict[str, GameDef] = {}
+    entry_by_slug: dict[str, dict[str, Any]] = {}
     for entry in custom_games_data or []:
         if not isinstance(entry, dict):
             continue
@@ -337,11 +357,12 @@ def get_catalog_and_custom_games(custom_games_data: list[dict[str, Any]] | None 
         if cg:
             custom_list.append(cg)
             custom_by_slug[cg.slug] = cg
+            entry_by_slug[cg.slug] = entry
 
     games: list[GameDef] = []
     for builtin in BUILTIN_GAMES:
         if builtin.slug in custom_by_slug:
-            games.append(custom_by_slug.pop(builtin.slug))
+            games.append(inherit_builtin_modding(custom_by_slug.pop(builtin.slug), builtin, entry_by_slug[builtin.slug]))
         else:
             games.append(copy.deepcopy(builtin))
 

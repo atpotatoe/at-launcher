@@ -14,6 +14,9 @@ Safety rules:
   treat the new file as the original: back it up again instead of restoring a stale copy.
 - Record each change in the manifest before touching the game folder, so an interrupted run never
   loses an original.
+- "Exclusive" folders (e.g. Hollow Knight's `Managed/Mods`) hold only the profile's files while deployed:
+  anything else found there (mods left by another manager) is moved into the backup folder and put back
+  by `restore()`.
 """
 
 from __future__ import annotations
@@ -99,6 +102,7 @@ class DeployResult:
     removed: list[str] = field(default_factory=list)  # Files of ours removed (no longer in the profile, or restore)
     restored: list[str] = field(default_factory=list)  # Originals put back
     kept_game_files: list[str] = field(default_factory=list)  # Files the game replaced since our deploy; left alone
+    stashed: list[str] = field(default_factory=list)  # Foreign files moved out of exclusive folders
 
 
 class GameDirDeployer:
@@ -119,13 +123,15 @@ class GameDirDeployer:
             try:
                 data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
                 if isinstance(data, dict) and isinstance(data.get("files"), dict):
+                    data.setdefault("created_dirs", [])
+                    data.setdefault("stashed", {})
                     return data
             except (OSError, json.JSONDecodeError):
                 pass
-        return {"version": MANIFEST_VERSION, "owner": "", "files": {}, "created_dirs": []}
+        return {"version": MANIFEST_VERSION, "owner": "", "files": {}, "created_dirs": [], "stashed": {}}
 
     def _save_manifest(self, data: dict) -> None:
-        if not data["files"] and not data.get("created_dirs"):
+        if not data["files"] and not data.get("created_dirs") and not data.get("stashed"):
             try:
                 self.manifest_path.unlink()
             except FileNotFoundError:
@@ -148,6 +154,40 @@ class GameDirDeployer:
 
     def _backup_path(self, rel: str) -> Path:
         return self.backup_root.joinpath(*rel.split("/"))
+
+    def _stash_path(self, rel: str) -> Path:
+        return self.backup_root.joinpath("_stashed", *rel.split("/"))
+
+    def _stash_foreign(self, exclusive_dirs: list[str], wanted: dict[str, Path], data: dict, result: DeployResult) -> None:
+        """Move files we don't own out of the exclusive folders (recorded first, then moved)."""
+        for rel_dir in exclusive_dirs:
+            d = self._target(rel_dir + "/x").parent
+            if not d.is_dir():
+                continue
+            for f in sorted(x for x in d.rglob("*") if x.is_file() or x.is_symlink()):
+                rel = f.relative_to(self.game_dir).as_posix()
+                if rel in wanted or rel in data["files"] or rel in data["stashed"]:
+                    continue
+                data["stashed"][rel] = {"sha256": _sha256(f) if f.is_file() else ""}
+                self._save_manifest(data)
+                dest = self._stash_path(rel)
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(f, dest)
+                result.stashed.append(rel)
+
+    def _unstash_all(self, data: dict, result: DeployResult) -> None:
+        for rel in list(data.get("stashed", {})):
+            src = self._stash_path(rel)
+            target = self._target(rel)
+            if src.exists() or src.is_symlink():
+                if target.exists():
+                    result.kept_game_files.append(rel)  # Something new took its place; the old file stays in the backup folder
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    os.replace(src, target)
+                    result.restored.append(rel)
+            del data["stashed"][rel]
+            self._save_manifest(data)
 
     def _check_not_running(self) -> None:
         if self._is_game_running is None:
@@ -229,8 +269,11 @@ class GameDirDeployer:
             pass
 
     # ---- public API ----
-    def apply(self, files: dict[str, Path], owner: str) -> DeployResult:
-        """Make the game folder contain exactly `files` (rel path -> source file) on top of the original game."""
+    def apply(self, files: dict[str, Path], owner: str, exclusive_dirs: Optional[list[str]] = None) -> DeployResult:
+        """Make the game folder contain exactly `files` (rel path -> source file) on top of the original game.
+
+        Folders in `exclusive_dirs` (game-relative) end up holding only files from `files`.
+        """
         if not self.game_dir.is_dir():
             raise DeployError(f"La carpeta del juego no existe: {self.game_dir}")
         self._check_not_running()
@@ -248,6 +291,7 @@ class GameDirDeployer:
 
         data["owner"] = owner
         data["version"] = MANIFEST_VERSION
+        self._stash_foreign([_norm_rel(d) for d in (exclusive_dirs or [])], wanted, data, result)
 
         # 2. Deploy / refresh each wanted file
         for rel, src in sorted(wanted.items()):
@@ -292,13 +336,14 @@ class GameDirDeployer:
         """Undo every deploy: remove our files, put originals back, delete folders we created."""
         data = self.load_manifest()
         result = DeployResult()
-        if not data["files"] and not data.get("created_dirs"):
+        if not data["files"] and not data.get("created_dirs") and not data.get("stashed"):
             return result
         if not self.game_dir.is_dir():
             return result
         self._check_not_running()
         for rel in list(data["files"]):
             self._undeploy_one(rel, data["files"][rel], data, result)
+        self._unstash_all(data, result)
         self._prune_created_dirs(data)
         self._save_manifest(data)
         self._prune_backup_root()

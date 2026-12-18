@@ -65,3 +65,40 @@ class ModLoader:
 
     def is_runtime_ready(self, profile_dir: Path) -> bool:
         return self.runtime_entry(profile_dir) is not None
+
+    # Where the runtime itself comes from, as (source id, package id), so it can be installed
+    # automatically before the first mod. None = the user installs it (e.g. BepInExPack via Thunderstore).
+    runtime_ref: Optional[tuple[str, str]] = None
+
+    # Windows DLLs the loader injects through; under Wine/Proton they need a native-first override.
+    wine_dll_overrides: tuple[str, ...] = ()
+
+    def exclusive_dirs(self, game_dir: Path) -> list[str]:
+        """Game-relative folders that must hold only the profile's files while deployed."""
+        return []
+
+    def check_game_dir(self, game_dir: Path, deployed: dict[str, dict]) -> Optional[str]:
+        """Reason not to deploy into this game folder (e.g. another mod manager already modified it), or None.
+
+        `deployed` is the deploy manifest's `files` map (game-relative path -> {"sha256": ...}).
+        """
+        return None
+
+    def deploy_files(self, profile_dir: Path, game_dir: Path) -> dict[str, Path]:
+        """Files to copy into the game folder for a modded launch (game-relative path -> profile file).
+
+        Only used when `deploys_into_game_dir` is True.
+        """
+        return {}
+
+
+def safe_folder_name(name: str, fallback: str = "mod") -> str:
+    """Folder name usable on Windows and Linux (mod names can contain spaces, which is fine)."""
+    cleaned = "".join("_" if c in '<>:"/\\|?*' or ord(c) < 32 else c for c in name).strip(" .")
+    return cleaned or fallback
+
+
+def find_unity_data_dir(game_dir: Path) -> Optional[Path]:
+    """`<Game>_Data` folder holding `Managed/` (Windows and Linux builds of Unity games)."""
+    candidates = sorted(p for p in game_dir.glob("*_Data") if (p / "Managed").is_dir())
+    return candidates[0] if candidates else None

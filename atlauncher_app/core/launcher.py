@@ -13,6 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from atlauncher_shared.launch_prep import game_dir_backup_root, prepare_in_folder_loader, restore_game_dir
+from atlauncher_shared.loaders import get_loader
+
 from ..models import GameDef, SystemInfo
 from .proton_reg import ensure_dll_override
 from .storage import StorageManager
@@ -353,9 +356,14 @@ class GameLauncher:
 
         return doorstop_major, preloader
 
-    def clean_game_dir(self, game_dir: str | Path) -> list[str]:
+    def clean_game_dir(self, game_dir: str | Path, game_slug: str = "") -> list[str]:
+        """Remove Doorstop files and, given the game's slug, undo any in-folder loader deploy."""
         gdir = Path(game_dir)
         removed: list[str] = []
+        if game_slug:
+            err = restore_game_dir(gdir, game_dir_backup_root(self.storage.data_dir, game_slug), changed=removed)
+            if err:
+                raise RuntimeError(err)
         for mp_name in (DEPLOY_MANIFEST, LEGACY_DEPLOY_MANIFEST):
             manifest_path = gdir / mp_name
             if not manifest_path.is_file():
@@ -460,8 +468,29 @@ class GameLauncher:
         extra_args = shlex.split(override.extra_launch_args) if override.extra_launch_args.strip() else []
         mode = self.resolve_launch_mode(game)
 
+        # Loaders that live in the game folder (HK Modding API, MelonLoader...) are copied in for a modded
+        # launch; every other launch puts the original game files back first.
+        loader = get_loader(game.mod_loader)
+        in_folder = loader.deploys_into_game_dir
+        backup_root = game_dir_backup_root(self.storage.data_dir, game.slug)
+        if in_folder and modded:
+            prep_err = prepare_in_folder_loader(
+                loader,
+                game_dir,
+                pdir,
+                profile_name,
+                self.storage.load_installed_mods(game.slug, profile_name),
+                backup_root,
+                emit,
+            )
+        else:
+            prep_err = restore_game_dir(game_dir, backup_root, emit)
+        if prep_err:
+            return LaunchResult(ok=False, message=prep_err, command=[])
+        doorstop_modded = modded and not in_folder
+
         preloader = find_bepinex_preloader(pdir)
-        if modded:
+        if doorstop_modded:
             if not preloader:
                 hint = (
                     f"Instala '{game.bepinex_pack_name}' desde Thunderstore o importa BepInExPack (.zip) en Mod local."
@@ -489,26 +518,29 @@ class GameLauncher:
                 emit(f"[BepInEx] Consola externa {state_lbl} en BepInEx.cfg")
 
         doorstop_major, preloader = self.deploy_doorstop(
-            game=game, profile_name=profile_name, game_dir=game_dir, modded=modded
+            game=game, profile_name=profile_name, game_dir=game_dir, modded=doorstop_modded
         )
-        emit(
-            f"[AT Launcher] Doorstop v{doorstop_major} {'activado' if modded else 'desactivado (Vanilla)'} en {game_dir}"
-        )
+        if not in_folder:
+            emit(
+                f"[AT Launcher] Doorstop v{doorstop_major} {'activado' if modded else 'desactivado (Vanilla)'} en {game_dir}"
+            )
+        dll_overrides = list(loader.wine_dll_overrides) if in_folder else ["winhttp"]
 
         proton_bin = self.resolve_proton_path(game)
         steam_root = self.system.primary_steam.root_path if self.system.primary_steam else None
 
         if modded and game.is_windows_game and game.detected_compatdata_dir:
             if self.storage.settings.auto_fix_winhttp and override.auto_fix_winhttp:
-                _, reg_msg = ensure_dll_override(
-                    game.detected_compatdata_dir,
-                    "winhttp",
-                    "native,builtin",
-                    proton_bin=proton_bin,
-                    steam_root=steam_root,
-                    auto_init_prefix=game.is_standalone_local,
-                )
-                emit(f"[Proton] {reg_msg}")
+                for dll in dll_overrides:
+                    _, reg_msg = ensure_dll_override(
+                        game.detected_compatdata_dir,
+                        dll,
+                        "native,builtin",
+                        proton_bin=proton_bin,
+                        steam_root=steam_root,
+                        auto_init_prefix=game.is_standalone_local,
+                    )
+                    emit(f"[Proton] {reg_msg}")
 
         if mode == "proton_direct" or game.is_standalone_local or not game.steam_appid:
             return self._launch_direct(
@@ -520,11 +552,13 @@ class GameLauncher:
                 doorstop_major=doorstop_major,
                 extra_args=extra_args,
                 emit=emit,
+                use_doorstop=not in_folder,
+                dll_overrides=dll_overrides,
             )
 
         steam_cmd = self.resolve_steam_command()
         cmd = [*steam_cmd, "-applaunch", str(game.steam_appid)]
-        if mode == "steam_cli":
+        if mode == "steam_cli" and not in_folder:
             cmd.extend(
                 self.build_doorstop_cli_args(
                     modded=modded,
@@ -575,6 +609,8 @@ class GameLauncher:
         doorstop_major: int,
         extra_args: list[str],
         emit: Callable[[str], None],
+        use_doorstop: bool = True,
+        dll_overrides: Optional[list[str]] = None,
     ) -> LaunchResult:
         override = self.storage.settings.get_game_override(game.slug)
         exe: Optional[Path] = None
@@ -605,9 +641,10 @@ class GameLauncher:
                 doorstop_major=doorstop_major,
                 is_windows=game.is_windows_game,
             )
-            if (modded or preloader)
+            if use_doorstop and (modded or preloader)
             else []
         )
+        dll_overrides = ["winhttp"] if dll_overrides is None else dll_overrides
 
         runner_label = "Nativo Linux"
         if game.is_windows_game:
@@ -617,9 +654,10 @@ class GameLauncher:
             compat = Path(game.detected_compatdata_dir or (self.storage.compatdata_root / game.slug))
             compat.mkdir(parents=True, exist_ok=True)
 
-            if modded:
+            if modded and dll_overrides:
                 prev = env.get("WINEDLLOVERRIDES", "")
-                env["WINEDLLOVERRIDES"] = f"winhttp=n,b;{prev}" if prev else "winhttp=n,b"
+                ours = ";".join(f"{d}=n,b" for d in dll_overrides)
+                env["WINEDLLOVERRIDES"] = f"{ours};{prev}" if prev else ours
 
             if proton_bin and proton_bin.is_file():
                 runner_label = proton_bin.parent.name
@@ -656,7 +694,7 @@ class GameLauncher:
                     exe.chmod(exe.stat().st_mode | 0o755)
                 except OSError:
                     pass
-            if modded and preloader:
+            if modded and preloader and use_doorstop:
                 lib_candidates = [
                     game_dir / "doorstop_libs" / "libdoorstop_x64.so",
                     game_dir / "libdoorstop.so",
@@ -671,7 +709,7 @@ class GameLauncher:
                     env["DOORSTOP_TARGET_ASSEMBLY"] = str(preloader.resolve())
                     prev_preload = env.get("LD_PRELOAD", "")
                     env["LD_PRELOAD"] = f"{lib_so}:{prev_preload}" if prev_preload else str(lib_so)
-            else:
+            elif use_doorstop or preloader:
                 env["DOORSTOP_ENABLE"] = "FALSE"
                 env["DOORSTOP_ENABLED"] = "0"
             cmd = [str(exe), *doorstop_args, *extra_args]

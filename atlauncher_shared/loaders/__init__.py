@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from .base import ModLoader
 from .bepinex import BepInExLoader
+from .hk_api import HKModdingApiLoader
 
 _LOADERS: dict[str, ModLoader] = {
     "bepinex": BepInExLoader("bepinex"),
     "bepinex_il2cpp": BepInExLoader("bepinex_il2cpp"),
+    "hk_api": HKModdingApiLoader(),
 }
 
 DEFAULT_LOADER_ID = "bepinex"

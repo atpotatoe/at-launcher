@@ -24,7 +24,9 @@ from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.loaders import get_loader
-from atlauncher_shared.routes import describe_sources, thunderstore_route_alias
+from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
+from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install
+from atlauncher_shared.sources import build_default_sources
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
 from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_winhttp_configured, remove_dll_override
 from .core.storage import StorageManager
@@ -87,6 +89,14 @@ def _format_relative_date(ts: int) -> str:
     return f"{dt.day} {months[dt.month - 1]} {dt.year}"
 
 
+class _NoThunderstore(Exception):
+    """Internal: skip the Thunderstore part of an update for games without a community."""
+
+
+def _uses_bepinex(game: GameDef) -> bool:
+    return get_loader(game.mod_loader).id.startswith("bepinex")
+
+
 class BackendContext:
     """Thread-safe application controller backing all REST API routes."""
 
@@ -98,6 +108,12 @@ class BackendContext:
         self.ts_client = ThunderstoreClient(self.storage)
         self.installer = ModInstaller(self.storage, self.ts_client)
         self.launcher = GameLauncher(self.system, self.storage)
+        self.online = OnlineModsService(
+            self.storage,
+            self.installer,
+            build_default_sources(self.ts_client.session, self.storage.cache_dir, self.storage.downloads_cache_dir),
+            self.set_progress,
+        )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
 
@@ -137,7 +153,7 @@ class BackendContext:
         )
 
     def auto_resolve_thunderstore_slug(self, game: GameDef, allow_network: bool = True) -> bool:
-        if game.has_thunderstore or self.is_explicitly_unlinked(game.slug):
+        if game.has_thunderstore or self.is_explicitly_unlinked(game.slug) or not _uses_bepinex(game):
             return game.has_thunderstore
         comm = self.ts_client.match_community(
             name=game.name,
@@ -175,7 +191,8 @@ class BackendContext:
                 self.storage.compatdata_root,
             )
             for g in self.games:
-                if not g.thunderstore_slug and g.slug not in explicit_unlinked:
+                # Thunderstore mods need BepInEx: never guess a community for games modded another way
+                if not g.thunderstore_slug and g.slug not in explicit_unlinked and _uses_bepinex(g):
                     comm = self.ts_client.match_community(
                         name=g.name,
                         slug_hint=g.slug,
@@ -298,7 +315,7 @@ class BackendContext:
             "platform_label": platform_label,
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
-            "online_sources": describe_sources(game.online_sources),
+            "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
             "card_subtitle": card_subtitle,
             "install_dir": install_dir or "",
@@ -621,6 +638,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
 
+                try:
+                    updates_map.update(self.ctx.online.available_updates(game, mods))
+                except Exception:
+                    pass
+
                 out_mods = []
                 for m in mods:
                     d = m.to_dict()
@@ -641,6 +663,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         "updates_count": len(updates_map),
                     }
                 )
+                return
+
+            if path in (ONLINE_LIST, ONLINE_DETAIL):
+                game = self.ctx.get_game((qs.get("game") or [""])[0].strip())
+                status, payload = handle_online_get(self.ctx.online, game, path, {k: v[0] for k, v in qs.items()})
+                self._send_json(payload, status)
                 return
 
             if path == "/api/thunderstore/packages":
@@ -1340,6 +1368,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"ok": True, "mod": installed.to_dict()})
                 return
 
+            if path == ONLINE_INSTALL:
+                game = self.ctx.get_game(str(body.get("game") or "").strip().lower())
+                status, payload = handle_online_install(self.ctx.online, game, body)
+                self._send_json(payload, status)
+                return
+
             if path == "/api/thunderstore/install":
                 slug = str(body.get("game") or "").strip().lower()
                 full_name = str(body.get("full_name") or "").strip()
@@ -1379,13 +1413,16 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 slug = str(body.get("game") or "").strip().lower()
                 targets = body.get("full_names") or []
                 game = self.ctx.get_game(slug)
-                if not game or not game.has_thunderstore:
-                    self._send_json({"error": "Juego sin catálogo de Thunderstore"}, 400)
+                if not game or not game.online_sources:
+                    self._send_json({"error": "Juego sin catálogo de mods online"}, 400)
                     return
                 prof = self.ctx.storage.get_active_profile(game.slug)
-                self.ctx.set_progress(True, "Buscando actualizaciones en Thunderstore...")
+                self.ctx.set_progress(True, "Buscando actualizaciones...")
                 updated_count = 0
                 try:
+                    updated_count += self.ctx.online.update(game, targets or None)
+                    if not game.has_thunderstore:
+                        raise _NoThunderstore()
                     pkgs = self.ctx.ts_client.get_packages(game, force_refresh=False)
                     mods = self.ctx.storage.load_installed_mods(game.slug, prof)
                     avail = self.ctx.installer.find_available_updates(mods, pkgs)
@@ -1413,6 +1450,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             install_dependencies=True,
                         )
                         updated_count += 1
+                except _NoThunderstore:
+                    pass
                 finally:
                     self.ctx.set_progress(False, "")
                 self._send_json({"ok": True, "updated_count": updated_count})
@@ -1692,9 +1731,13 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 if not gdir:
                     self._send_json({"error": "Carpeta del juego no encontrada"}, 400)
                     return
-                removed = self.ctx.launcher.clean_game_dir(gdir)
+                try:
+                    removed = self.ctx.launcher.clean_game_dir(gdir, game.slug)
+                except RuntimeError as exc:
+                    self._send_json({"error": str(exc)}, 409)
+                    return
                 msg = (
-                    f"Limpiados {len(removed)} archivos de Doorstop ({', '.join(removed)})"
+                    f"Limpiados {len(removed)} archivos de mods del juego ({', '.join(removed[:12])}{'…' if len(removed) > 12 else ''})"
                     if removed
                     else "La carpeta del juego ya estaba 100% limpia (Vanilla)"
                 )

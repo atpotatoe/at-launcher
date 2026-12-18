@@ -265,6 +265,94 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_hollow_knight_modding_api_install_deploy_and_restore(self) -> None:
+        """Windows app: HK uses the Modding API loader; installs, deploys into the game folder and restores."""
+        import os
+        import stat
+        import sys
+
+        from atlauncher_shared.models import RemotePackage, RemoteVersion
+        from atlauncher_shared.service import OnlineModsService
+        from atlauncher_shared.sources.base import ModSource
+        from atlauncher_win.core.installer import ModInstaller
+        from atlauncher_win.core.launcher import GameLauncher
+        from atlauncher_win.core.storage import StorageManager
+        from atlauncher_win.core.thunderstore import ThunderstoreClient
+        from atlauncher_win.games_catalog import get_catalog_and_custom_games
+        from atlauncher_win.models import GameDef
+
+        games = {g.slug: g for g in get_catalog_and_custom_games([{"slug": "hollow-knight", "name": "Hollow Knight", "mod_loader": "bepinex"}])}
+        self.assertEqual(games["hollow-knight"].mod_loader, "hk_api")
+        self.assertEqual(games["hollow-knight"].online_sources, ["hk_modlinks", "nexus"])
+
+        def _zip(path: Path, entries: dict) -> None:
+            with zipfile.ZipFile(path, "w") as zf:
+                for n, d in entries.items():
+                    zf.writestr(n, d)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            files = tmp / "files"
+            files.mkdir()
+            _zip(files / "api.zip", {"Assembly-CSharp.dll": b"ModHooks build", "MMHOOK_Assembly-CSharp.dll": b"hook"})
+            _zip(files / "Satchel.zip", {"Satchel.dll": b"satchel"})
+            (files / "Tiny.dll").write_bytes(b"tiny")
+
+            class LocalFiles(ModSource):
+                pkgs = [
+                    RemotePackage(source="hk_modlinks", id="ModdingAPI", name="API", versions=[RemoteVersion("77", "x", file_name="api.zip")]),
+                    RemotePackage(source="hk_modlinks", id="Satchel", name="Satchel", versions=[RemoteVersion("1.0", "x", file_name="Satchel.zip")]),
+                    RemotePackage(source="hk_modlinks", id="Tiny", name="Tiny", versions=[RemoteVersion("1.0", "x", file_name="Tiny.dll", dependencies=["Satchel"])]),
+                ]
+
+                def list_packages(self, game_key="", force_refresh=False):
+                    return self.pkgs
+
+                def download(self, pkg, version):
+                    return files / version.file_name
+
+            sys_info = detect_system(custom_steam_roots=[])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            storage = StorageManager(sys_info, config_path=tmp / "cfg" / "settings.json")
+            installer = ModInstaller(storage, ThunderstoreClient(storage))
+            service = OnlineModsService(storage, installer, {"hk_modlinks": LocalFiles(None, tmp, tmp)})  # type: ignore[arg-type]
+
+            game_dir = tmp / "Hollow Knight"
+            managed = game_dir / "hollow_knight_Data" / "Managed"
+            managed.mkdir(parents=True)
+            (managed / "Assembly-CSharp.dll").write_bytes(b"vanilla")
+            exe = game_dir / "hollow_knight.exe"
+            exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+            game = GameDef(slug="hk-win", name="HK", mod_loader="hk_api", extra_mod_sources=["hk_modlinks"],
+                           exe_path=str(exe), origin="local", is_custom=True, is_local_only=True)
+            game.detected_install_dir = str(game_dir)
+            storage.create_profile(game.slug, "Default")
+
+            self.assertEqual(service.install(game, "hk_modlinks", "Tiny"), ["ModdingAPI", "Satchel", "Tiny"])
+            pdir = storage.profile_dir(game.slug, "Default")
+            self.assertEqual((pdir / "hkapi" / "Managed" / "Mods" / "Tiny" / "Tiny.dll").read_bytes(), b"tiny")
+
+            # install_single_file directly (also used for local .dll imports)
+            installer.install_single_file(game.slug, "Default", files / "Tiny.dll", "Tiny.dll", "Other", "Other", "me", "2.0", loader_id="hk_api")
+            self.assertTrue((pdir / "hkapi" / "Managed" / "Mods" / "Other" / "Tiny.dll").is_file())
+
+            if os.name != "posix" or sys.platform == "darwin":
+                return  # The fake game below is a shell script
+            launcher = GameLauncher(sys_info, storage)
+            res = launcher.launch(game, "Default", modded=True)
+            self.assertTrue(res.ok, res.message)
+            res.process.wait(timeout=10)
+            self.assertEqual((managed / "Assembly-CSharp.dll").read_bytes(), b"ModHooks build")
+            self.assertTrue((managed / "Mods" / "Satchel" / "Satchel.dll").is_file())
+            self.assertFalse((game_dir / "winhttp.dll").exists())
+            res = launcher.launch(game, "Default", modded=False)
+            self.assertTrue(res.ok, res.message)
+            res.process.wait(timeout=10)
+            self.assertEqual((managed / "Assembly-CSharp.dll").read_bytes(), b"vanilla")
+            self.assertFalse((managed / "Mods").exists())
+
+
     def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
         """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""
         win_root = Path(__file__).resolve().parent.parent

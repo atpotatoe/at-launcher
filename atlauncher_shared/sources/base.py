@@ -97,6 +97,10 @@ class ModSource:
     def list_packages(self, game_key: str = "", force_refresh: bool = False) -> list[RemotePackage]:
         raise NotImplementedError
 
+    def has_local_catalog(self, game_key: str = "") -> bool:
+        """True when listing packages needs no network round trip."""
+        return True
+
     def get_package(self, package_id: str, game_key: str = "") -> Optional[RemotePackage]:
         low = package_id.lower()
         return next((p for p in self.list_packages(game_key) if p.id.lower() == low), None)
@@ -106,7 +110,7 @@ class ModSource:
             version.file_name or Path(version.download_url.split("?", 1)[0]).name,
             fallback=f"{pkg.id}-{version.version}.zip",
         )
-        dest = self.downloads_dir / self.id / safe_file_name(pkg.id) / version.version / file_name
+        dest = self.downloads_dir / self.id / safe_file_name(pkg.id) / safe_file_name(version.version, fallback="0") / file_name
         return download_verified(self.session, version.download_url, dest, sha256=version.sha256)
 
     def resolve_install_order(

@@ -303,37 +303,80 @@ class ModInstaller:
 
         elif suffix == ".dll":
             mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
-            full_name = f"Local-{mod_name}"
-            pdir = self.storage.profile_dir(game_slug, profile_name)
-            loader = get_loader(loader_id)
-            dest_rel = loader.map_local_file(full_name, src.name)
-            if dest_rel is None:
-                raise ValueError(f"{loader.display_name} no admite importar {src.name} directamente.")
-            dest_abs = pdir / dest_rel
-            dest_abs.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dest_abs)
-
-            mods = self.storage.load_installed_mods(game_slug, profile_name)
-            mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
-            new_mod = InstalledMod(
-                full_name=full_name,
+            return self.install_single_file(
+                game_slug=game_slug,
+                profile_name=profile_name,
+                src_file=src,
+                file_name=src.name,
+                full_name=f"Local-{mod_name}",
                 name=mod_name,
                 author="Local",
                 version="1.0.0",
-                enabled=True,
                 description=f"Plugin DLL local ({src.name})",
-                installed_files=[dest_rel.as_posix()],
-                is_local=True,
-                installed_at=datetime.now(timezone.utc).isoformat(),
+                loader_id=loader_id,
                 source="local",
-                loader=loader.id,
+                is_local=True,
             )
-            mods.append(new_mod)
-            mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
-            self.storage.save_installed_mods(game_slug, profile_name, mods)
-            return new_mod, mods
         else:
             raise ValueError("Solo se soportan archivos .zip o .dll para importar mods locales.")
+
+    def install_single_file(
+        self,
+        game_slug: str,
+        profile_name: str,
+        src_file: Path,
+        file_name: str,
+        full_name: str,
+        name: str,
+        author: str,
+        version: str,
+        description: str = "",
+        website_url: str = "",
+        dependencies: Optional[list[str]] = None,
+        loader_id: str = "bepinex",
+        source: str = "",
+        source_ref: str = "",
+        is_local: bool = False,
+    ) -> tuple[InstalledMod, list[InstalledMod]]:
+        """Install a mod that is a single file (e.g. a .dll) where the game's loader expects it."""
+        loader = get_loader(loader_id)
+        dest_rel = loader.map_local_file(full_name, file_name)
+        if dest_rel is None:
+            raise ValueError(f"{loader.display_name} no admite instalar {file_name} directamente.")
+        pdir = self.storage.profile_dir(game_slug, profile_name)
+        mods = self.storage.load_installed_mods(game_slug, profile_name)
+        existing = next((m for m in mods if m.full_name.lower() == full_name.lower()), None)
+        was_enabled = existing.enabled if existing else True
+        if existing:
+            self._remove_mod_files(pdir, existing, keep_configs=True)
+            mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
+
+        dest_abs = pdir / dest_rel
+        dest_abs.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_file, dest_abs)
+
+        new_mod = InstalledMod(
+            full_name=full_name,
+            name=name,
+            author=author,
+            version=version,
+            enabled=True,
+            description=description,
+            website_url=website_url,
+            dependencies=list(dependencies or []),
+            installed_files=[dest_rel.as_posix()],
+            is_local=is_local,
+            installed_at=datetime.now(timezone.utc).isoformat(),
+            source=source or ("local" if is_local else ""),
+            source_ref=source_ref,
+            loader=loader.id,
+        )
+        mods.append(new_mod)
+        mods.sort(key=lambda m: (0 if m.is_bepinex_pack else 1, m.full_name.lower()))
+        self.storage.save_installed_mods(game_slug, profile_name, mods)
+        if not was_enabled:
+            mods = self.set_mod_enabled(game_slug, profile_name, full_name, False)
+        return new_mod, mods
 
     def set_mod_enabled(
         self, game_slug: str, profile_name: str, full_name: str, enabled: bool
