@@ -1,5 +1,5 @@
 /**
- * AT Launcher — Multi-Language Internationalization Engine (v0.1.0-alpha)
+ * AT Launcher — Multi-Language Internationalization Engine (v0.1.1-alpha)
  * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
  * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
  */
@@ -21,7 +21,7 @@
     'ALFA': ['ALPHA', 'ALFA', 'ALPHA', 'ALPHA', 'アルファ'],
     'Primera versión Alfa': ['First Alpha Release', 'Primeira versão Alfa', 'Première version Alpha', 'Erste Alpha-Version', '初回アルファ版'],
     'Versión {v} • Alfa': ['Version {v} • Alpha', 'Versão {v} • Alfa', 'Version {v} • Alpha', 'Version {v} • Alpha', 'バージョン {v} • アルファ'],
-    'Versión v0.1.0-alpha': ['Version v0.1.0-alpha', 'Versão v0.1.0-alpha', 'Version v0.1.0-alpha', 'Version v0.1.0-alpha', 'バージョン v0.1.0-alpha'],
+    'Versión v0.1.1-alpha': ['Version v0.1.1-alpha', 'Versão v0.1.1-alpha', 'Version v0.1.1-alpha', 'Version v0.1.1-alpha', 'バージョン v0.1.1-alpha'],
 
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],

@@ -6,6 +6,7 @@ import json
 import re
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
@@ -14,7 +15,9 @@ import requests
 from atlauncher_win import __version__
 from atlauncher_win.core.doorstop_win import is_doorstop_deployed
 from atlauncher_win.core.system_detect import detect_system, inspect_local_game_target
+from atlauncher_win.desktop import prepare_windows_dotnet_runtime
 from atlauncher_win.games_catalog import slugify
+from atlauncher_win.prereqs import check_windows_prerequisites, is_trusted_microsoft_download_url
 from atlauncher_win.server import BackendContext, start_api_server
 
 
@@ -81,7 +84,7 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 st = requests.get(f"{base_url}/api/state", timeout=5).json()
                 self.assertEqual(st["system"]["platform"], "windows")
                 self.assertEqual(st["system"]["version"], __version__)
-                self.assertEqual(__version__, "0.1.0-alpha")
+                self.assertEqual(__version__, "0.1.1-alpha")
 
                 r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
                 self.assertEqual(r_i18n.status_code, 200)
@@ -232,6 +235,61 @@ class ATLauncherWindowsTests(unittest.TestCase):
             finally:
                 srv.shutdown()
                 srv.server_close()
+
+    def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
+        """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""
+        win_root = Path(__file__).resolve().parent.parent
+        cfg_file = win_root / "ATLauncher.exe.config"
+        self.assertTrue(cfg_file.is_file(), "ATLauncher.exe.config must exist in windows/")
+
+        xml_root = ET.fromstring(cfg_file.read_text(encoding="utf-8"))
+        load_remote = xml_root.find("./runtime/loadFromRemoteSources")
+        self.assertIsNotNone(load_remote)
+        assert load_remote is not None
+        self.assertEqual(load_remote.attrib.get("enabled"), "true")
+
+        spec_text = (win_root / "ATLauncher.spec").read_text(encoding="utf-8")
+        self.assertNotIn("upx=True", spec_text)
+        self.assertIn("upx=False", spec_text)
+        self.assertIn("ATLauncher.exe.config", spec_text)
+        for pkg in ("webview", "pythonnet", "clr_loader"):
+            self.assertIn(f'"{pkg}"', spec_text)
+
+        # Simulate a frozen portable folder where the user extracted or renamed ATLauncher.exe
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bundle_dir = Path(tmpdir) / "ATLauncher"
+            runtime_dir = bundle_dir / "_internal" / "pythonnet" / "runtime"
+            runtime_dir.mkdir(parents=True)
+            fake_exe = bundle_dir / "ATLauncher.exe"
+            fake_exe.write_bytes(b"MZ" + b"\x00" * 64)
+            (runtime_dir / "Python.Runtime.dll").write_bytes(b"MZ" + b"\x00" * 64)
+
+            prep = prepare_windows_dotnet_runtime(
+                extra_roots=[bundle_dir],
+                exe_path=fake_exe,
+                is_frozen=True,
+                platform_name="win32",
+            )
+            self.assertTrue(prep["config_ready"])
+            gen_cfg = Path(f"{fake_exe}.config")
+            self.assertTrue(gen_cfg.is_file())
+            self.assertIn('loadFromRemoteSources enabled="true"', gen_cfg.read_text(encoding="utf-8"))
+
+        # Verify prerequisite URL security & Inno Setup 6 auto-dependency installer script
+        self.assertTrue(is_trusted_microsoft_download_url("https://go.microsoft.com/fwlink/p/?LinkId=2124703"))
+        self.assertTrue(is_trusted_microsoft_download_url("https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/abc/MicrosoftEdgeWebview2Setup.exe"))
+        self.assertFalse(is_trusted_microsoft_download_url("http://go.microsoft.com/fwlink/p/?LinkId=2124703"))
+        self.assertFalse(is_trusted_microsoft_download_url("https://evil.example.com@microsoft.com/payload.exe"))
+        self.assertFalse(is_trusted_microsoft_download_url("https://evil-microsoft.com/payload.exe"))
+
+        prereq_state = check_windows_prerequisites()
+        self.assertIn("webview2", prereq_state)
+        self.assertIn("dotnet472", prereq_state)
+        self.assertIn("vcredist_x64", prereq_state)
+
+        iss_text = (win_root / "ATLauncher-Setup.iss").read_text(encoding="utf-8")
+        for expected in ("CreateDownloadPage", "IsWebView2Installed", "IsVCRedistX64Installed", "IsDotNet472OrNewerInstalled", "ATLauncher.exe.config"):
+            self.assertIn(expected, iss_text)
 
 
 if __name__ == "__main__":

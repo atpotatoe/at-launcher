@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds AT Launcher v0.1.0-alpha installer packages for Linux (.deb and .tar.gz) and Windows (.zip)
+# Builds AT Launcher installer packages for Linux (.deb and .tar.gz) and Windows (.zip)
 set -euo pipefail
 
 ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="0.1.0-alpha"
-DEB_VERSION="0.1.0~alpha-1"
+VERSION="$(PYTHONPATH="${ROOT_DIR}" python3 -c "from atlauncher_app import __version__; print(__version__)")"
+DEB_VERSION="${VERSION/-/\~}-1"
 OUT_DIR="${ROOT_DIR}/installers"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -123,6 +123,7 @@ cp -f \
   "${ROOT_DIR}/windows/ATLauncher-Silent.vbs" \
   "${ROOT_DIR}/windows/build_exe.bat" \
   "${ROOT_DIR}/windows/ATLauncher.spec" \
+  "${ROOT_DIR}/windows/ATLauncher.exe.config" \
   "${ROOT_DIR}/windows/ATLauncher-Setup.iss" \
   "${ROOT_DIR}/windows/requirements.txt" \
   "${ROOT_DIR}/windows/run_atlauncher.py" \

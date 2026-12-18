@@ -25,6 +25,8 @@ if errorlevel 1 (
     exit /b 1
 )
 
+copy /y "ATLauncher.exe.config" "dist\ATLauncher\ATLauncher.exe.config" >nul
+
 echo.
 echo [SUCCESS] Standalone executable built at: %~dp0dist\ATLauncher\ATLauncher.exe
 pause

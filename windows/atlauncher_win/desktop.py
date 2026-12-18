@@ -1,4 +1,4 @@
-"""Native Windows desktop window for AT Launcher (pywebview Edge WebView2 + Edge --app fallback + Win11 dark titlebar)."""
+"""Native Windows desktop window for AT Launcher (pywebview Edge WebView2 + Chromium --app fallback + Win11 dark titlebar)."""
 
 from __future__ import annotations
 
@@ -9,10 +9,130 @@ import tempfile
 import threading
 import webbrowser
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
 from urllib.parse import quote
 
+from .prereqs import ensure_windows_prerequisites
 from .server import ASSETS_ROOT, BackendContext, start_api_server, tk_file_dialog
+
+DOTNET_EXE_CONFIG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <runtime>
+    <loadFromRemoteSources enabled="true" />
+  </runtime>
+</configuration>
+"""
+
+_UNBLOCK_EXTENSIONS = {".dll", ".pyd", ".exe", ".config", ".json"}
+
+
+def _unblock_windows_file(path: Path, delete_file_w: Any = None) -> bool:
+    """Remove the NTFS `:Zone.Identifier` (Mark of the Web) stream from a single file if present."""
+    norm = os.path.normpath(str(path))
+    ads_candidates = [f"{norm}:Zone.Identifier"]
+    if len(norm) >= 240 and not norm.startswith("\\\\"):
+        ads_candidates.append(f"\\\\?\\{norm}:Zone.Identifier")
+
+    removed = False
+    for ads in ads_candidates:
+        if delete_file_w is not None:
+            try:
+                if delete_file_w(ads):
+                    removed = True
+                    break
+            except Exception:
+                pass
+        try:
+            os.unlink(ads)
+            removed = True
+            break
+        except OSError:
+            continue
+    return removed
+
+
+def prepare_windows_dotnet_runtime(
+    extra_roots: Optional[Iterable[Path]] = None,
+    *,
+    exe_path: Optional[Path] = None,
+    is_frozen: Optional[bool] = None,
+    platform_name: Optional[str] = None,
+) -> dict[str, Any]:
+    """
+    Prepare a PyInstaller-frozen or downloaded Windows bundle before `pythonnet` / `clr_loader` loads:
+    1. Ensures `<Executable>.exe.config` with `<loadFromRemoteSources enabled="true" />` sits next to the host `.exe`
+       so .NET Framework 4.x permits loading bundled `Python.Runtime.dll` even from Internet-flagged or remote folders.
+    2. Strips NTFS `:Zone.Identifier` (Mark of the Web) streams from bundled `.dll` / `.pyd` / `.exe` files extracted
+       by Windows File Explorer from downloaded `.zip` releases (requires no Administrator privileges).
+    """
+    plat = platform_name if platform_name is not None else sys.platform
+    frozen = bool(getattr(sys, "frozen", False)) if is_frozen is None else is_frozen
+    host_exe = exe_path if exe_path is not None else Path(sys.executable)
+
+    result: dict[str, Any] = {"config_path": None, "config_ready": False, "unblocked_count": 0}
+    if plat != "win32":
+        return result
+
+    if frozen and host_exe.suffix.lower() == ".exe":
+        cfg_path = Path(f"{host_exe}.config")
+        result["config_path"] = str(cfg_path)
+        if cfg_path.is_file():
+            result["config_ready"] = True
+        else:
+            try:
+                cfg_path.write_text(DOTNET_EXE_CONFIG_XML, encoding="utf-8")
+                result["config_ready"] = True
+            except OSError:
+                result["config_ready"] = False
+
+    roots: list[Path] = []
+    if frozen:
+        roots.append(host_exe.parent)
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            roots.append(Path(meipass))
+    if extra_roots:
+        roots.extend(extra_roots)
+
+    delete_file_w = None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = getattr(ctypes, "windll", None)
+        if kernel32 is not None:
+            fn = kernel32.kernel32.DeleteFileW
+            fn.argtypes = [wintypes.LPCWSTR]
+            fn.restype = wintypes.BOOL
+            delete_file_w = fn
+    except Exception:
+        delete_file_w = None
+
+    seen_dirs: set[str] = set()
+    unblocked = 0
+    for root in roots:
+        try:
+            resolved_root = root.resolve()
+        except OSError:
+            resolved_root = root
+        key = str(resolved_root).lower()
+        if key in seen_dirs or not resolved_root.is_dir():
+            continue
+        seen_dirs.add(key)
+
+        try:
+            for dirpath, _dirnames, filenames in os.walk(resolved_root):
+                base = Path(dirpath)
+                for fname in filenames:
+                    ext = os.path.splitext(fname)[1].lower()
+                    if ext in _UNBLOCK_EXTENSIONS:
+                        if _unblock_windows_file(base / fname, delete_file_w):
+                            unblocked += 1
+        except OSError:
+            continue
+
+    result["unblocked_count"] = unblocked
+    return result
 
 
 def _set_app_user_model_id() -> None:
@@ -56,26 +176,72 @@ def _apply_win11_dark_titlebar() -> None:
 
 
 def _find_edge_or_chrome_app_browser() -> Optional[Path]:
-    """Locate preinstalled Microsoft Edge (or Chrome) on Windows for zero-dependency frameless --app mode."""
+    """Locate preinstalled Microsoft Edge, Chrome, or Brave on Windows for frameless --app mode."""
     if sys.platform != "win32":
         return None
     pf86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
     pf = os.environ.get("ProgramFiles", r"C:\Program Files")
     local_app = os.environ.get("LOCALAPPDATA", "")
-    candidates = [
-        Path(pf86) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
-        Path(pf) / "Microsoft" / "Edge" / "Application" / "msedge.exe",
-        Path(pf) / "Google" / "Chrome" / "Application" / "chrome.exe",
-        Path(pf86) / "Google" / "Chrome" / "Application" / "chrome.exe",
-    ]
-    if local_app:
-        candidates.append(Path(local_app) / "Microsoft" / "Edge" / "Application" / "msedge.exe")
-        candidates.append(Path(local_app) / "Google" / "Chrome" / "Application" / "chrome.exe")
+    rel_paths = (
+        ("Microsoft", "Edge", "Application", "msedge.exe"),
+        ("Google", "Chrome", "Application", "chrome.exe"),
+        ("BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+    )
+    candidates: list[Path] = []
+    for base in (pf86, pf, local_app):
+        if not base:
+            continue
+        for rel in rel_paths:
+            candidates.append(Path(base).joinpath(*rel))
     return next((c for c in candidates if c.is_file()), None)
+
+
+def _run_browser_app_fallback(url: str) -> None:
+    """
+    Open AT Launcher in a standalone frameless Chromium `--app` window (or default browser) without
+    starting a second `serve_forever()` loop or leaving orphan background processes on close.
+    """
+    app_browser = _find_edge_or_chrome_app_browser()
+    if app_browser:
+        local_base = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir())
+        profile_dir = local_base / "ATLauncher" / "AppWindowProfile"
+        profile_dir.mkdir(parents=True, exist_ok=True)
+        proc = subprocess.Popen(
+            [
+                str(app_browser),
+                f"--app={url}",
+                "--window-size=1340,880",
+                f"--user-data-dir={profile_dir}",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-extensions",
+            ]
+        )
+        proc.wait()
+        return
+
+    webbrowser.open(url)
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        try:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(  # type: ignore[attr-defined]
+                None,
+                "AT Launcher is running in your default web browser.\n\n"
+                "Click OK when you finish using AT Launcher to shut down the local server cleanly.",
+                "AT Launcher — Browser Mode",
+                0x40,
+            )
+            return
+        except Exception:
+            pass
+    threading.Event().wait()
 
 
 def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0) -> int:
     _set_app_user_model_id()
+    prepare_windows_dotnet_runtime()
+    ensure_windows_prerequisites(interactive=True)
     window_ref: list[Any] = [None]
     dialog_lock = threading.Lock()
 
@@ -93,7 +259,7 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0)
                 label, pats = filter_spec.split("|", 1)
                 file_types = (
                     f"{label.split('(')[0].strip()} ({pats.strip().replace(' ', ';')})",
-                    "Todos los archivos (*.*)",
+                    "All files (*.*)",
                 )
             with dialog_lock:
                 if mode == "folder":
@@ -126,55 +292,39 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0)
     url = f"{base_url}/?{'&'.join(params)}" if params else base_url
 
     try:
-        import webview  # type: ignore[import-not-found]
-    except ImportError:
-        app_browser = _find_edge_or_chrome_app_browser()
         try:
-            if app_browser:
-                profile_dir = Path(tempfile.gettempdir()) / "ATLauncherEdgeApp"
-                profile_dir.mkdir(parents=True, exist_ok=True)
-                proc = subprocess.Popen(
-                    [
-                        str(app_browser),
-                        f"--app={url}",
-                        "--window-size=1340,880",
-                        f"--user-data-dir={profile_dir}",
-                        "--no-first-run",
-                        "--disable-extensions",
-                    ]
+            import webview  # type: ignore[import-not-found]
+        except ImportError:
+            _run_browser_app_fallback(url)
+            return 0
+
+        try:
+            window = webview.create_window(
+                "AT Launcher",
+                url,
+                width=1340,
+                height=880,
+                min_size=(980, 640),
+                background_color="#131313",
+                text_select=True,
+            )
+            window_ref[0] = window
+            window.events.shown += lambda: _apply_win11_dark_titlebar()
+
+            icon_path = ASSETS_ROOT / "at_launcher.ico"
+            try:
+                webview.start(
+                    gui="edgechromium" if sys.platform == "win32" else None,
+                    icon=str(icon_path) if icon_path.is_file() else None,
+                    private_mode=False,
                 )
-                proc.wait()
-            else:
-                webbrowser.open(url)
-                srv.serve_forever()
-        except KeyboardInterrupt:
-            pass
-        finally:
-            srv.shutdown()
-            srv.server_close()
-        return 0
-
-    window = webview.create_window(
-        "AT Launcher",
-        url,
-        width=1340,
-        height=880,
-        min_size=(980, 640),
-        background_color="#131313",
-        text_select=True,
-    )
-    window_ref[0] = window
-    window.events.shown += lambda: _apply_win11_dark_titlebar()
-
-    icon_path = ASSETS_ROOT / "at_launcher.ico"
-    try:
-        webview.start(
-            gui="edgechromium" if sys.platform == "win32" else None,
-            icon=str(icon_path) if icon_path.is_file() else None,
-            private_mode=False,
-        )
-    except TypeError:
-        webview.start()
+            except TypeError:
+                webview.start()
+        except Exception:
+            window_ref[0] = None
+            _run_browser_app_fallback(url)
+    except KeyboardInterrupt:
+        pass
     finally:
         srv.shutdown()
         srv.server_close()

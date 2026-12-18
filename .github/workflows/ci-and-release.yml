@@ -41,7 +41,7 @@ jobs:
           path: installers/*
 
   build-windows-exe:
-    name: Windows Standalone .exe & Test Suite
+    name: Windows Setup Wizard (.exe), Portable (.zip) & Test Suite
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,22 +63,42 @@ jobs:
           $env:PYTHONPATH = "$PWD"
           python -m unittest discover -s tests -v
 
-      - name: Compile Standalone ATLauncher.exe (PyInstaller)
+      - name: Compile Standalone ATLauncher.exe & Inno Setup Installer (.exe)
         working-directory: windows
         run: |
           pyinstaller --noconfirm --clean ATLauncher.spec
-          Copy-Item install_windows.bat, uninstall_windows.bat, README_WINDOWS.md -Destination dist\ATLauncher\
-          Compress-Archive -Path dist\ATLauncher -DestinationPath ..\ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip -Force
+          Copy-Item ATLauncher.exe.config, install_windows.bat, uninstall_windows.bat, README_WINDOWS.md -Destination dist\ATLauncher\ -Force
+          if (-not (Test-Path "dist\ATLauncher\ATLauncher.exe.config")) { throw "Missing ATLauncher.exe.config next to ATLauncher.exe" }
+          if (-not (Test-Path "dist\ATLauncher\_internal\pythonnet\runtime\Python.Runtime.dll")) { throw "Missing bundled Python.Runtime.dll" }
+          $ver = python -c "from atlauncher_win import __version__; print(__version__)"
+          Compress-Archive -Path dist\ATLauncher -DestinationPath "..\ATLauncher-v$ver-Windows-Portable-x64.zip" -Force
 
-      - name: Upload Standalone Windows .exe ZIP Artifact
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          if (-not $iscc) {
+            foreach ($candidate in @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")) {
+              if (Test-Path $candidate) { $iscc = $candidate; break }
+            }
+          }
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "ATLauncher-Setup.iss"
+          $setupExe = "..\installers\ATLauncher-Setup-v$ver-Windows-x64.exe"
+          if (-not (Test-Path $setupExe)) { throw "Inno Setup failed to produce $setupExe" }
+          Copy-Item $setupExe -Destination "..\ATLauncher-Setup-v$ver-Windows-x64.exe" -Force
+
+      - name: Upload Windows Setup .exe & Portable .zip Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ATLauncher-Windows-Portable-x64
-          path: ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip
+          name: ATLauncher-Windows-Setup-and-Portable-x64
+          path: |
+            ATLauncher-Setup-v*-Windows-x64.exe
+            ATLauncher-v*-Windows-Portable-x64.zip
 
-      - name: Attach Standalone Windows .exe to GitHub Release (on tag)
+      - name: Attach Windows Setup .exe & Portable .zip to GitHub Release (on tag)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload "${{ github.ref_name }}" ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip --clobber
+          gh release upload "${{ github.ref_name }}" ATLauncher-Setup-v*-Windows-x64.exe ATLauncher-v*-Windows-Portable-x64.zip --clobber

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/github-hero.svg" alt="AT Launcher v0.1.0-alpha" width="100%" />
+<img src="assets/github-hero.svg" alt="AT Launcher v0.1.1-alpha" width="100%" />
 
 <br />
 
@@ -9,7 +9,7 @@ Still in alpha, so expect a few rough edges and feel free to report any bugs!
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.1.0--alpha-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.1.1--alpha-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%2010%2F11-22c55e?style=flat-square&labelColor=1c1b1b)](#how-to-install)
 [![Profiles](https://img.shields.io/badge/profiles-r2modman%20(.r2z)-dbb8ff?style=flat-square&labelColor=1c1b1b)](#some-preview)
 [![Languages](https://img.shields.io/badge/languages-EN%20%7C%20ES%20%7C%20PT%20%7C%20FR%20%7C%20DE%20%7C%20JA-38bdf8?style=flat-square&labelColor=1c1b1b)](#highlights)
@@ -20,44 +20,40 @@ Still in alpha, so expect a few rough edges and feel free to report any bugs!
 ---
 
 > [!WARNING]
-> **AT Launcher is currently in alpha (`v0.1.0-alpha`).** Core modding, profile sharing, and Proton / Doorstop injection are ready for daily use, and opening an issue when something breaks helps a lot.
-
-> [!TIP]
-> Only download AT Launcher from the official [Releases](https://github.com/atpotatoe/at-launcher/releases) page of this repository. Avoid random third-party mirrors, and check `SHA256SUMS.txt` attached to each release if you want to verify file integrity.
+> **AT Launcher is currently in alpha (`v0.1.1-alpha`).** Core modding, profile sharing, and Proton / Doorstop injection are ready for daily use, and opening an issue when something breaks helps a lot.
 
 ---
 
 ## How to install
 
-### Method 1 — Prebuilt Release Packages (Recommended)
+### Method 1 — Prebuilt Release Installers (Recommended)
 
 1. Open the [latest release](https://github.com/atpotatoe/at-launcher/releases/latest) page.
 2. Download the installer that matches your operating system:
 
 | Build | Use it when |
 | :--- | :--- |
-| **`at-launcher_0.1.0-alpha_all.deb`** | You run **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin**. Installs native GTK window deps and desktop shortcuts automatically. |
-| **`ATLauncher-v0.1.0-alpha-Linux.tar.gz`** | You run **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS**. User-local install (`~/.local`), no root needed. |
-| **`ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip`** | You run **Windows 10 or 11 (64-bit)** and want a standalone `ATLauncher.exe` that runs out of the box without installing Python. |
-| **`ATLauncher-v0.1.0-alpha-Windows-Installer.zip`** | You run **Windows 10 or 11** with Python and want lightweight Start Menu / Desktop shortcuts plus `ror2mm://` 1-click browser links. |
+| **`ATLauncher-Setup-v0.1.1-alpha-Windows-x64.exe`** | **Windows 10 / 11 (Recommended).** Standard Windows Setup Wizard: checks and auto-installs missing Microsoft runtimes (WebView2, VC++ x64, .NET 4.8), creates Start Menu/Desktop shortcuts, registers `ror2mm://`, and adds a clean Windows Uninstaller. |
+| **`ATLauncher-v0.1.1-alpha-Windows-Portable-x64.zip`** | **Windows 10 / 11 Portable.** Extract anywhere and run `ATLauncher.exe` with no installation or Python required. |
+| **`at-launcher_0.1.1-alpha_all.deb`** | **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin.** Installs native GTK window dependencies and desktop shortcuts automatically. |
+| **`ATLauncher-v0.1.1-alpha-Linux.tar.gz`** | **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS.** User-local install (`~/.local`), no root needed. |
 
 3. Run the installer for your platform:
+   - **Windows 10 / 11 Setup Wizard (`.exe`)**
+     - Double-click **`ATLauncher-Setup-v0.1.1-alpha-Windows-x64.exe`** and follow the setup wizard (no Administrator password required for per-user install).
    - **Debian / Ubuntu (`.deb`)**
      ```bash
-     sudo apt install ./at-launcher_0.1.0-alpha_all.deb
+     sudo apt install ./at-launcher_0.1.1-alpha_all.deb
      ```
    - **Universal Linux (`.tar.gz`)**
      ```bash
-     tar -xzf ATLauncher-v0.1.0-alpha-Linux.tar.gz
-     cd ATLauncher-v0.1.0-alpha-Linux
+     tar -xzf ATLauncher-v0.1.1-alpha-Linux.tar.gz
+     cd ATLauncher-v0.1.1-alpha-Linux
      ./install_linux.sh
      ```
-   - **Windows 10 / 11 (`.zip`)**
-     - *Portable `.exe`*: Extract `ATLauncher-v0.1.0-alpha-Windows-Portable-x64.zip` anywhere and launch `ATLauncher.exe`.
-     - *Script installer*: Extract `ATLauncher-v0.1.0-alpha-Windows-Installer.zip` and double-click `install_windows.bat`.
 4. Open **AT Launcher**. Your installed Steam library is detected automatically, and you can add any standalone or portable local executable using **+ Add game**.
 
-Updating works the same way: install the new package over the old one and all of your mod profiles, `.cfg` settings, and custom covers stay untouched.
+Updating works the same way: run the new installer over the old one and all of your mod profiles, `.cfg` settings, and custom covers stay untouched.
 
 > [!NOTE]
 > AT Launcher requires no account and works offline once your mods are installed. On Linux, Native Steam, Snap Steam, and Flatpak Steam libraries are all supported automatically.
@@ -73,7 +69,7 @@ Updating works the same way: install the new package over the old one and all of
   ./install_linux.sh
   ```
 
-- **Windows 10 / 11** (PowerShell or CMD, Python 3.10+):
+- **Windows 10 / 11** (PowerShell or CMD — `install_windows.bat` auto-detects and installs WebView2, VC++ x64, and Python 3.12 via `winget` if missing):
   ```powershell
   git clone https://github.com/atpotatoe/at-launcher.git
   cd at-launcher\windows
