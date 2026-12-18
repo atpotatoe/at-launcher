@@ -608,6 +608,35 @@ class NexusInstallTests(unittest.TestCase):
         self.assertIn("Cool & Fast", report["errors"][0])
         self.assertIn(".7z", report["errors"][0])
 
+    def test_updates_are_found_without_opening_the_nexus_list(self) -> None:
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
+        self.web.file_updates[101] = [_replaced(1001, 1004)]
+        self.web.files[101].insert(0, _file(1004, "Cool Fast", "1.3.0", "MAIN", "CoolFast-1-3-0.zip", ts=NOW))
+        self.web.updated = [{"mod_id": 101, "latest_file_update": int(time.time()) + 60, "latest_mod_activity": NOW}]
+        # Installed Mods starts a background check (the page doesn't wait); its next load shows the update
+        self.assertEqual(self._updates(), {})
+        t = self.service.refresh_nexus_soon(self.game)
+        self.assertIsNotNone(t)
+        t.join(10)
+        self.assertEqual(self._updates(), {"nexus-101": "1.3.0"})
+        self.assertIsNone(self.service.refresh_nexus_soon(_Game("other", nexus_domain="")))  # No Nexus: nothing runs
+        # "Update all" looks at Nexus itself first
+        self.web.file_updates[101].append(_replaced(1004, 1006))
+        self.web.files[101].insert(0, _file(1006, "Cool Fast", "1.4.0", "MAIN", "CoolFast-1-4-0.zip", ts=NOW + 1))
+        self.web.updated[0]["latest_file_update"] = int(time.time()) + 120
+        self._premium(True)
+        self.assertEqual(self.service.update(self.game), 1)
+        self.assertEqual(self._mods()["nexus-101"].source_ref, "slimerancher2/101/1006")
+
+    def test_details_pick_a_variant_by_file_not_by_version(self) -> None:
+        self.web.files[101].append(_file(1005, "Cool Fast Lite", "1.2.0", "MAIN", "CoolFastLite.zip"))  # Same version
+        rows = self.service.detail(self.game, "nexus", "nexus-101")["versions"]
+        self.assertEqual([(r["install_id"], r["file_title"]) for r in rows],
+                         [("nexus-101-1001", "Cool Fast"), ("nexus-101-1005", "Cool Fast Lite")])
+        self._premium(True)
+        self.assertEqual(self.service.install(self.game, "nexus", "nexus-101-1005"), ["LavaGang-MelonLoader", "nexus-101"])
+        self.assertEqual(self._mods()["nexus-101"].source_ref, "slimerancher2/101/1005")  # The Lite file, as picked
+
     def test_premium_update_button_in_the_list_updates_the_installed_entry(self) -> None:
         self._premium(True)
         self.assertEqual(self.service.install(self.game, "nexus", "nexus-101"), ["LavaGang-MelonLoader", "nexus-101"])

@@ -1393,6 +1393,7 @@
       const d = await apiGet(`/api/mods/online/detail?game=${encodeURIComponent(game.slug)}&source=${encodeURIComponent(source)}&full_name=${encodeURIComponent(fullName)}`);
       title.textContent = d.owner ? `${d.name} — por ${d.owner}` : d.name;
       const latestDeps = (d.versions[0]?.dependencies || []);
+      const viaSite = Boolean(source === 'nexus' && state.onlineExtras && state.onlineExtras.download_via_site && d.package_url);
       body.innerHTML = `
         <div class="flex items-start gap-gutter-md">
           <div class="w-14 h-14 rounded bg-dark-surface-container-high border border-dark-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
@@ -1415,12 +1416,13 @@
             ${d.versions.map((v) => `
               <div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
                 <div class="flex flex-col">
+                  ${v.file_title ? `<span class="font-body text-body-md text-dark-on-surface">${escapeHtml(v.file_title)}</span>` : ''}
                   <span class="font-mono text-mono-sm text-dark-on-surface">v${escapeHtml(v.version_number)} <span class="text-dark-on-surface-variant">(${escapeHtml(v.file_size_label)})</span></span>
                   ${(v.date_created || v.downloads) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant">${escapeHtml(v.date_created)}${v.downloads ? ` • ↓ ${formatNumber(v.downloads)}` : ''}</span>` : ''}
                 </div>
-                <button type="button" data-ver-install="${escapeHtml(v.version_number)}"
+                <button type="button" data-ver-install="${escapeHtml(v.version_number)}" data-ver-id="${escapeHtml(v.install_id || '')}"
                   class="mod-ver-install-btn px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">
-                  Instalar
+                  ${escapeHtml(viaSite ? t('Abrir en Nexus') : t('Instalar'))}
                 </button>
               </div>`).join('')}
           </div>
@@ -1433,7 +1435,15 @@
       body.querySelectorAll('.mod-ver-install-btn').forEach((b) => {
         b.addEventListener('click', async () => {
           modal.setAttribute('hidden', '');
-          await installThunderstorePackage(d.full_name, b.getAttribute('data-ver-install'));
+          if (viaSite) {
+            apiPost('/api/open-path', { target: `${d.package_url}?tab=files` }).catch(() => {});
+            showToast(t('Pulsa "Mod Manager Download" en Nexus Mods; AT Launcher instalará el mod.'));
+            return;
+          }
+          // Nexus rows name their file (variants share version numbers); other sources pick by version
+          const id = b.getAttribute('data-ver-id');
+          if (id && id !== d.full_name) await installThunderstorePackage(id, '');
+          else await installThunderstorePackage(d.full_name, b.getAttribute('data-ver-install'));
         });
       });
     } catch (err) {

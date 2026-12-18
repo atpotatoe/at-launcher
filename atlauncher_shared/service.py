@@ -8,6 +8,7 @@ The apps pass in their own storage and installer; only these methods are used (b
 
 from __future__ import annotations
 
+import threading
 import zipfile
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -65,6 +66,8 @@ class OnlineModsService:
         self.sources = sources
         self._progress = set_progress or (lambda active, msg: None)
         self._game_dir_fn = game_dir_fn  # The app's launcher.resolve_game_dir (folder override, detected install, exe)
+        self._bg_lock = threading.Lock()
+        self._bg_refreshing: set[str] = set()
 
     # ---- helpers ----
     def game_arch(self, game: Any) -> str:
@@ -200,6 +203,9 @@ class OnlineModsService:
             "versions": [
                 {
                     "version_number": v.version,
+                    # What to install for this row: Nexus files by id (a mod's variants often share a version)
+                    "install_id": self._version_install_id(source_id, pkg, v),
+                    "file_title": (v.description or "").split(" — ", 1)[0].strip() if source_id == "nexus" else "",
                     "description": v.description or pkg.description,
                     "downloads": 0,
                     "date_created": (v.date or "")[:10],
@@ -209,6 +215,14 @@ class OnlineModsService:
                 for v in pkg.versions[:20]
             ],
         }
+
+    @staticmethod
+    def _version_install_id(source_id: str, pkg: RemotePackage, v: RemoteVersion) -> str:
+        if source_id == "nexus":
+            _, mod_id, file_id = nexus_parse_ref(v.ref)
+            if mod_id and file_id:
+                return nexus_package_id(mod_id, file_id)
+        return pkg.id
 
     # ---- install / update ----
     def _install_one(self, game: Any, profile: str, src: ModSource, pkg: RemotePackage, ver: RemoteVersion) -> None:
@@ -530,6 +544,32 @@ class OnlineModsService:
             out[key] = nexus_files_page(domain, nexus_parse_package_id(key)[0])
         return out
 
+    def refresh_nexus_soon(self, game: Any) -> Optional[threading.Thread]:
+        """Look for new files of the game's installed Nexus mods in the background (at most every 6 hours per
+        game; nothing at all without installed Nexus mods), so Installed Mods shows their updates without
+        waiting on Nexus. Returns the thread, or None when there's nothing to do or one is already running."""
+        src = self.sources.get("nexus")
+        domain = self.game_key(game, "nexus")
+        if src is None or not domain or "nexus" not in getattr(game, "online_sources", []):
+            return None
+        with self._bg_lock:
+            if game.slug in self._bg_refreshing:
+                return None
+            self._bg_refreshing.add(game.slug)
+
+        def run() -> None:
+            try:
+                self._refresh_nexus_installed(game, src, domain, False)
+            except Exception:
+                pass  # Disk or network trouble: Installed Mods just shows what it knew
+            finally:
+                with self._bg_lock:
+                    self._bg_refreshing.discard(game.slug)
+
+        t = threading.Thread(target=run, daemon=True, name=f"nexus-updates-{game.slug}")
+        t.start()
+        return t
+
     def _refresh_nexus_installed(self, game: Any, src: ModSource, key: str, force: bool) -> None:
         """Look for new files of this game's installed Nexus mods (cheap: one call, then only changed mods)."""
         refresh = getattr(src, "refresh_installed", None)
@@ -575,11 +615,14 @@ class OnlineModsService:
         report = report if report is not None else {}
         report.setdefault("errors", [])
         report.setdefault("via_site", [])
+        nexus = self.sources.get("nexus")
+        if nexus is not None and "nexus" in getattr(game, "online_sources", []):
+            # Asked for by the user: look at Nexus now (one call, plus two per mod that changed)
+            self._refresh_nexus_installed(game, nexus, self.game_key(game, "nexus"), True)
         profile = self.storage.get_active_profile(game.slug)
         mods = self.storage.load_installed_mods(game.slug, profile)
         avail = self.available_updates(game, mods)
         nexus_upd = self._nexus_updates(game, mods)
-        nexus = self.sources.get("nexus")
         wanted = {t.lower() for t in targets} if targets else set(avail)
         count = 0
         for m in mods:

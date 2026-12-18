@@ -669,6 +669,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     return
                 prof = self.ctx.storage.get_active_profile(game.slug)
                 mods = self.ctx.storage.load_installed_mods(game.slug, prof)
+                self.ctx.online.refresh_nexus_soon(game)  # New Nexus files show up on the next load
 
                 updates_map: dict[str, str] = {}
                 if game.has_thunderstore and self.ctx.ts_client.get_cached_package_count(game) is not None:
