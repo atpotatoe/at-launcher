@@ -9,6 +9,7 @@ Before a modded launch the whole tree is deployed into `<Game>_Data/Managed/` wi
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -16,6 +17,27 @@ from .base import METADATA_FILES, ModLoader, find_unity_data_dir, safe_folder_na
 
 HK_API_PACKAGE_ID = "ModdingAPI"
 PROFILE_ROOT = "hkapi"
+
+
+# Version strings ("1.5.12620", "1.5.78.11833") are stored as UTF-16 in Assembly-CSharp.dll
+_UTF16_VERSION_RE = re.compile(rb"1\x00\.\x00(?:\d\x00){1,6}(?:\.\x00(?:\d\x00){1,6}){1,2}")
+
+
+def assembly_game_version(path: Path) -> Optional[str]:
+    """Hollow Knight version an Assembly-CSharp.dll belongs to (the game's own, or the one a Modding API
+    build targets): the highest version string in it; older ones are save-format constants."""
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None
+    found = {m.group(0).decode("utf-16-le") for m in _UTF16_VERSION_RE.finditer(data)}
+    if not found:
+        return None
+    return max(found, key=lambda v: tuple(int(x) for x in v.split(".")))
+
+
+def _same_release(a: str, b: str) -> bool:
+    return a.split(".")[:3] == b.split(".")[:3]
 
 
 def is_modded_assembly(path: Path) -> bool:
@@ -76,7 +98,9 @@ class HKModdingApiLoader(ModLoader):
         data_dir = find_unity_data_dir(game_dir)
         return [f"{data_dir.name}/Managed/Mods"] if data_dir else []
 
-    def check_game_dir(self, game_dir: Path, deployed: dict[str, dict]) -> Optional[str]:
+    def check_game_dir(
+        self, game_dir: Path, deployed: dict[str, dict], profile_dir: Optional[Path] = None
+    ) -> Optional[str]:
         data_dir = find_unity_data_dir(game_dir)
         if data_dir is None:
             return f"No se encontró la carpeta *_Data/Managed del juego en {game_dir}."
@@ -95,6 +119,16 @@ class HKModdingApiLoader(ModLoader):
                 "Vuelve el juego a Vanilla en ese gestor, o usa 'Verificar integridad de los archivos' en Steam, "
                 "y luego inicia con mods desde AT Launcher para que pueda guardar una copia del juego original."
             )
+        if profile_dir is not None:
+            api_target = assembly_game_version(profile_dir / self._managed() / "Assembly-CSharp.dll")
+            game_version = assembly_game_version(asm)
+            if api_target and game_version and not _same_release(api_target, game_version):
+                return (
+                    f"La Modding API del perfil es para Hollow Knight {api_target}, pero tu juego es la versión "
+                    f"{game_version}, y con ella el juego se cerraría al iniciar. En Steam: Propiedades → "
+                    f"Versiones del juego y betas → elige la versión {api_target}, o espera a que salga una "
+                    "Modding API para tu versión. 'Iniciar Vanilla' sigue funcionando."
+                )
         return None
 
     def deploy_files(self, profile_dir: Path, game_dir: Path) -> dict[str, Path]:

@@ -21,6 +21,7 @@ Safety rules:
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -46,6 +47,25 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _move_file(src: Path, dest: Path) -> None:
+    """Move `src` onto `dest` (replacing it), also across filesystems: backups and game libraries are often
+    on different drives. The copy is verified before the source is deleted; `dest` is replaced atomically."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(src, dest)
+        return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+    tmp = dest.with_name(dest.name + ".atl-tmp")
+    shutil.copy2(src, tmp, follow_symlinks=False)
+    if not tmp.is_symlink() and _sha256(tmp) != _sha256(src):
+        tmp.unlink()
+        raise DeployError(f"La copia de {src.name} no coincide con el original; no se movió.")
+    os.replace(tmp, dest)
+    src.unlink()
 
 
 def _norm_rel(rel: str) -> str:
@@ -77,6 +97,9 @@ def find_processes_using_dir(game_dir: Path) -> list[int]:
     except OSError:
         return []
     wine_root = "Z:" + root.replace("/", "\\")
+    # Proton maps each Steam library to its own drive letter (e.g. S:\\steamapps\\common\\<Game>)
+    marker = "/steamapps/common/"
+    steam_tail = (":\\" + root[root.lower().index(marker) + 1 :].replace("/", "\\")).lower() if marker in root.lower() else ""
     hits: list[int] = []
     me = os.getpid()
     for entry in Path("/proc").iterdir():
@@ -90,7 +113,13 @@ def find_processes_using_dir(game_dir: Path) -> list[int]:
             cmd = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
         except OSError:
             cmd = ""
-        if exe.startswith(root + "/") or (root + "/") in cmd or wine_root.lower() + "\\" in cmd.lower():
+        low_cmd = cmd.lower()
+        if (
+            exe.startswith(root + "/")
+            or (root + "/") in cmd
+            or wine_root.lower() + "\\" in low_cmd
+            or (steam_tail and steam_tail + "\\" in low_cmd)
+        ):
             hits.append(int(entry.name))
     return hits
 
@@ -170,9 +199,7 @@ class GameDirDeployer:
                     continue
                 data["stashed"][rel] = {"sha256": _sha256(f) if f.is_file() else ""}
                 self._save_manifest(data)
-                dest = self._stash_path(rel)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(f, dest)
+                _move_file(f, self._stash_path(rel))
                 result.stashed.append(rel)
 
     def _unstash_all(self, data: dict, result: DeployResult) -> None:
@@ -183,8 +210,7 @@ class GameDirDeployer:
                 if target.exists():
                     result.kept_game_files.append(rel)  # Something new took its place; the old file stays in the backup folder
                 else:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(src, target)
+                    _move_file(src, target)
                     result.restored.append(rel)
             del data["stashed"][rel]
             self._save_manifest(data)
@@ -231,14 +257,14 @@ class GameDirDeployer:
         if current is not None and current != entry.get("sha256"):
             # Not our file any more (game update / verify, or an interrupted deploy): leave it in place.
             result.kept_game_files.append(rel)
-        else:
+        elif backup is not None and backup.is_file():
+            _move_file(backup, target)  # Replaces our file (if still there) with the original
             if current is not None:
-                target.unlink()
                 result.removed.append(rel)
-            if backup is not None and backup.is_file():
-                target.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(backup, target)
-                result.restored.append(rel)
+            result.restored.append(rel)
+        elif current is not None:
+            target.unlink()
+            result.removed.append(rel)
         if backup is not None and backup.exists():
             backup.unlink()
         del data["files"][rel]

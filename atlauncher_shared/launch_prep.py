@@ -77,7 +77,7 @@ def prepare_in_folder_loader(
 
     deployer = GameDirDeployer(game_dir, backup_root, is_game_running=is_game_running)
     try:
-        reason = loader.check_game_dir(game_dir, deployer.load_manifest()["files"])
+        reason = loader.check_game_dir(game_dir, deployer.load_manifest()["files"], profile_dir)
         if reason:
             return reason
         files = loader.deploy_files(profile_dir, game_dir)

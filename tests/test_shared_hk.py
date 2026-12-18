@@ -356,6 +356,51 @@ class HKInstallAndDeployTests(unittest.TestCase):
         self.assertIsNone(self._deploy())
         self.assertIsNone(self._deploy())
 
+    def test_refuses_api_built_for_another_game_version(self) -> None:
+        self.service.install(self.game, "hk_modlinks", "Satchel")
+        managed = self.game_dir / "hollow_knight_Data" / "Managed"
+        api_asm = self.pdir / "hkapi" / "Managed" / "Assembly-CSharp.dll"
+        # Like the .NET user-string heap: a length byte, the UTF-16 text, a terminal byte
+        utf16 = lambda v: bytes([len(v) * 2 + 1]) + v.encode("utf-16-le") + b"\x00"  # noqa: E731
+        api_asm.write_bytes(API_ASM + utf16("1.4.0.0") + utf16("1.5.78.11833"))
+
+        # Current Steam build (Unity 6): the v77 API would crash it, so nothing is deployed
+        (managed / "Assembly-CSharp.dll").write_bytes(VANILLA_ASM + utf16("1.3.0.2") + utf16("1.5.12566") + utf16("1.5.12620"))
+        before = self._snapshot()
+        err = self._deploy()
+        self.assertIn("1.5.78.11833", err)
+        self.assertIn("1.5.12620", err)
+        self.assertEqual(self._snapshot(), before)
+        self.assertFalse((self.game_dir / LOADER_DEPLOY_MANIFEST).exists())
+
+        # The 1.5.78 branch matches
+        (managed / "Assembly-CSharp.dll").write_bytes(VANILLA_ASM + utf16("1.5.78.11833"))
+        self.assertIsNone(self._deploy())
+
+    def test_restore_works_when_backups_are_on_another_drive(self) -> None:
+        import errno
+        from unittest import mock
+
+        import atlauncher_shared.deploy as deploy_mod
+
+        real_replace = os.replace
+        game_root = str(self.game_dir)
+
+        def cross_device_replace(src, dst):
+            # Same-folder replaces work; moving between the backup folder and the game folder does not
+            if (str(src).startswith(game_root)) != (str(dst).startswith(game_root)):
+                raise OSError(errno.EXDEV, "Invalid cross-device link")
+            return real_replace(src, dst)
+
+        before = self._snapshot()
+        self.service.install(self.game, "hk_modlinks", "Custom Knight")
+        with mock.patch.object(deploy_mod.os, "replace", side_effect=cross_device_replace):
+            self.assertIsNone(self._deploy())
+            self.assertFalse((self.game_dir / "hollow_knight_Data" / "Managed" / "Mods" / "Foreign" / "Foreign.dll").exists())
+            self.assertIsNone(restore_game_dir(self.game_dir, self.backup_root, is_game_running=lambda d: []))
+        self.assertEqual(self._snapshot(), before)
+        self.assertFalse(self.backup_root.exists())
+
     @unittest.skipUnless(os.name == "posix", "launches a shell script")
     def test_linux_launcher_deploys_for_modded_and_restores_for_vanilla(self) -> None:
         from atlauncher_app.core.launcher import GameLauncher

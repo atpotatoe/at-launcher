@@ -77,8 +77,11 @@ class ModLoader:
         """Game-relative folders that must hold only the profile's files while deployed."""
         return []
 
-    def check_game_dir(self, game_dir: Path, deployed: dict[str, dict]) -> Optional[str]:
-        """Reason not to deploy into this game folder (e.g. another mod manager already modified it), or None.
+    def check_game_dir(
+        self, game_dir: Path, deployed: dict[str, dict], profile_dir: Optional[Path] = None
+    ) -> Optional[str]:
+        """Reason not to deploy into this game folder (another mod manager modified it, the profile's loader
+        is for another game version...), or None.
 
         `deployed` is the deploy manifest's `files` map (game-relative path -> {"sha256": ...}).
         """
