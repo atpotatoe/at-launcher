@@ -1040,7 +1040,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         if not artwork_appid and matched and matched.artwork_appid:
                             artwork_appid = matched.artwork_appid
 
-                        base_slug = ts_slug or slugify(name)
+                        # A built-in match keeps its own slug (its Thunderstore slug can differ, e.g. Dyson Sphere Program)
+                        if matched and ts_slug == matched.thunderstore_slug:
+                            base_slug = matched.slug
+                        else:
+                            base_slug = ts_slug or slugify(name)
                         existing_installed_steam = any(
                             g.slug == base_slug and g.origin == "steam" and g.is_installed
                             for g in self.ctx.games
@@ -1103,7 +1107,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             self._send_json({"error": "Ingresa el nombre o el slug de Thunderstore."}, 400)
                             return
                         matched = match_builtin_game(name=name, ts_slug=ts_slug, appid=steam_appid)
-                        final_slug = (ts_slug or (matched.slug if matched else slugify(name))).lower()
+                        # A built-in match keeps its own slug (its Thunderstore slug can differ, e.g. Dyson Sphere Program)
+                        if matched and (not ts_slug or ts_slug == matched.thunderstore_slug):
+                            final_slug = matched.slug
+                        else:
+                            final_slug = (ts_slug or slugify(name)).lower()
                         if not name:
                             name = matched.name if matched else final_slug
 
@@ -1114,7 +1122,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             entry = {
                                 "slug": final_slug,
                                 "name": name,
-                                "thunderstore_slug": ts_slug or final_slug,
+                                "thunderstore_slug": ts_slug or (matched.thunderstore_slug if matched else final_slug),
                                 "steam_appid": steam_appid or (matched.steam_appid if matched else None),
                                 "artwork_appid": artwork_appid or steam_appid or (matched.artwork_appid if matched else None),
                                 "exe_names": [exe_name] if exe_name else (matched.exe_names if matched else []),

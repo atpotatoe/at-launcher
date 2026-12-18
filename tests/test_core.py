@@ -22,6 +22,29 @@ from atlauncher_app.server import BackendContext, start_api_server
 
 
 class ATLauncherTests(unittest.TestCase):
+    def test_builtin_thunderstore_slugs_and_saved_settings_migration(self) -> None:
+        from atlauncher_app.games_catalog import build_custom_game_def, match_builtin_game
+
+        # Hollow Knight has no Thunderstore community; Dyson Sphere Program's community is dyson-sphere-program
+        hk = match_builtin_game(name="Hollow Knight")
+        assert hk is not None
+        self.assertEqual(hk.slug, "hollow-knight")
+        self.assertFalse(hk.has_thunderstore)
+        dsp = match_builtin_game(ts_slug="dyson-sphere-program")
+        assert dsp is not None
+        self.assertEqual(dsp.slug, "dysonsphereprogram")  # internal id kept so existing profiles still work
+        self.assertIn("/c/dyson-sphere-program/", dsp.api_url())
+        self.assertEqual(match_builtin_game(ts_slug="dysonsphereprogram").slug, "dysonsphereprogram")
+
+        # Settings saved by earlier releases are corrected on load
+        old_hk = build_custom_game_def({"slug": "hollow-knight", "name": "HK", "thunderstore_slug": "hollow-knight"})
+        old_hk_no_key = build_custom_game_def({"slug": "hollow-knight", "name": "HK"})
+        old_dsp = build_custom_game_def({"slug": "dysonsphereprogram", "name": "DSP"})
+        self.assertEqual(old_hk.thunderstore_slug, "")
+        self.assertEqual(old_hk_no_key.thunderstore_slug, "")
+        self.assertEqual(old_dsp.thunderstore_slug, "dyson-sphere-program")
+        self.assertEqual(build_custom_game_def({"slug": "ultrakill", "name": "U"}).thunderstore_slug, "ultrakill")
+
     def test_system_and_steam_librarycache_artwork_extraction(self) -> None:
         self.assertEqual(slugify("A.B.C.D."), "abcd")
         self.assertEqual(slugify("Lethal Company"), "lethal-company")

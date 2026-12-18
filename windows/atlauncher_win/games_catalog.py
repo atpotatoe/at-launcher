@@ -13,7 +13,7 @@ from .models import GameDef
 BUILTIN_GAMES: list[GameDef] = [
     GameDef(
         slug="hollow-knight",
-        thunderstore_slug="hollow-knight",
+        thunderstore_slug="",  # No Thunderstore community (modded via the HK Modding API)
         name="Hollow Knight",
         steam_appid="367520",
         artwork_appid="367520",
@@ -145,7 +145,7 @@ BUILTIN_GAMES: list[GameDef] = [
     ),
     GameDef(
         slug="dysonsphereprogram",
-        thunderstore_slug="dysonsphereprogram",
+        thunderstore_slug="dyson-sphere-program",
         name="Dyson Sphere Program",
         steam_appid="1366540",
         artwork_appid="1366540",
@@ -230,6 +230,14 @@ BUILTIN_GAMES: list[GameDef] = [
 ]
 
 
+# Thunderstore slugs that were wrong in earlier releases -> the correct one ("" = no community).
+# Applied to saved custom games so old settings stop pointing at a community that does not exist.
+RENAMED_TS_SLUGS: dict[str, str] = {
+    "hollow-knight": "",
+    "dysonsphereprogram": "dyson-sphere-program",
+}
+
+
 def slugify(value: str) -> str:
     collapsed = re.sub(
         r"\b(?:[A-Za-z]\.){2,}[A-Za-z]?\.?",
@@ -252,7 +260,7 @@ def match_builtin_game(
     clean_appid = appid.strip()
 
     for g in BUILTIN_GAMES:
-        if clean_slug and g.slug == clean_slug:
+        if clean_slug and (g.slug == clean_slug or g.thunderstore_slug == clean_slug):
             return copy.deepcopy(g)
         if clean_appid and g.steam_appid == clean_appid:
             return copy.deepcopy(g)
@@ -277,6 +285,7 @@ def build_custom_game_def(entry: dict[str, Any]) -> Optional[GameDef]:
     ts_slug = str(entry.get("thunderstore_slug", "")).strip().lower()
     if "thunderstore_slug" not in entry and not is_local:
         ts_slug = slug
+    ts_slug = RENAMED_TS_SLUGS.get(ts_slug, ts_slug)
 
     steam_appid = str(entry.get("steam_appid") or "").strip() or None
     artwork_appid = str(entry.get("artwork_appid") or steam_appid or "").strip() or None

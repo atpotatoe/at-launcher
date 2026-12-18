@@ -1156,7 +1156,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         if not artwork_appid and matched and matched.artwork_appid:
             artwork_appid = matched.artwork_appid
 
-        base_slug = ts_slug or slugify(name)
+        # A built-in match keeps its own slug (its Thunderstore slug can differ, e.g. Dyson Sphere Program)
+        if matched and ts_slug == matched.thunderstore_slug:
+            base_slug = matched.slug
+        else:
+            base_slug = ts_slug or slugify(name)
         if is_local:
             taken_by_steam = any(g.slug == base_slug and g.origin == "steam" and g.is_installed for g in ctx.games)
             final_slug = f"{base_slug}-local" if taken_by_steam else base_slug
