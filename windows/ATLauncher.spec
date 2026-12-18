@@ -6,6 +6,9 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all
 
 ROOT = Path(SPECPATH)
+# atlauncher_shared sits next to atlauncher_win in the release zip, and at the repo root
+# (one level up) in a source checkout.
+SHARED_PARENT = ROOT if (ROOT / "atlauncher_shared").is_dir() else ROOT.parent
 
 extra_datas = [
     (str(ROOT / "atlauncher_win" / "web"), "atlauncher_win/web"),
@@ -24,6 +27,14 @@ extra_hiddenimports = [
     "PIL",
     "requests",
 ]
+try:
+    import sys as _sys
+    if str(SHARED_PARENT) not in _sys.path:
+        _sys.path.insert(0, str(SHARED_PARENT))
+    from PyInstaller.utils.hooks import collect_submodules
+    extra_hiddenimports.extend(collect_submodules("atlauncher_shared"))
+except Exception:
+    extra_hiddenimports.append("atlauncher_shared")
 
 for pkg_name in ("webview", "pythonnet", "clr_loader"):
     try:
@@ -36,7 +47,7 @@ for pkg_name in ("webview", "pythonnet", "clr_loader"):
 
 a = Analysis(
     [str(ROOT / "run_atlauncher.py")],
-    pathex=[str(ROOT)],
+    pathex=[str(ROOT), str(SHARED_PARENT)],
     binaries=extra_binaries,
     datas=extra_datas,
     hiddenimports=list(dict.fromkeys(extra_hiddenimports)),

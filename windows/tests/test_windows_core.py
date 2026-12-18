@@ -22,6 +22,12 @@ from atlauncher_win.server import BackendContext, start_api_server
 
 
 class ATLauncherWindowsTests(unittest.TestCase):
+    def test_shared_package_importable_from_windows_app(self) -> None:
+        import atlauncher_win  # noqa: F401  (puts the repo root on sys.path in a source checkout)
+        import atlauncher_shared
+
+        self.assertGreaterEqual(atlauncher_shared.SHARED_API_VERSION, 1)
+
     def test_builtin_thunderstore_slugs_and_saved_settings_migration(self) -> None:
         from atlauncher_win.games_catalog import build_custom_game_def, match_builtin_game
 

@@ -25,7 +25,7 @@ mkdir -p "${DEB_ROOT}/usr/bin"
 mkdir -p "${DEB_ROOT}/usr/share/applications"
 mkdir -p "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps"
 
-cp -a "${ROOT_DIR}/atlauncher_app" "${DEB_ROOT}/opt/at-launcher/"
+cp -a "${ROOT_DIR}/atlauncher_app" "${ROOT_DIR}/atlauncher_shared" "${DEB_ROOT}/opt/at-launcher/"
 find "${DEB_ROOT}/opt/at-launcher" -name "__pycache__" -type d -exec rm -rf {} +
 mkdir -p "${DEB_ROOT}/opt/at-launcher/assets"
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${DEB_ROOT}/opt/at-launcher/assets/"
@@ -92,7 +92,7 @@ dpkg-deb --root-owner-group --build "${DEB_ROOT}" "${OUT_DIR}/at-launcher_${VERS
 echo "[2/3] Building universal Linux tarball: ATLauncher-v${VERSION}-Linux.tar.gz..."
 LIN_STAGE="${WORK_DIR}/ATLauncher-v${VERSION}-Linux"
 mkdir -p "${LIN_STAGE}/assets"
-cp -a "${ROOT_DIR}/atlauncher_app" "${LIN_STAGE}/"
+cp -a "${ROOT_DIR}/atlauncher_app" "${ROOT_DIR}/atlauncher_shared" "${LIN_STAGE}/"
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${LIN_STAGE}/assets/"
 find "${LIN_STAGE}" -name "__pycache__" -type d -exec rm -rf {} +
 cp -f \
@@ -114,7 +114,7 @@ tar -C "${WORK_DIR}" -czf "${OUT_DIR}/ATLauncher-v${VERSION}-Linux.tar.gz" "ATLa
 echo "[3/3] Building Windows installer archive: ATLauncher-v${VERSION}-Windows-Installer.zip..."
 WIN_STAGE="${WORK_DIR}/ATLauncher-v${VERSION}-Windows"
 mkdir -p "${WIN_STAGE}"
-cp -a "${ROOT_DIR}/windows/atlauncher_win" "${ROOT_DIR}/windows/assets" "${WIN_STAGE}/"
+cp -a "${ROOT_DIR}/windows/atlauncher_win" "${ROOT_DIR}/atlauncher_shared" "${ROOT_DIR}/windows/assets" "${WIN_STAGE}/"
 find "${WIN_STAGE}" -name "__pycache__" -type d -exec rm -rf {} +
 cp -f \
   "${ROOT_DIR}/windows/install_windows.bat" \
