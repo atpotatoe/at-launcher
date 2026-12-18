@@ -413,6 +413,65 @@ class LinuxLauncherMelonLoaderTests(unittest.TestCase):
         self.assertEqual((self.game_dir / "version.dll").read_bytes(), original_proxy)
         self.assertFalse((self.game_dir / LOADER_DEPLOY_MANIFEST).exists())
 
+    def test_proton_prefix_loads_the_proxy_native_first(self) -> None:
+        from atlauncher_app.core.launcher import GameLauncher
+        from atlauncher_app.core.proton_reg import get_dll_override
+        from atlauncher_app.models import GameDef
+
+        compat = self.tmp / "compatdata" / "1657630"
+        (compat / "pfx").mkdir(parents=True)
+        (compat / "pfx" / "user.reg").write_text("WINE REGISTRY Version 2\n\n[Software\\\\Wine\\\\DllOverrides] 1\n", encoding="utf-8")
+        game = GameDef(slug="slime-rancher-2", name="Slime Rancher 2", steam_appid="1657630", mod_loader="melonloader", exe_names=["Slime.exe"])
+        game.detected_install_dir = str(self.game_dir)
+        game.detected_compatdata_dir = str(compat)
+        self.storage.create_profile(game.slug, "Default")
+        zpath = self.tmp / "ml.zip"
+        zpath.write_bytes(RELEASES["x64"])
+        self.installer._install_zip_into_profile(
+            game_slug=game.slug, profile_name="Default", zip_path=zpath, full_name=ML_PACKAGE_ID, name="MelonLoader",
+            author="LavaGang", version="0.7.3", loader_id="melonloader", source="melonloader",
+        )
+        launcher = GameLauncher(self.system, self.storage)
+        res = launcher.launch(game, "Default", modded=True)
+        self.assertTrue(res.ok, res.message)
+        res.process.wait(timeout=10)
+        self.assertEqual(get_dll_override(compat, "version"), "native,builtin")
+        self.assertIsNone(get_dll_override(compat, "winhttp"))  # BepInEx's proxy is not needed here
+        launcher.launch(game, "Default", modded=False).process.wait(timeout=10)
+
+    def test_direct_wine_launch_sets_the_override_and_base_dir(self) -> None:
+        from atlauncher_app.core.launcher import GameLauncher
+        from atlauncher_app.models import GameDef
+
+        record = self.tmp / "wine-call.json"
+        fake_wine = self.tmp / "fake-wine"
+        fake_wine.write_text(
+            "#!/usr/bin/env python3\nimport json, os, sys\n"
+            f"json.dump({{'args': sys.argv[1:], 'overrides': os.environ.get('WINEDLLOVERRIDES', '')}}, open({str(record)!r}, 'w'))\n",
+            encoding="utf-8",
+        )
+        fake_wine.chmod(0o755)
+        self.system.wine_executable = str(fake_wine)
+        game = GameDef(slug="sr2-local", name="SR2 local", mod_loader="melonloader", exe_path=str(self.game_dir / "Slime.exe"),
+                       origin="local", is_custom=True, is_local_only=True, runner="wine")
+        game.detected_install_dir = str(self.game_dir)
+        self.storage.create_profile(game.slug, "Default")
+        zpath = self.tmp / "ml.zip"
+        zpath.write_bytes(RELEASES["x64"])
+        self.installer._install_zip_into_profile(
+            game_slug=game.slug, profile_name="Default", zip_path=zpath, full_name=ML_PACKAGE_ID, name="MelonLoader",
+            author="LavaGang", version="0.7.3", loader_id="melonloader", source="melonloader",
+        )
+        launcher = GameLauncher(self.system, self.storage)
+        res = launcher.launch(game, "Default", modded=True)
+        self.assertTrue(res.ok, res.message)
+        res.process.wait(timeout=10)
+        call = json.loads(record.read_text(encoding="utf-8"))
+        self.assertIn("version=n,b", call["overrides"].split(";"))
+        self.assertNotIn("winhttp=n,b", call["overrides"])
+        self.assertTrue(call["args"][1].startswith("--melonloader.basedir=Z:\\"))
+        launcher.launch(game, "Default", modded=False).process.wait(timeout=10)
+
 
 class CatalogAndLoaderSwitchTests(unittest.TestCase):
     def test_slime_rancher_2_is_a_melonloader_game_in_both_apps(self) -> None:

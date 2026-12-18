@@ -1524,6 +1524,18 @@
     const bepIcon = $('proton-bepinex-icon');
     const bepPath = $('proton-bepinex-path');
     const isBep = (game.mod_loader || 'bepinex').startsWith('bepinex');
+    const cmdEl = $('proton-launch-cmd');
+    const introEl = $('proton-launch-intro');
+    const proxyDlls = game.proxy_dlls && game.proxy_dlls.length ? game.proxy_dlls : ['winhttp'];
+    if (cmdEl) cmdEl.textContent = `WINEDLLOVERRIDES="${proxyDlls.map((d) => `${d}=n,b`).join(';')}" %command%`;
+    if (introEl) {
+      introEl.textContent = isBep
+        ? t('AT Launcher aplica automáticamente winhttp=native,builtin. Si lanzas manualmente desde Steam, puedes copiar esta línea:')
+        : t('AT Launcher aplica automáticamente {dlls}=native,builtin y le indica a {loader} la carpeta del perfil. Inicia el juego desde AT Launcher para usar tus mods; esta línea solo activa el override:', {
+          dlls: proxyDlls.join(', '),
+          loader: game.mod_loader_runtime_label || game.mod_loader_label,
+        });
+    }
     const rtTitle = $('proton-runtime-title');
     if (rtTitle) {
       rtTitle.textContent = isBep
@@ -1629,6 +1641,13 @@
       }
     });
 
+    const autofixTitle = $('settings-autofix-title');
+    if (autofixTitle) {
+      const proxy = game.proxy_dlls && game.proxy_dlls.length ? game.proxy_dlls : ['winhttp'];
+      autofixTitle.textContent = proxy.length === 1 && proxy[0] === 'winhttp'
+        ? t('Configurar automáticamente winhttp=native,builtin en Proton')
+        : t('Configurar automáticamente {dlls}=native,builtin en Proton', { dlls: proxy.join(', ') });
+    }
     const toggle = $('settings-autofix-toggle');
     if (toggle) {
       const on = Boolean(game.auto_fix_winhttp);

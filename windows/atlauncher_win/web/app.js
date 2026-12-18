@@ -1624,6 +1624,13 @@
       }
     });
 
+    const autofixTitle = $('settings-autofix-title');
+    if (autofixTitle) {
+      const proxy = game.proxy_dlls && game.proxy_dlls.length ? game.proxy_dlls : ['winhttp'];
+      autofixTitle.textContent = proxy.length === 1 && proxy[0] === 'winhttp'
+        ? t('Configurar automáticamente winhttp=native,builtin en Proton')
+        : t('Configurar automáticamente {dlls}=native,builtin en Proton', { dlls: proxy.join(', ') });
+    }
     const toggle = $('settings-autofix-toggle');
     if (toggle) {
       const on = Boolean(game.auto_fix_winhttp);
