@@ -101,6 +101,10 @@ class ModSource:
         """True when listing packages needs no network round trip."""
         return True
 
+    def cached_packages(self, game_key: str = "") -> Optional[list[RemotePackage]]:
+        """The catalog as last downloaded, without touching the network (None if never downloaded)."""
+        return self.list_packages(game_key) if self.has_local_catalog(game_key) else None
+
     def get_package(self, package_id: str, game_key: str = "") -> Optional[RemotePackage]:
         low = package_id.lower()
         return next((p for p in self.list_packages(game_key) if p.id.lower() == low), None)

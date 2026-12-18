@@ -199,7 +199,7 @@
               <button id="nav-thunderstore" type="button" class="nav-link flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
                 <span class="flex items-center gap-gutter-sm">
                   <span class="material-symbols-outlined text-title-md" aria-hidden="true">cloud_download</span>
-                  <span class="font-label text-label-lg">Thunderstore</span>
+                  <span class="font-label text-label-lg">Mods online</span>
                 </span>
                 <span id="selected-game-ts-count" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">—</span>
               </button>
@@ -411,7 +411,7 @@
 
                 <button id="detail-open-thunderstore-btn" type="button" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
                   <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">cloud_download</span>
-                  <span class="font-label text-label-lg">Buscar en Thunderstore</span>
+                  <span class="font-label text-label-lg">Buscar mods online</span>
                   <span id="detail-ts-count-pill" hidden class="px-1.5 py-0.5 rounded-full bg-accent/20 text-dark-primary font-mono text-mono-sm tabular-nums">0</span>
                 </button>
 
@@ -553,7 +553,7 @@
             </div>
             <button id="mods-go-thunderstore-btn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change">
               <span class="material-symbols-outlined text-title-md text-accent" aria-hidden="true">cloud_download</span>
-              <span class="font-label text-label-lg">Buscar en Thunderstore</span>
+              <span class="font-label text-label-lg">Buscar mods online</span>
             </button>
           </div>
 
@@ -623,15 +623,17 @@
         <div class="px-gutter-xl pt-gutter-lg pb-gutter-md flex flex-col gap-gutter-md">
           <div class="flex flex-wrap items-center justify-between gap-gutter-md">
             <div class="flex items-center gap-gutter-md">
-              <h1 class="font-headline text-headline-lg text-dark-on-surface">Explorar Mods Online (Thunderstore)</h1>
+              <h1 class="font-headline text-headline-lg text-dark-on-surface">Explorar mods online</h1>
               <span id="thunderstore-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
             </div>
           </div>
 
+          <div id="online-source-switcher" hidden role="tablist" aria-label="Fuente de mods" class="flex flex-wrap items-center gap-gutter-xs"></div>
+
           <div class="flex flex-wrap items-center gap-gutter-sm">
             <form role="search" onsubmit="return false;" class="flex-1 min-w-[16rem] relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">
               <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant mr-gutter-sm" aria-hidden="true">search</span>
-              <input id="thunderstore-search-input" type="search" aria-label="Buscar mods en Thunderstore" placeholder="Buscar mods en Thunderstore (ej. BepInEx, Configurator...)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+              <input id="thunderstore-search-input" type="search" aria-label="Buscar mods online" placeholder="Buscar mods online (ej. BepInEx, Configurator...)" class="w-full bg-transparent border-0 p-0 text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
             </form>
 
             <!-- Sort Dropdown -->
@@ -675,7 +677,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-            <p id="thunderstore-count-summary" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Cargando catálogo de Thunderstore...</p>
+            <p id="thunderstore-count-summary" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Cargando catálogo de mods...</p>
             <div class="flex flex-wrap items-center gap-gutter-md">
               <label class="inline-flex items-center gap-gutter-xs cursor-pointer text-body-md text-dark-on-surface-variant">
                 <input type="checkbox" id="ts-deprecated-cb" class="rounded-sm bg-dark-surface-container border-dark-outline-variant text-accent focus:ring-0">
@@ -698,7 +700,7 @@
           </div>
         </div>
 
-        <section aria-label="Catálogo de mods en Thunderstore" class="px-gutter-xl pb-gutter-xl flex-1">
+        <section aria-label="Catálogo de mods online" class="px-gutter-xl pb-gutter-xl flex-1">
           <div id="thunderstore-mods-list" class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant"></div>
         </section>
       </div>

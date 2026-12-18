@@ -315,6 +315,7 @@ class BackendContext:
             "platform_label": platform_label,
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
+            "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
             "card_subtitle": card_subtitle,

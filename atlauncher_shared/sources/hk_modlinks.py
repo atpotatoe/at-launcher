@@ -185,6 +185,25 @@ class HKModLinksSource(ModSource):
     def has_local_catalog(self, game_key: str = "") -> bool:
         return (self.cache_dir / "ModLinks.xml").is_file()
 
+    def cached_packages(self, game_key: str = "") -> Optional[list[RemotePackage]]:
+        platform = self._platform(game_key)
+        try:
+            with self._lock:
+                parsed = {}
+                for file_name, parser in (("ModLinks.xml", parse_modlinks), ("ApiLinks.xml", parse_apilinks)):
+                    hit = self._parsed.get((file_name, platform))
+                    if hit is None:
+                        cache = self.cache_dir / file_name
+                        if not cache.is_file():
+                            return None
+                        hit = (0.0, parser(cache.read_bytes(), platform))  # Age 0: still refreshed on next listing
+                        self._parsed[(file_name, platform)] = hit
+                    parsed[file_name] = hit[1]
+        except (OSError, ET.ParseError):
+            return None
+        api = parsed["ApiLinks.xml"]
+        return ([api] if api else []) + list(parsed["ModLinks.xml"])
+
     def api_package(self, game_key: str = "", force_refresh: bool = False) -> Optional[RemotePackage]:
         return self._cached_parse("ApiLinks.xml", self._platform(game_key), force_refresh, parse_apilinks)
 

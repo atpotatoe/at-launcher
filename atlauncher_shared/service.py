@@ -259,12 +259,13 @@ class OnlineModsService:
             mine = [m for m in mods if getattr(m, "effective_source", "") == source_id]
             if not mine:
                 continue
-            if not src.has_local_catalog(self.game_key(game, source_id)):
-                continue
             try:
-                index = {p.id.lower(): p for p in src.list_packages(self.game_key(game, source_id))}
+                cached = src.cached_packages(self.game_key(game, source_id))  # Never waits on the network
             except Exception:
                 continue
+            if not cached:
+                continue
+            index = {p.id.lower(): p for p in cached}
             for m in mine:
                 p = index.get(m.full_name.lower())
                 if p and p.latest and p.latest.version_tuple > version_tuple(m.version):

@@ -176,6 +176,13 @@ class ModLinksParsingTests(unittest.TestCase):
             again = HKModLinksSource(web, tmp / "cache", tmp / "dl").list_packages("Windows", force_refresh=True)
             self.assertEqual(len(again), 5)
 
+            # Update badges read the cached catalog without any network call, however old it is
+            calls = len(web.calls)
+            stale = HKModLinksSource(web, tmp / "cache", tmp / "dl")
+            self.assertEqual(len(stale.cached_packages("Linux")), 5)
+            self.assertEqual(len(web.calls), calls)
+            self.assertIsNone(HKModLinksSource(web, tmp / "nothing", tmp / "dl").cached_packages("Windows"))
+
             web2 = _FakeWeb()
             web2.offline = True
             with self.assertRaises(RuntimeError):

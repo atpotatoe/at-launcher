@@ -35,6 +35,8 @@
     tsDeprecated: false,
     tsNsfw: false,
     tsPrefetchCache: {},
+    onlineSourceBySlug: {},
+    onlineCountBySlug: {},
     tsInflight: {},
 
     // Config Editor state
@@ -321,7 +323,9 @@
         if (game._tsSearching && game.ts_mods_count == null) {
           tsCount.textContent = '...';
         } else {
-          tsCount.textContent = game.has_thunderstore ? (game.ts_mods_count != null ? String(game.ts_mods_count) : 'Online') : 'Local';
+          tsCount.textContent = game.has_thunderstore
+            ? (game.ts_mods_count != null ? String(game.ts_mods_count) : 'Online')
+            : (usesOnlyOtherSources(game) ? (state.onlineCountBySlug[game.slug] != null ? String(state.onlineCountBySlug[game.slug]) : 'Online') : 'Local');
         }
       }
       const detailTsPill = $('detail-ts-count-pill');
@@ -702,7 +706,11 @@
 
       const badges = [];
       if (m.is_bepinex_pack) {
-        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">BepInEx</span>`);
+        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(runtimeBadgeLabel(getSelectedGame()))}</span>`);
+      }
+      const modSource = m.effective_source || m.source || '';
+      if (modSource && modSource !== 'thunderstore' && modSource !== 'local') {
+        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(sourceLabel(modSource))}</span>`);
       }
       if (m.is_local) {
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm">Local</span>`);
@@ -725,7 +733,7 @@
               <div class="flex flex-wrap items-center gap-gutter-sm">
                 <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(m.name)}</span>
                 <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v${escapeHtml(m.version)}</span>
-                <span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: m.author }))}</span>
+                ${m.author ? `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: m.author }))}</span>` : ''}
                 ${badges.join('')}
               </div>
               <p class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(m.description || t('Sin descripción'))}</p>
@@ -818,6 +826,119 @@
 
   // ---- Thunderstore Online Catalog View ----
 
+  // ---- Online mod sources (Thunderstore, Hollow Knight Mods, ...) ----
+  const SOURCE_LABELS = { thunderstore: 'Thunderstore', hk_modlinks: 'Hollow Knight Mods', nexus: 'Nexus Mods', local: 'Local' };
+
+  function sourceLabel(id) {
+    return SOURCE_LABELS[id] || id;
+  }
+
+  function gameSourceIds(game) {
+    return ((game && game.online_sources) || []).map((s) => s.id);
+  }
+
+  // Games modded only through other sources (e.g. Hollow Knight) never use the Thunderstore screens
+  function usesOnlyOtherSources(game) {
+    const ids = gameSourceIds(game);
+    return ids.length > 0 && !ids.includes('thunderstore');
+  }
+
+  // Badge for the mod that is the game's loader runtime (BepInExPack, Modding API...)
+  function runtimeBadgeLabel(game) {
+    const loader = (game && game.mod_loader) || 'bepinex';
+    return loader.startsWith('bepinex') ? 'BepInEx' : ((game && game.mod_loader_runtime_label) || loader);
+  }
+
+  function currentOnlineSource(game) {
+    const ids = gameSourceIds(game);
+    const picked = game ? state.onlineSourceBySlug[game.slug] : '';
+    if (picked && ids.includes(picked)) return picked;
+    return ids[0] || 'thunderstore';
+  }
+
+  function renderOnlineSourceSwitcher(game) {
+    const wrap = $('online-source-switcher');
+    if (!wrap) return;
+    const sources = (game && game.online_sources) || [];
+    if (sources.length < 2) {
+      wrap.setAttribute('hidden', '');
+      wrap.innerHTML = '';
+      return;
+    }
+    const cur = currentOnlineSource(game);
+    wrap.removeAttribute('hidden');
+    wrap.innerHTML = sources.map((s) => `
+      <button type="button" role="tab" aria-selected="${s.id === cur}" data-source="${escapeHtml(s.id)}"
+        class="online-source-btn inline-flex items-center px-gutter-md py-gutter-xs rounded-full border font-label text-label-lg transition-colors duration-state-change ${s.id === cur ? 'bg-dark-primary-container text-dark-on-primary-container border-transparent' : 'bg-dark-surface-container-high text-dark-on-surface-variant border-dark-outline-variant hover:text-dark-on-surface'}">
+        ${escapeHtml(s.name)}
+      </button>`).join('');
+    wrap.querySelectorAll('.online-source-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-source') || '';
+        if (!id || id === currentOnlineSource(game)) return;
+        state.onlineSourceBySlug[game.slug] = id;
+        state.tsPage = 1;
+        state.tsCategory = 'all';
+        if ($('thunderstore-cat-label')) $('thunderstore-cat-label').textContent = 'Todas las categorías';
+        loadThunderstorePackages(false);
+      });
+    });
+  }
+
+  function renderOnlineResults(data, sourceName) {
+    renderThunderstoreCategories();
+    const summaryEl = $('thunderstore-count-summary');
+    if (summaryEl) {
+      summaryEl.textContent = data.total > 0
+        ? t('Mostrando {start}–{end} de {total} mods en {source}', {
+            start: data.start_index,
+            end: data.end_index,
+            total: formatNumber(data.total),
+            source: sourceName,
+          })
+        : t('No se encontraron resultados');
+    }
+    if ($('ts-page-indicator')) $('ts-page-indicator').textContent = `${state.tsPage} / ${state.tsTotalPages}`;
+    if ($('ts-prev-page-btn')) $('ts-prev-page-btn').disabled = state.tsPage <= 1;
+    if ($('ts-next-page-btn')) $('ts-next-page-btn').disabled = state.tsPage >= state.tsTotalPages;
+    renderThunderstoreList();
+  }
+
+  async function loadOtherSourcePackages(game, source, forceRefresh) {
+    const summaryEl = $('thunderstore-count-summary');
+    const name = sourceLabel(source);
+    if (summaryEl) summaryEl.textContent = t('Consultando {source}...', { source: name });
+    try {
+      const qs = new URLSearchParams({
+        game: game.slug,
+        source,
+        refresh: forceRefresh ? '1' : '0',
+        search: state.tsSearch,
+        sort: state.tsSort,
+        category: state.tsCategory,
+        page: String(state.tsPage),
+        per_page: '20',
+        deprecated: state.tsDeprecated ? '1' : '0',
+        nsfw: state.tsNsfw ? '1' : '0',
+      });
+      const data = await withProgress(t('Cargando mods de {game} desde {source}...', { game: game.name, source: name }), () =>
+        apiGet(`/api/mods/online?${qs.toString()}`)
+      );
+      if (state.selectedSlug !== game.slug || currentOnlineSource(game) !== source) return;
+      if (isDefaultThunderstoreQuery()) state.onlineCountBySlug[game.slug] = data.total_catalog;
+      state.tsPackages = data.packages || [];
+      state.tsCategories = data.categories || [];
+      state.tsPage = data.page || 1;
+      state.tsTotalPages = data.total_pages || 1;
+      state.tsTotal = data.total || 0;
+      renderShellAndRail();
+      renderOnlineResults(data, name);
+    } catch (err) {
+      if (summaryEl) summaryEl.textContent = t('Error al conectar con {source}', { source: name });
+      showToast(err.message, true);
+    }
+  }
+
   function isDefaultThunderstoreQuery() {
     return (
       !state.tsSearch &&
@@ -880,6 +1001,7 @@
 
     renderShellAndRail();
     if (!renderDom || state.selectedSlug !== game.slug) return;
+    if (currentOnlineSource(game) !== 'thunderstore') return;
 
     if (!data.has_thunderstore) {
       renderThunderstoreUnlinkedState(game);
@@ -905,7 +1027,7 @@
 
   async function autoSearchThunderstoreForGame(slug) {
     const game = state.games.find((g) => g.slug === slug);
-    if (!game) return null;
+    if (!game || usesOnlyOtherSources(game)) return null;
     if (state.tsPrefetchCache[slug]) {
       applyThunderstoreResponse(game, state.tsPrefetchCache[slug], state.activeView === 'thunderstore');
       return state.tsPrefetchCache[slug];
@@ -955,6 +1077,12 @@
   async function loadThunderstorePackages(forceRefresh = false) {
     const game = getSelectedGame();
     if (!game) return;
+    renderOnlineSourceSwitcher(game);
+    const source = currentOnlineSource(game);
+    if (source !== 'thunderstore') {
+      await loadOtherSourcePackages(game, source, forceRefresh);
+      return;
+    }
 
     const summaryEl = $('thunderstore-count-summary');
     if (forceRefresh) {
@@ -1073,13 +1201,13 @@
               <div class="flex flex-wrap items-center gap-gutter-sm">
                 <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(p.name)}</span>
                 <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v${escapeHtml(p.version)}</span>
-                <span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: p.owner }))}</span>
+                ${p.owner ? `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: p.owner }))}</span>` : ''}
                 ${p.is_pinned ? `<span class="px-gutter-sm py-0.5 rounded-full bg-accent/20 text-dark-primary font-label text-label-sm">${escapeHtml(t('Fijado'))}</span>` : ''}
                 ${statusChip}
               </div>
               <p class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(p.description)}</p>
               <div class="flex flex-wrap items-center gap-gutter-sm">
-                <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">↓ ${formatNumber(p.downloads)} • ★ ${formatNumber(p.rating)} • ${escapeHtml(p.date_updated)}</span>
+                ${(p.downloads || p.rating) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">↓ ${formatNumber(p.downloads)} • ★ ${formatNumber(p.rating)} • ${escapeHtml(p.date_updated)}</span>` : (p.date_updated ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${escapeHtml(p.date_updated)}</span>` : '')}
                 ${catChips}
               </div>
             </div>
@@ -1115,15 +1243,24 @@
   async function installThunderstorePackage(fullName, versionNumber = '') {
     const game = getSelectedGame();
     if (!game) return;
+    const source = currentOnlineSource(game);
     try {
       const res = await withProgress(`Instalando ${fullName}...`, () =>
-        apiPost('/api/thunderstore/install', {
+        apiPost('/api/mods/online/install', {
           game: game.slug,
+          source,
           full_name: fullName,
           version: versionNumber,
         })
       );
-      showToast(`Instalado ${fullName} v${res.installed_version}`);
+      if (res.installed_version) {
+        showToast(`Instalado ${fullName} v${res.installed_version}`);
+      } else {
+        const extra = (res.installed || []).filter((id) => id.toLowerCase() !== String(fullName).toLowerCase());
+        showToast(extra.length
+          ? t('Instalado {name} (y {deps})', { name: fullName, deps: extra.join(', ') })
+          : t('Instalado {name}', { name: fullName }));
+      }
       delete state.tsPrefetchCache[game.slug];
       const st = await apiGet('/api/state');
       ingestState(st, true);
@@ -1145,8 +1282,9 @@
     modal.removeAttribute('hidden');
 
     try {
-      const d = await apiGet(`/api/thunderstore/package-detail?game=${encodeURIComponent(game.slug)}&full_name=${encodeURIComponent(fullName)}`);
-      title.textContent = `${d.name} — por ${d.owner}`;
+      const source = currentOnlineSource(game);
+      const d = await apiGet(`/api/mods/online/detail?game=${encodeURIComponent(game.slug)}&source=${encodeURIComponent(source)}&full_name=${encodeURIComponent(fullName)}`);
+      title.textContent = d.owner ? `${d.name} — por ${d.owner}` : d.name;
       const latestDeps = (d.versions[0]?.dependencies || []);
       body.innerHTML = `
         <div class="flex items-start gap-gutter-md">
@@ -1155,8 +1293,8 @@
           </div>
           <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
             <p class="font-body text-body-md text-dark-on-surface">${escapeHtml(d.versions[0]?.description || '')}</p>
-            <span class="font-mono text-mono-sm text-dark-on-surface-variant">↓ ${formatNumber(d.total_downloads)} descargas • ★ ${formatNumber(d.rating)} valoraciones</span>
-            ${d.package_url ? `<button type="button" id="mod-detail-open-web" class="self-start inline-flex items-center gap-1 text-dark-primary font-label text-label-sm hover:underline"><span class="material-symbols-outlined text-body-md">open_in_new</span><span>Ver en Thunderstore</span></button>` : ''}
+            ${(d.total_downloads || d.rating) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant">↓ ${formatNumber(d.total_downloads)} descargas • ★ ${formatNumber(d.rating)} valoraciones</span>` : ''}
+            ${d.package_url ? `<button type="button" id="mod-detail-open-web" class="self-start inline-flex items-center gap-1 text-dark-primary font-label text-label-sm hover:underline"><span class="material-symbols-outlined text-body-md">open_in_new</span><span>${escapeHtml(source === 'thunderstore' ? t('Ver en Thunderstore') : t('Abrir página del mod'))}</span></button>` : ''}
           </div>
         </div>
         ${latestDeps.length ? `
@@ -1171,7 +1309,7 @@
               <div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
                 <div class="flex flex-col">
                   <span class="font-mono text-mono-sm text-dark-on-surface">v${escapeHtml(v.version_number)} <span class="text-dark-on-surface-variant">(${escapeHtml(v.file_size_label)})</span></span>
-                  <span class="font-mono text-mono-sm text-dark-on-surface-variant">${escapeHtml(v.date_created)} • ↓ ${formatNumber(v.downloads)}</span>
+                  ${(v.date_created || v.downloads) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant">${escapeHtml(v.date_created)}${v.downloads ? ` • ↓ ${formatNumber(v.downloads)}` : ''}</span>` : ''}
                 </div>
                 <button type="button" data-ver-install="${escapeHtml(v.version_number)}"
                   class="mod-ver-install-btn px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">
