@@ -886,7 +886,7 @@
                 <span id="proton-game-exec-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
               </div>
               <div class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-                <span class="font-label text-label-lg text-dark-on-surface">BepInExPack en perfil activo</span>
+                <span id="proton-runtime-title" class="font-label text-label-lg text-dark-on-surface">BepInExPack en perfil activo</span>
                 <div class="flex items-center gap-gutter-xs">
                   <span id="proton-bepinex-icon" class="material-symbols-outlined text-body-lg text-success shrink-0 icon-filled" aria-hidden="true">check_box</span>
                   <span id="proton-bepinex-path" class="font-mono text-mono-sm text-dark-on-surface-variant break-all">—</span>
@@ -894,7 +894,7 @@
               </div>
               <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
-                  <span class="font-label text-label-lg text-dark-on-surface">Override Proton winhttp (user.reg)</span>
+                  <span id="proton-reg-title" class="font-label text-label-lg text-dark-on-surface">Override Proton winhttp (user.reg)</span>
                   <p id="proton-reg-desc" class="font-body text-body-md text-dark-on-surface-variant break-all">—</p>
                 </div>
                 <div class="flex items-center gap-gutter-sm shrink-0">
@@ -1036,6 +1036,14 @@
                     </button>
                   </div>
                 </div>
+              </div>
+
+              <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Cargador de mods</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant">Con qué se cargan los mods de este juego. Al cambiarlo, los mods instalados para el anterior siguen en el perfil pero no se cargan.</span>
+                </div>
+                <select id="settings-loader-select" aria-label="Cargador de mods" class="h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-label-lg font-label text-dark-on-surface focus:border-accent focus:ring-0"></select>
               </div>
 
               <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
@@ -1349,6 +1357,15 @@
               <label id="add-runner-row" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs">
                 <span class="font-body text-body-md text-dark-on-surface-variant shrink-0">Ejecutar con</span>
                 <select id="add-game-runner-select" class="bg-transparent border-0 py-1 pl-2 pr-7 text-body-md font-label text-dark-on-surface focus:ring-0 text-right"></select>
+              </label>
+              <label id="add-loader-row" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-xs">
+                <span class="font-body text-body-md text-dark-on-surface-variant shrink-0">Cargador de mods</span>
+                <select id="add-game-loader-select" class="bg-transparent border-0 py-1 pl-2 pr-7 text-body-md font-label text-dark-on-surface focus:ring-0 text-right">
+                  <option value="">Automático</option>
+                  <option value="bepinex">BepInEx</option>
+                  <option value="bepinex_il2cpp">BepInEx IL2CPP</option>
+                  <option value="melonloader">MelonLoader</option>
+                </select>
               </label>
               <label class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text">
                 <input id="add-game-appid-input" type="text" placeholder="ID de Steam para extraer portada oficial (automático)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">

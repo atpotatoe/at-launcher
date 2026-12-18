@@ -13,7 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from atlauncher_shared.launch_prep import game_dir_backup_root, prepare_in_folder_loader, restore_game_dir
+from atlauncher_shared.launch_prep import (
+    game_dir_backup_root,
+    links_root_for,
+    loader_launch_args,
+    prepare_in_folder_loader,
+    restore_game_dir,
+)
 from atlauncher_shared.loaders import get_loader
 
 from ..models import GameDef, SystemInfo
@@ -44,6 +50,11 @@ class LaunchResult:
 def linux_to_wine_path(path: str | Path) -> str:
     resolved = str(Path(path).resolve())
     return "Z:" + resolved.replace("/", "\\")
+
+
+def linux_to_wine_path_keep_links(path: str | Path) -> str:
+    """Like linux_to_wine_path, but symlinks are kept (space-free links made for launch arguments)."""
+    return "Z:" + str(Path(path).absolute()).replace("/", "\\")
 
 
 def detect_doorstop_major_version(profile_dir: Path) -> int:
@@ -488,6 +499,17 @@ class GameLauncher:
         if prep_err:
             return LaunchResult(ok=False, message=prep_err, command=[])
         doorstop_modded = modded and not in_folder
+        loader_args: list[str] = []
+        if in_folder and modded:
+            loader_args = loader_launch_args(
+                loader,
+                pdir,
+                links_root_for(self.storage.data_dir),
+                f"{game.slug}-{profile_name}",
+                linux_to_wine_path_keep_links if game.is_windows_game else (lambda p: p),
+            )
+            for arg in loader_args:
+                emit(f"[{loader.display_name}] Argumento de inicio: {arg}")
 
         preloader = find_bepinex_preloader(pdir)
         if doorstop_modded:
@@ -554,6 +576,7 @@ class GameLauncher:
                 emit=emit,
                 use_doorstop=not in_folder,
                 dll_overrides=dll_overrides,
+                loader_args=loader_args,
             )
 
         steam_cmd = self.resolve_steam_command()
@@ -567,6 +590,7 @@ class GameLauncher:
                     is_windows=game.is_windows_game,
                 )
             )
+        cmd.extend(loader_args)  # Loaders without a config file (MelonLoader) get their profile path here
         cmd.extend(extra_args)
 
         proton_log = self.storage.logs_dir / f"proton-{game.slug}.log"
@@ -611,6 +635,7 @@ class GameLauncher:
         emit: Callable[[str], None],
         use_doorstop: bool = True,
         dll_overrides: Optional[list[str]] = None,
+        loader_args: Optional[list[str]] = None,
     ) -> LaunchResult:
         override = self.storage.settings.get_game_override(game.slug)
         exe: Optional[Path] = None
@@ -645,6 +670,7 @@ class GameLauncher:
             else []
         )
         dll_overrides = ["winhttp"] if dll_overrides is None else dll_overrides
+        doorstop_args = [*doorstop_args, *(loader_args or [])]
 
         runner_label = "Nativo Linux"
         if game.is_windows_game:

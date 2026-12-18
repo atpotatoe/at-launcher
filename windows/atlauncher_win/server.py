@@ -27,9 +27,10 @@ from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.doorstop_win import install_windows_integration, is_doorstop_deployed
 from .core.installer import ModInstaller, parse_ror2mm_uri
-from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.game_entries import set_game_mod_loader
+from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
-from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install
+from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
 from .core.storage import StorageManager
@@ -118,6 +119,14 @@ def _uses_bepinex(game: GameDef) -> bool:
     return get_loader(game.mod_loader).id.startswith("bepinex")
 
 
+def _rt_label(loader) -> str:
+    return "BepInEx" if loader.id.startswith("bepinex") else (loader.runtime_display_name or loader.display_name)
+
+
+def _builtin_loader(slug: str) -> str:
+    return next((bg.mod_loader for bg in BUILTIN_GAMES if bg.slug == slug), "")
+
+
 class BackendContext:
     def __init__(
         self,
@@ -137,6 +146,7 @@ class BackendContext:
             self.installer,
             build_default_sources(self.ts_client.session, self.storage.cache_dir, self.storage.downloads_cache_dir),
             self.set_progress,
+            game_dir_fn=lambda g: self.launcher.resolve_game_dir(g),
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -269,7 +279,9 @@ class BackendContext:
         mods = self.storage.load_installed_mods(game.slug, prof)
         bep = next((m for m in mods if m.is_bepinex_pack), None)
         pdir = self.storage.profile_dir(game.slug, prof)
-        preloader = find_bepinex_preloader(pdir)
+        loader = get_loader(game.mod_loader)
+        # "ready" means BepInEx's preloader for BepInEx, and the loader runtime in the profile for the others
+        preloader = find_bepinex_preloader(pdir) if loader.id.startswith("bepinex") else loader.runtime_entry(pdir)
         install_dir = ov.game_dir or game.detected_install_dir
         exe_file = find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None)
         disk_bytes, updated = self._dir_size(install_dir)
@@ -306,6 +318,7 @@ class BackendContext:
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
             "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
+            "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
             "card_subtitle": " • ".join(parts),
@@ -315,6 +328,7 @@ class BackendContext:
             "user_reg_path": "",
             "winhttp_active": doorstop_ok,
             "preloader_ready": preloader is not None,
+            "runtime_auto_install": bool(loader.runtime_ref),  # The runtime installs itself on a modded launch
             "preloader_path": str(preloader) if preloader else "",
             "active_profile": prof,
             "profile_dir": str(pdir),
@@ -322,7 +336,9 @@ class BackendContext:
             "mods_count": len(mods),
             "active_mods_count": sum(1 for m in mods if m.enabled),
             "ts_mods_count": self.ts_client.get_cached_package_count(game),
-            "bepinex_version": f"BepInEx {bep.version}" if bep else ("BepInEx listo" if preloader else "Sin BepInEx"),
+            "bepinex_version": (
+                f"{_rt_label(loader)} {bep.version}" if bep else (f"{_rt_label(loader)} listo" if preloader else f"Sin {_rt_label(loader)}")
+            ),
             "disk_size_bytes": disk_bytes,
             "disk_size_label": _format_bytes(disk_bytes),
             "updated_label": updated,
@@ -827,6 +843,27 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             for k in ("custom_cover_path", "custom_banner_path"):
                                 if k in body:
                                     cg[k] = getattr(ov, k)
+                    if "mod_loader" in body:
+                        g = ctx.get_game(slug)
+                        gdir = ctx.launcher.resolve_game_dir(g)
+                        try:
+                            set_game_mod_loader(
+                                ctx.storage.settings.custom_games,
+                                g,
+                                s("mod_loader"),
+                                (lambda: ctx.launcher.clean_game_dir(gdir, g.slug)) if gdir else None,
+                            )
+                        except ValueError as exc:
+                            return self._json({"error": str(exc)}, 400)
+                        except RuntimeError as exc:  # The game is running: nothing changed
+                            return self._json({"error": str(exc)}, 409)
+                        if ts_changed and not found_custom:
+                            # The entry was just created from the built-in game: apply the new slug to it too
+                            new_ts = s("thunderstore_slug").lower()
+                            entry = next(c for c in ctx.storage.settings.custom_games if c.get("slug") == slug)
+                            entry["thunderstore_slug"] = new_ts
+                            entry["thunderstore_unlinked"] = not bool(new_ts)
+                        found_custom = True
                     if ts_changed and not found_custom:
                         g = ctx.get_game(slug)
                         if g:
@@ -901,7 +938,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     installed, _ = ctx.installer.install_local_mod(game.slug, prof, s("file_path"), loader_id=game.mod_loader)
                 else:
                     return self._json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
-                return self._json({"ok": True, "mod": installed.to_dict()})
+                payload: dict[str, Any] = {"ok": True, "mod": installed.to_dict()}
+                try:
+                    payload["runtime_installed"] = ctx.online.ensure_runtime(game)
+                except Exception as exc:  # Offline: the modded launch tries again
+                    payload["runtime_error"] = str(exc)
+                return self._json(payload)
 
             if path == ONLINE_INSTALL:
                 status, payload = handle_online_install(ctx.online, ctx.get_game(s("game")), body)
@@ -1084,6 +1126,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 game = self._game_or_404(s("game"))
                 if not game:
                     return
+                if bool(body.get("modded", True)):
+                    runtime_err = prepare_modded_launch(ctx.online, game)
+                    if runtime_err:
+                        return self._json({"ok": False, "message": runtime_err, "command": [],
+                                           "state": ctx.build_full_state()}, 400)
                 res = ctx.launcher.launch(game, ctx.storage.get_active_profile(game.slug), modded=bool(body.get("modded", True)))
                 return self._json({"ok": res.ok, "message": res.message, "command": res.command,
                                    "state": ctx.build_full_state()}, 200 if res.ok else 400)
@@ -1160,6 +1207,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         steam_appid = s("steam_appid")
         artwork_appid = s("artwork_appid") or steam_appid
         exe_path, install_dir, cover = s("exe_path"), s("install_dir"), s("custom_cover_path")
+        chosen_loader = s("mod_loader").lower()  # "" = automatic
+        if chosen_loader and not is_known_loader(chosen_loader):
+            return self._json({"error": f"Cargador de mods desconocido: {chosen_loader}"}, 400)
 
         if exe_path:
             ep = Path(exe_path).expanduser()
@@ -1235,6 +1285,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 "is_local_only": is_local,
                 "custom_cover_path": cover,
             }
+            if chosen_loader:
+                entry["mod_loader"] = chosen_loader
+                entry["mod_loader_custom"] = True
             ctx.storage.settings.custom_games = [c for c in ctx.storage.settings.custom_games if c.get("slug") != final_slug] + [entry]
 
         if final_slug in ctx.storage.settings.hidden_games:

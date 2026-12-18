@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable, Optional
 
 from .loaders import get_loader
+from .loaders.base import find_unity_windows_exe, pe_architecture
 from .models import RemotePackage, RemoteVersion, remote_package_to_api, version_tuple
 from .routes import SOURCE_DISPLAY_NAMES
 from .sources.base import ModSource
@@ -22,6 +23,10 @@ ProgressFn = Callable[[bool, str], None]
 
 class OnlineSourceError(RuntimeError):
     pass
+
+
+# Sources whose mods only work with one loader (others work with whatever the game uses)
+SOURCE_LOADERS: dict[str, tuple[str, ...]] = {"hk_modlinks": ("hk_api",)}
 
 
 def _format_bytes(n: int) -> str:
@@ -42,24 +47,40 @@ class OnlineModsService:
         installer: Any,
         sources: dict[str, ModSource],
         set_progress: Optional[ProgressFn] = None,
+        game_dir_fn: Optional[Callable[[Any], Optional[Path]]] = None,
     ) -> None:
         self.storage = storage
         self.installer = installer
         self.sources = sources
         self._progress = set_progress or (lambda active, msg: None)
+        self._game_dir_fn = game_dir_fn  # The app's launcher.resolve_game_dir (folder override, detected install, exe)
 
     # ---- helpers ----
-    @staticmethod
-    def game_key(game: Any, source_id: str) -> str:
+    def game_arch(self, game: Any) -> str:
+        """CPU architecture of the game's Windows executable ("x64" when it can't be read)."""
+        gdir = self._game_dir_fn(game) if self._game_dir_fn else None
+        exe = find_unity_windows_exe(Path(gdir), list(getattr(game, "exe_names", []) or [])) if gdir else None
+        return (pe_architecture(exe) if exe else None) or "x64"
+
+    def game_key(self, game: Any, source_id: str) -> str:
         if source_id == "hk_modlinks":
             return "Windows" if getattr(game, "is_windows_game", True) else "Linux"
         if source_id == "nexus":
             return getattr(game, "nexus_domain", "") or ""
+        if source_id == "melonloader":
+            return self.game_arch(game)
         return game.slug
 
     def available_sources(self, game: Any) -> list[str]:
-        """The game's online sources this build can actually serve (Thunderstore is handled by the app)."""
-        return [s for s in getattr(game, "online_sources", []) if s == "thunderstore" or s in self.sources]
+        """The game's online sources this build can actually serve (Thunderstore is handled by the app), minus
+        the ones whose files need another loader than the game's (Hollow Knight's list after switching away
+        from the Modding API)."""
+        loader_id = get_loader(game.mod_loader).id
+        return [
+            s
+            for s in getattr(game, "online_sources", [])
+            if (s == "thunderstore" or s in self.sources) and loader_id in SOURCE_LOADERS.get(s, (loader_id,))
+        ]
 
     def get_source(self, game: Any, source_id: str) -> ModSource:
         if source_id not in getattr(game, "online_sources", []):
@@ -208,18 +229,12 @@ class OnlineModsService:
 
         profile = self.storage.get_active_profile(game.slug)
         installed = self._installed_versions(game)
-        loader = get_loader(game.mod_loader)
         plan: list[tuple[ModSource, RemotePackage, RemoteVersion]] = []
 
         # 1. The loader runtime (e.g. the Modding API) goes first if the profile doesn't have it
-        if loader.runtime_ref and not loader.is_runtime_ready(self.storage.profile_dir(game.slug, profile)):
-            rt_source_id, rt_id = loader.runtime_ref
-            if rt_id.lower() != pkg.id.lower():
-                rt_src = self.sources.get(rt_source_id)
-                rt_pkg = rt_src.get_package(rt_id, self.game_key(game, rt_source_id)) if rt_src else None
-                if rt_pkg is None or rt_pkg.latest is None:
-                    raise OnlineSourceError(f"No se pudo obtener {loader.runtime_display_name} para {game.name}.")
-                plan.append((rt_src, rt_pkg, rt_pkg.latest))
+        rt = self._runtime_plan(game, profile)
+        if rt is not None and rt[1].id.lower() != pkg.id.lower():
+            plan.append(rt)
 
         # 2. Dependencies (missing or older than required), then the package itself
         order = (
@@ -248,6 +263,37 @@ class OnlineModsService:
             if manage_progress:
                 self._progress(False, "")
         return done
+
+    def _runtime_plan(self, game: Any, profile: str) -> Optional[tuple[ModSource, RemotePackage, RemoteVersion]]:
+        """(source, package, version) of the loader runtime when the profile lacks it; None when not needed."""
+        loader = get_loader(game.mod_loader)
+        if not loader.runtime_ref or loader.is_runtime_ready(self.storage.profile_dir(game.slug, profile)):
+            return None
+        rt_source_id, rt_id = loader.runtime_ref
+        rt_src = self.sources.get(rt_source_id)
+        rt_pkg = rt_src.get_package(rt_id, self.game_key(game, rt_source_id)) if rt_src else None
+        if rt_src is None or rt_pkg is None or rt_pkg.latest is None:
+            raise OnlineSourceError(f"No se pudo obtener {loader.runtime_display_name} para {game.name}.")
+        return rt_src, rt_pkg, rt_pkg.latest
+
+    def ensure_runtime(self, game: Any, manage_progress: bool = True) -> list[str]:
+        """Install the loader runtime (MelonLoader, the Modding API...) into the active profile if it's missing.
+
+        Used before a modded launch and after importing a local mod, where no online install pulls it in.
+        Returns the installed ids (empty when nothing was needed); raises on download/install errors.
+        """
+        profile = self.storage.get_active_profile(game.slug)
+        rt = self._runtime_plan(game, profile)
+        if rt is None:
+            return []
+        src, pkg, ver = rt
+        try:
+            self._progress(True, f"Instalando {pkg.name} v{ver.version}...")
+            self._install_one(game, profile, src, pkg, ver)
+        finally:
+            if manage_progress:
+                self._progress(False, "")
+        return [pkg.id]
 
     def available_updates(self, game: Any, mods: list[Any]) -> dict[str, str]:
         """Newer versions for installed mods from this game's non-Thunderstore sources: {id lower: version}."""
@@ -325,6 +371,16 @@ def handle_online_get(service: OnlineModsService, game: Any, path: str, params: 
         return 400, {"error": str(exc)}
     except Exception as exc:  # Network / parse problems: report, don't crash the server thread
         return 502, {"error": f"No se pudo consultar la fuente de mods: {exc}"}
+
+
+def prepare_modded_launch(service: OnlineModsService, game: Any) -> Optional[str]:
+    """Before a modded launch: install the loader runtime if the profile lacks it. Returns an error or None."""
+    try:
+        service.ensure_runtime(game)
+    except Exception as exc:  # Offline, checksum mismatch...: say so instead of launching half-modded
+        name = get_loader(game.mod_loader).runtime_display_name or "el cargador de mods"
+        return f"No se pudo instalar {name}: {exc}. Revisa tu conexión o usa 'Iniciar Vanilla'."
+    return None
 
 
 def handle_online_install(service: OnlineModsService, game: Any, body: dict[str, Any]) -> tuple[int, dict]:

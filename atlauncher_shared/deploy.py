@@ -17,6 +17,9 @@ Safety rules:
 - "Exclusive" folders (e.g. Hollow Knight's `Managed/Mods`) hold only the profile's files while deployed:
   anything else found there (mods left by another manager) is moved into the backup folder and put back
   by `restore()`.
+- "Stray" files are what a loader writes into the game folder when the game is started outside AT Launcher
+  while deployed (MelonLoader's `UserData/Loader.cfg` and logs). `restore()` removes them, only inside
+  folders that did not exist before the first deploy, and only files matching the loader's patterns.
 """
 
 from __future__ import annotations
@@ -154,10 +157,18 @@ class GameDirDeployer:
                 if isinstance(data, dict) and isinstance(data.get("files"), dict):
                     data.setdefault("created_dirs", [])
                     data.setdefault("stashed", {})
+                    data.setdefault("strays", {"patterns": [], "dirs": []})
                     return data
             except (OSError, json.JSONDecodeError):
                 pass
-        return {"version": MANIFEST_VERSION, "owner": "", "files": {}, "created_dirs": [], "stashed": {}}
+        return {
+            "version": MANIFEST_VERSION,
+            "owner": "",
+            "files": {},
+            "created_dirs": [],
+            "stashed": {},
+            "strays": {"patterns": [], "dirs": []},
+        }
 
     def _save_manifest(self, data: dict) -> None:
         if not data["files"] and not data.get("created_dirs") and not data.get("stashed"):
@@ -281,6 +292,43 @@ class GameDirDeployer:
             if not d.exists():
                 data["created_dirs"].remove(rel_dir)
 
+    def _record_strays(self, patterns: list[str], data: dict) -> None:
+        """On a fresh deploy, note which of the patterns' top folders are absent (so anything there later is ours)."""
+        clean = [_norm_rel(p) for p in patterns]
+        if data["files"] or data["strays"].get("patterns"):
+            if clean and not data["strays"].get("patterns"):
+                data["strays"] = {"patterns": clean, "dirs": []}  # Deployed before strays were tracked: remove nothing
+            return
+        tops = sorted({p.split("/", 1)[0] for p in clean if "/" in p})
+        data["strays"] = {"patterns": clean, "dirs": [t for t in tops if not (self.game_dir / t).exists()]}
+
+    def _remove_strays(self, data: dict, result: DeployResult) -> None:
+        strays = data.get("strays") or {}
+        dirs = set(strays.get("dirs") or [])
+        for pattern in strays.get("patterns") or []:
+            top = pattern.split("/", 1)[0]
+            if top not in dirs:
+                continue
+            for f in sorted(self.game_dir.glob(pattern)):
+                rel = f.relative_to(self.game_dir).as_posix()
+                if f.is_file() and not f.is_symlink() and rel.split("/", 1)[0] == top:
+                    f.unlink()
+                    result.removed.append(rel)
+        for top in sorted(dirs):
+            d = self.game_dir / top
+            if not d.is_dir() or d.is_symlink():
+                continue
+            for sub in sorted((p for p in d.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+                try:
+                    sub.rmdir()
+                except OSError:
+                    pass
+            try:
+                d.rmdir()
+            except OSError:
+                pass  # Something else lives there now: leave it
+        data["strays"] = {"patterns": [], "dirs": []}
+
     def _prune_backup_root(self) -> None:
         if not self.backup_root.is_dir():
             return
@@ -295,10 +343,17 @@ class GameDirDeployer:
             pass
 
     # ---- public API ----
-    def apply(self, files: dict[str, Path], owner: str, exclusive_dirs: Optional[list[str]] = None) -> DeployResult:
+    def apply(
+        self,
+        files: dict[str, Path],
+        owner: str,
+        exclusive_dirs: Optional[list[str]] = None,
+        stray_files: Optional[list[str]] = None,
+    ) -> DeployResult:
         """Make the game folder contain exactly `files` (rel path -> source file) on top of the original game.
 
-        Folders in `exclusive_dirs` (game-relative) end up holding only files from `files`.
+        Folders in `exclusive_dirs` (game-relative) end up holding only files from `files`. `stray_files` are
+        glob patterns of files the loader may write into the game folder by itself (see the module docstring).
         """
         if not self.game_dir.is_dir():
             raise DeployError(f"La carpeta del juego no existe: {self.game_dir}")
@@ -310,6 +365,7 @@ class GameDirDeployer:
 
         data = self.load_manifest()
         result = DeployResult()
+        self._record_strays(stray_files or [], data)
 
         # 1. Files we deployed before that the profile no longer has
         for rel in [r for r in data["files"] if r not in wanted]:
@@ -369,6 +425,7 @@ class GameDirDeployer:
         self._check_not_running()
         for rel in list(data["files"]):
             self._undeploy_one(rel, data["files"][rel], data, result)
+        self._remove_strays(data, result)
         self._unstash_all(data, result)
         self._prune_created_dirs(data)
         self._save_manifest(data)

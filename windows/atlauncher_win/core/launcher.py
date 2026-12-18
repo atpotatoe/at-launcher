@@ -15,7 +15,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
-from atlauncher_shared.launch_prep import game_dir_backup_root, prepare_in_folder_loader, restore_game_dir
+from atlauncher_shared.launch_prep import (
+    game_dir_backup_root,
+    links_root_for,
+    loader_launch_args,
+    prepare_in_folder_loader,
+    restore_game_dir,
+)
 from atlauncher_shared.loaders import get_loader
 
 from ..models import GameDef, SystemInfo
@@ -451,6 +457,13 @@ class GameLauncher:
         if prep_err:
             return LaunchResult(ok=False, message=prep_err, command=[])
         doorstop_modded = modded and not in_folder
+        loader_args: list[str] = []
+        if in_folder and modded:
+            loader_args = loader_launch_args(
+                loader, pdir, links_root_for(self.storage.data_dir), f"{game.slug}-{profile_name}", lambda p: p
+            )
+            for arg in loader_args:
+                emit(f"[{loader.display_name}] Argumento de inicio: {arg}")
 
         preloader = find_bepinex_preloader(pdir)
         if doorstop_modded:
@@ -493,12 +506,14 @@ class GameLauncher:
                 extra_args=extra_args,
                 emit=emit,
                 use_doorstop=not in_folder,
+                loader_args=loader_args,
             )
 
         steam_exe = self.resolve_steam_executable()
         cmd = [steam_exe, "-applaunch", str(game.steam_appid)]
         if mode == "steam_cli" and not in_folder:
             cmd.extend(self.build_doorstop_cli_args(modded=modded, preloader=preloader, doorstop_major=doorstop_major))
+        cmd.extend(loader_args)  # Loaders without a config file (MelonLoader) get their profile path here
         cmd.extend(extra_args)
 
         game_log = self.storage.logs_dir / f"process-{game.slug}.log"
@@ -538,6 +553,7 @@ class GameLauncher:
         extra_args: list[str],
         emit: Callable[[str], None],
         use_doorstop: bool = True,
+        loader_args: Optional[list[str]] = None,
     ) -> LaunchResult:
         override = self.storage.settings.get_game_override(game.slug)
         exe: Optional[Path] = None
@@ -566,7 +582,7 @@ class GameLauncher:
             if use_doorstop and (modded or preloader)
             else []
         )
-        cmd = [str(exe), *doorstop_args, *extra_args]
+        cmd = [str(exe), *doorstop_args, *(loader_args or []), *extra_args]
         emit(f"[Directo Win64] Ejecutando: {' '.join(cmd)}")
 
         game_log = self.storage.logs_dir / f"process-{game.slug}.log"

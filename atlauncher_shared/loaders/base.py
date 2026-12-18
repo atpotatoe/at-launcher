@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 METADATA_FILES = {"manifest.json", "icon.png", "readme.md", "changelog.md", "license", "license.txt"}
 
@@ -94,6 +94,19 @@ class ModLoader:
         """
         return {}
 
+    def launch_args(self, profile_dir: Path, game_path: Callable[[Path], str]) -> list[str]:
+        """Extra game arguments for a modded launch, e.g. where the loader should read the profile from.
+
+        `game_path` turns a folder on this machine into the path the game sees (a Z:\\ path under Proton).
+        """
+        return []
+
+    def stray_files(self) -> list[str]:
+        """Game-relative glob patterns of files the loader writes into the game folder when the game is
+        started without `launch_args` (from the Steam library while still deployed). Restoring removes them,
+        but only inside folders that did not exist before the first deploy."""
+        return []
+
 
 def safe_folder_name(name: str, fallback: str = "mod") -> str:
     """Folder name usable on Windows and Linux (mod names can contain spaces, which is fine)."""
@@ -105,3 +118,39 @@ def find_unity_data_dir(game_dir: Path) -> Optional[Path]:
     """`<Game>_Data` folder holding `Managed/` (Windows and Linux builds of Unity games)."""
     candidates = sorted(p for p in game_dir.glob("*_Data") if (p / "Managed").is_dir())
     return candidates[0] if candidates else None
+
+
+_PE_MACHINES = {0x8664: "x64", 0x014C: "x86", 0xAA64: "arm64"}
+
+
+def pe_architecture(path: Path) -> Optional[str]:
+    """CPU architecture of a Windows .exe/.dll from its PE header ("x64", "x86", "arm64"), or None."""
+    try:
+        with Path(path).open("rb") as f:
+            head = f.read(64)
+            if len(head) < 64 or head[:2] != b"MZ":
+                return None
+            f.seek(int.from_bytes(head[60:64], "little"))
+            pe = f.read(6)
+    except OSError:
+        return None
+    if len(pe) < 6 or pe[:4] != b"PE\x00\x00":
+        return None
+    return _PE_MACHINES.get(int.from_bytes(pe[4:6], "little"))
+
+
+def find_unity_windows_exe(game_dir: Path, preferred_names: Optional[list[str]] = None) -> Optional[Path]:
+    """The Windows build's executable: `<Name>.exe` next to its `<Name>_Data` folder (Unity's layout)."""
+    if not Path(game_dir).is_dir():
+        return None
+    for name in preferred_names or []:
+        p = Path(game_dir) / name
+        if p.suffix.lower() == ".exe" and p.is_file():
+            return p
+    for data in sorted(Path(game_dir).glob("*_Data")):
+        if not data.is_dir():
+            continue
+        exe = data.with_name(data.name[: -len("_Data")] + ".exe")
+        if exe.is_file():
+            return exe
+    return None

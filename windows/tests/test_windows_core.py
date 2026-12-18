@@ -352,6 +352,58 @@ class ATLauncherWindowsTests(unittest.TestCase):
             self.assertEqual((managed / "Assembly-CSharp.dll").read_bytes(), b"vanilla")
             self.assertFalse((managed / "Mods").exists())
 
+    def test_melonloader_direct_launch_passes_the_profile_as_base_dir(self) -> None:
+        """Windows app: MelonLoader games get only version.dll in the game folder plus --melonloader.basedir."""
+        import os
+        import stat
+        import sys
+
+        from atlauncher_win.core.installer import ModInstaller
+        from atlauncher_win.core.launcher import GameLauncher
+        from atlauncher_win.core.storage import StorageManager
+        from atlauncher_win.core.thunderstore import ThunderstoreClient
+        from atlauncher_win.models import GameDef
+
+        if os.name != "posix" or sys.platform == "darwin":
+            self.skipTest("the fake game is a shell script")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            ml_zip = tmp / "ml.zip"
+            with zipfile.ZipFile(ml_zip, "w") as zf:
+                zf.writestr("version.dll", b"MZ melon proxy")
+                zf.writestr("MelonLoader/net6/MelonLoader.dll", b"ml")
+            sys_info = detect_system(custom_steam_roots=[])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            storage = StorageManager(sys_info, config_path=tmp / "cfg" / "settings.json")
+            installer = ModInstaller(storage, ThunderstoreClient(storage))
+
+            game_dir = tmp / "Slime"
+            (game_dir / "Slime_Data").mkdir(parents=True)
+            exe = game_dir / "Slime.exe"
+            exe.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+            game = GameDef(slug="sr2-win", name="SR2", mod_loader="melonloader", exe_path=str(exe),
+                           origin="local", is_custom=True, is_local_only=True)
+            game.detected_install_dir = str(game_dir)
+            storage.create_profile(game.slug, "Default")
+            installer._install_zip_into_profile(game_slug=game.slug, profile_name="Default", zip_path=ml_zip,
+                                                full_name="LavaGang-MelonLoader", name="MelonLoader", author="LavaGang",
+                                                version="0.7.3", loader_id="melonloader", source="melonloader")
+            base = storage.profile_dir(game.slug, "Default") / "melonloader"
+
+            launcher = GameLauncher(sys_info, storage)
+            res = launcher.launch(game, "Default", modded=True)
+            self.assertTrue(res.ok, res.message)
+            res.process.wait(timeout=10)
+            self.assertEqual(res.command, [str(exe), f"--melonloader.basedir={base.absolute()}"])
+            self.assertEqual((game_dir / "version.dll").read_bytes(), b"MZ melon proxy")
+            self.assertFalse((game_dir / "MelonLoader").exists())
+
+            res = launcher.launch(game, "Default", modded=False)
+            self.assertTrue(res.ok, res.message)
+            res.process.wait(timeout=10)
+            self.assertEqual(res.command, [str(exe)])
+            self.assertFalse((game_dir / "version.dll").exists())
 
     def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
         """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""

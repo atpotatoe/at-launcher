@@ -25,6 +25,19 @@ BUILTIN_GAMES: list[GameDef] = [
         accent_color="#6366f1",
     ),
     GameDef(
+        slug="slime-rancher-2",
+        thunderstore_slug="",  # No Thunderstore community; mods come from Nexus Mods or "+ Mod local"
+        name="Slime Rancher 2",
+        steam_appid="1657630",
+        artwork_appid="1657630",
+        exe_names=["SlimeRancher2.exe"],
+        steam_folder_name="Slime Rancher 2",
+        mod_loader="melonloader",  # IL2CPP Unity game; its mods are MelonLoader mods
+        bepinex_pack_name="",
+        nexus_domain="slimerancher2",
+        accent_color="#f472b6",
+    ),
+    GameDef(
         slug="riskofrain2",
         thunderstore_slug="riskofrain2",
         name="Risk of Rain 2",

@@ -8,10 +8,12 @@ import requests
 
 from .base import ModSource
 from .hk_modlinks import HKModLinksSource
+from .melonloader import MelonLoaderSource
 
 
 def build_default_sources(session: requests.Session, cache_root: Path, downloads_root: Path) -> dict[str, ModSource]:
     """Every non-Thunderstore source, keyed by source id."""
     return {
         "hk_modlinks": HKModLinksSource(session, cache_root / "hk_modlinks", downloads_root),
+        "melonloader": MelonLoaderSource(session, cache_root / "melonloader", downloads_root),
     }

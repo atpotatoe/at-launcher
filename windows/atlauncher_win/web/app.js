@@ -519,7 +519,7 @@
         const slug = btn.getAttribute('data-play-slug');
         const g = state.games.find((x) => x.slug === slug);
         selectGame(slug);
-        await launchSelectedGame(g && g.mods_count > 0 && g.preloader_ready);
+        await launchSelectedGame(g && g.mods_count > 0 && (g.preloader_ready || g.runtime_auto_install));
       });
     });
 
@@ -711,7 +711,9 @@
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(runtimeBadgeLabel(getSelectedGame()))}</span>`);
       }
       const modSource = m.effective_source || m.source || '';
-      if (modSource && modSource !== 'thunderstore' && modSource !== 'local') {
+      // (MelonLoader comes from its own "source": its runtime badge already says so)
+      const sameAsRuntime = m.is_bepinex_pack && sourceLabel(modSource) === runtimeBadgeLabel(getSelectedGame());
+      if (modSource && modSource !== 'thunderstore' && modSource !== 'local' && !sameAsRuntime) {
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(sourceLabel(modSource))}</span>`);
       }
       if (m.is_local) {
@@ -829,7 +831,7 @@
   // ---- Thunderstore Online Catalog View ----
 
   // ---- Online mod sources (Thunderstore, Hollow Knight Mods, ...) ----
-  const SOURCE_LABELS = { thunderstore: 'Thunderstore', hk_modlinks: 'Hollow Knight Mods', nexus: 'Nexus Mods', local: 'Local' };
+  const SOURCE_LABELS = { thunderstore: 'Thunderstore', hk_modlinks: 'Hollow Knight Mods', melonloader: 'MelonLoader', nexus: 'Nexus Mods', local: 'Local' };
 
   function sourceLabel(id) {
     return SOURCE_LABELS[id] || id;
@@ -849,6 +851,18 @@
   function runtimeBadgeLabel(game) {
     const loader = (game && game.mod_loader) || 'bepinex';
     return loader.startsWith('bepinex') ? 'BepInEx' : ((game && game.mod_loader_runtime_label) || loader);
+  }
+
+  function localImportToast(game, res) {
+    const runtime = game.mod_loader_runtime_label || game.mod_loader_label || '';
+    if (res.runtime_installed && res.runtime_installed.length) {
+      showToast(t('Instalado {name} (y {deps})', { name: res.mod.name, deps: runtime }));
+    } else {
+      showToast(`Mod local instalado: ${res.mod.name}`);
+    }
+    if (res.runtime_error) {
+      showToast(t('{name} se instalará al iniciar con mods ({error})', { name: runtime, error: res.runtime_error }), true);
+    }
   }
 
   function currentOnlineSource(game) {
@@ -952,6 +966,17 @@
     );
   }
 
+  function unlinkedHint(game) {
+    if ((game.mod_loader || 'bepinex').startsWith('bepinex')) {
+      return t('Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:');
+    }
+    return t('{game} usa {loader}. Descarga sus mods (por ejemplo de Nexus Mods) e impórtalos desde "Mods Instalados → + Mod local"; {runtime} se instala sola. También puedes vincular una comunidad de Thunderstore:', {
+      game: game.name,
+      loader: game.mod_loader_label || game.mod_loader,
+      runtime: game.mod_loader_runtime_label || game.mod_loader_label || '',
+    });
+  }
+
   function renderThunderstoreUnlinkedState(game) {
     const listEl = $('thunderstore-mods-list');
     const summaryEl = $('thunderstore-count-summary');
@@ -962,7 +987,7 @@
         <span class="material-symbols-outlined text-display-lg text-accent opacity-80">cloud_off</span>
         <div class="flex flex-col gap-gutter-xs max-w-lg">
           <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(game.name)} no tiene un slug de Thunderstore asignado</h2>
-          <p class="font-body text-body-md text-dark-on-surface-variant">Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:</p>
+          <p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(unlinkedHint(game))}</p>
         </div>
         <div class="flex items-center gap-gutter-sm">
           <input id="ts-inline-slug-input" type="text" placeholder="Slug en thunderstore.io (ej. lethal-company, valheim)" class="w-72 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0">
@@ -1498,6 +1523,20 @@
 
     const bepIcon = $('proton-bepinex-icon');
     const bepPath = $('proton-bepinex-path');
+    const isBep = (game.mod_loader || 'bepinex').startsWith('bepinex');
+    const rtTitle = $('proton-runtime-title');
+    if (rtTitle) {
+      rtTitle.textContent = isBep
+        ? t('BepInExPack en perfil activo')
+        : t('{name} en perfil activo', { name: game.mod_loader_runtime_label || game.mod_loader_label });
+    }
+    const regTitle = $('proton-reg-title');
+    if (regTitle) {
+      const dllNames = (game.proxy_dlls || ['winhttp']).map((d) => `${d}.dll`).join(', ');
+      regTitle.textContent = isBep || !dllNames
+        ? t('Override Proton winhttp (user.reg)')
+        : t('Override Proton {dlls} (user.reg)', { dlls: dllNames });
+    }
     if (game.preloader_ready) {
       bepIcon.textContent = 'check_box';
       bepIcon.className = 'material-symbols-outlined text-body-lg text-success shrink-0 icon-filled';
@@ -1505,7 +1544,9 @@
     } else {
       bepIcon.textContent = 'warning';
       bepIcon.className = 'material-symbols-outlined text-body-lg text-warning shrink-0';
-      bepPath.textContent = `Pendiente: instala ${game.bepinex_pack_name} desde Thunderstore o Mod local (.zip)`;
+      bepPath.textContent = isBep
+        ? `Pendiente: instala ${game.bepinex_pack_name} desde Thunderstore o Mod local (.zip)`
+        : t('Pendiente: {name} se instala sola al iniciar con mods', { name: game.mod_loader_runtime_label || game.mod_loader_label });
     }
 
     const badge = $('proton-override-badge');
@@ -1544,6 +1585,11 @@
     }
 
     if (!game) return;
+    const lSelect = $('settings-loader-select');
+    if (lSelect) {
+      lSelect.innerHTML = (game.mod_loader_choices || []).map((c) =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === game.mod_loader ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+    }
     $('settings-game-dir-path').textContent = game.install_dir || t('No configurada');
     $('settings-exe-path').textContent = game.exe_path || t('Auto-detectado al iniciar');
     $('settings-profile-dir-path').textContent = game.profile_dir || '';
@@ -1639,12 +1685,14 @@
     if (isLocal) {
       $('add-local-section').removeAttribute('hidden');
       $('add-catalog-section').setAttribute('hidden', '');
+      $('add-loader-row')?.removeAttribute('hidden');
       $('add-runner-row').setAttribute('hidden', '');
       $('add-preview-origin-tag').textContent = t('Local • Win64');
       $('add-game-helper-note').textContent = t('✓ Ejecución directa nativa (.exe) • Portada 3:4 y Banner 16:9 automáticos');
     } else {
       $('add-local-section').setAttribute('hidden', '');
       $('add-catalog-section').removeAttribute('hidden');
+      $('add-loader-row')?.setAttribute('hidden', '');
       $('add-preview-origin-tag').textContent = 'Thunderstore';
       $('add-game-helper-note').textContent = t('✓ Conecta cualquier comunidad de Thunderstore con su portada oficial 3:4 y banner 16:9');
       renderCatalogQuickChips('');
@@ -1717,6 +1765,7 @@
     $('add-game-name-input').value = '';
     $('add-game-ts-input').value = '';
     $('add-game-appid-input').value = '';
+    if ($('add-game-loader-select')) $('add-game-loader-select').value = '';
     populateAddGameRunners();
     setAddGameMode(defaultMode);
     $('add-game-modal').removeAttribute('hidden');
@@ -2068,6 +2117,7 @@
         install_dir: state.addDetectedInstallDir || '',
         runner,
         proton_name: protonName,
+        mod_loader: state.addMode === 'local' ? ($('add-game-loader-select')?.value || '') : '',
         custom_cover_path: state.addCustomCoverPath,
       };
 
@@ -2161,7 +2211,7 @@
           const res = await withProgress('Importando mod local...', () =>
             apiPost('/api/mods/install-local', { game: g.slug, file_path: p })
           );
-          showToast(`Mod local instalado: ${res.mod.name}`);
+          localImportToast(g, res);
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
@@ -2184,7 +2234,7 @@
           const res = await withProgress(`Importando ${file.name}...`, () =>
             apiPost('/api/mods/install-local', { game: g.slug, file_name: file.name, file_base64: b64 })
           );
-          showToast(`Mod local instalado: ${res.mod.name}`);
+          localImportToast(g, res);
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
@@ -2499,6 +2549,22 @@
         ingestState(res.state, true);
         showToast('Modo de lanzamiento actualizado');
       });
+    });
+
+    $('settings-loader-select')?.addEventListener('change', async (e) => {
+      const g = getSelectedGame();
+      if (!g) return;
+      const prev = g.mod_loader;
+      const label = e.target.selectedOptions[0]?.textContent || e.target.value;
+      try {
+        const res = await apiPost('/api/games/update', { slug: g.slug, mod_loader: e.target.value });
+        delete state.tsPrefetchCache[g.slug];
+        ingestState(res.state, true);
+        showToast(t('Cargador de mods: {name}', { name: label }));
+      } catch (err) {
+        e.target.value = prev;
+        showToast(err.message, true);
+      }
     });
 
     $('settings-proton-select')?.addEventListener('change', async (e) => {

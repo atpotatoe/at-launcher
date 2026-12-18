@@ -7,6 +7,10 @@ Both apps' `GameLauncher.launch()` call these before starting the game:
 
 from __future__ import annotations
 
+import hashlib
+import os
+import re
+import sys
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -81,7 +85,12 @@ def prepare_in_folder_loader(
         if reason:
             return reason
         files = loader.deploy_files(profile_dir, game_dir)
-        res = deployer.apply(files, owner=loader.id, exclusive_dirs=loader.exclusive_dirs(game_dir))
+        res = deployer.apply(
+            files,
+            owner=loader.id,
+            exclusive_dirs=loader.exclusive_dirs(game_dir),
+            stray_files=loader.stray_files(),
+        )
     except (DeployError, FileNotFoundError, OSError) as exc:
         return f"No se pudieron copiar los mods a la carpeta del juego: {exc}"
     say(
@@ -91,3 +100,72 @@ def prepare_in_folder_loader(
     if res.stashed:
         say(f"[{loader.display_name}] {len(res.stashed)} archivos de otro gestor de mods apartados hasta la vuelta a Vanilla")
     return None
+
+
+def _windows_short_path(path: Path) -> Optional[str]:
+    """8.3 form of an existing Windows path (no spaces), when the volume keeps short names."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        buf = ctypes.create_unicode_buffer(32768)
+        n = ctypes.windll.kernel32.GetShortPathNameW(str(path), buf, len(buf))  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        return None
+    return buf.value if 0 < n < len(buf) else None
+
+
+def space_free_dir(target: Path, links_root: Path, name: str) -> str:
+    """A path to the folder `target` with no spaces, for launch arguments: Steam's `-applaunch` may split an
+    argument on spaces, and loaders then silently ignore the path. Profile names can contain spaces.
+
+    Returns `target` itself when it has none; on Windows its 8.3 short path; elsewhere a symlink named
+    `name` under `links_root` (Wine and Proton follow it). Falls back to `target` when neither works.
+    """
+    target = Path(target).absolute()
+    if " " not in str(target):
+        return str(target)
+    short = _windows_short_path(target)
+    if short and " " not in short:
+        return short
+    links_root = Path(links_root).absolute()
+    if sys.platform == "win32" or " " in str(links_root):
+        return str(target)
+    link = links_root / (re.sub(r"[^A-Za-z0-9._-]+", "_", name) or "profile")
+    try:
+        links_root.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink():
+            if os.readlink(link) == str(target):
+                return str(link)
+            link.unlink()
+        elif link.exists():
+            return str(target)  # Not ours: don't touch it
+        link.symlink_to(target, target_is_directory=True)
+    except OSError:
+        return str(target)
+    return str(link)
+
+
+def loader_launch_args(
+    loader: ModLoader,
+    profile_dir: Path,
+    links_root: Path,
+    link_key: str,
+    to_game_path: Callable[[str], str],
+) -> list[str]:
+    """Arguments the loader needs on a modded launch, with every folder given as a space-free path.
+
+    `to_game_path` maps a path on this machine to what the game sees (a Z:\\ path under Proton); it must not
+    resolve symlinks, or the space-free link is lost.
+    """
+
+    def game_path(folder: Path) -> str:
+        digest = hashlib.sha1(str(Path(folder).absolute()).encode("utf-8")).hexdigest()[:8]
+        return to_game_path(space_free_dir(folder, links_root, f"{link_key}-{Path(folder).name}-{digest}"))
+
+    return loader.launch_args(profile_dir, game_path)
+
+
+def links_root_for(data_dir: Path) -> Path:
+    return Path(data_dir) / "links"

@@ -23,12 +23,13 @@ from . import __version__
 from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
 from .core.installer import ModInstaller, parse_ror2mm_uri
-from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.game_entries import set_game_mod_loader
+from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
-from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install
+from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
-from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_winhttp_configured, remove_dll_override
+from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_dll_override_native, remove_dll_override
 from .core.storage import StorageManager
 from .core.system_detect import (
     detect_and_hydrate_games,
@@ -97,6 +98,16 @@ def _uses_bepinex(game: GameDef) -> bool:
     return get_loader(game.mod_loader).id.startswith("bepinex")
 
 
+def _builtin_loader(slug: str) -> str:
+    return next((bg.mod_loader for bg in BUILTIN_GAMES if bg.slug == slug), "")
+
+
+def _proxy_dlls(game: GameDef) -> list[str]:
+    """DLLs Proton must load native-first for this game's loader (Doorstop's winhttp, MelonLoader's version)."""
+    loader = get_loader(game.mod_loader)
+    return list(loader.wine_dll_overrides) if loader.deploys_into_game_dir else ["winhttp"]
+
+
 class BackendContext:
     """Thread-safe application controller backing all REST API routes."""
 
@@ -113,6 +124,7 @@ class BackendContext:
             self.installer,
             build_default_sources(self.ts_client.session, self.storage.cache_dir, self.storage.downloads_cache_dir),
             self.set_progress,
+            game_dir_fn=lambda g: self.launcher.resolve_game_dir(g),
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -257,9 +269,15 @@ class BackendContext:
         active_mods = sum(1 for m in mods if m.enabled)
         bep_mod = next((m for m in mods if m.is_bepinex_pack), None)
         pdir = self.storage.profile_dir(game.slug, active_prof)
-        preloader = find_bepinex_preloader(pdir)
-
-        bepinex_ver = f"BepInEx {bep_mod.version}" if bep_mod else ("BepInEx listo" if preloader else "Sin BepInEx")
+        loader = get_loader(game.mod_loader)
+        if loader.id.startswith("bepinex"):
+            preloader = find_bepinex_preloader(pdir)
+            bepinex_ver = f"BepInEx {bep_mod.version}" if bep_mod else ("BepInEx listo" if preloader else "Sin BepInEx")
+        else:
+            # Same fields for other loaders: "ready" means the loader runtime is in the profile
+            preloader = loader.runtime_entry(pdir)
+            rt_label = loader.runtime_display_name or loader.display_name
+            bepinex_ver = f"{rt_label} {bep_mod.version}" if bep_mod else (f"{rt_label} listo" if preloader else f"Sin {rt_label}")
 
         install_dir = ov.game_dir or game.detected_install_dir
         exe_file = find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None)
@@ -279,7 +297,8 @@ class BackendContext:
             steam_id_label = f"#{game.steam_appid}" if game.steam_appid else "—"
             platform_label = "Linux (Proton)" if game.is_windows_game else "Linux (Nativo)"
 
-        winhttp_ok = is_winhttp_configured(game.detected_compatdata_dir)
+        proxy_dlls = _proxy_dlls(game)
+        winhttp_ok = all(is_dll_override_native(game.detected_compatdata_dir, d) for d in proxy_dlls)
         reg_path = get_user_reg_path(game.detected_compatdata_dir)
         ts_count = self.ts_client.get_cached_package_count(game)
         art_v = self._art_version.get(game.slug, 1)
@@ -316,6 +335,7 @@ class BackendContext:
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
             "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
+            "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
             "card_subtitle": card_subtitle,
@@ -325,6 +345,8 @@ class BackendContext:
             "user_reg_path": str(reg_path) if reg_path else (str(Path(game.detected_compatdata_dir) / "pfx" / "user.reg") if game.detected_compatdata_dir else ""),
             "winhttp_active": winhttp_ok,
             "preloader_ready": preloader is not None,
+            "runtime_auto_install": bool(loader.runtime_ref),  # The runtime installs itself on a modded launch
+            "proxy_dlls": proxy_dlls,
             "preloader_path": str(preloader) if preloader else "",
             "active_profile": active_prof,
             "profile_dir": str(pdir),
@@ -1030,6 +1052,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     proton_name = str(body.get("proton_name") or "").strip()
                     custom_cover = str(body.get("custom_cover_path") or "").strip()
                     custom_banner = str(body.get("custom_banner_path") or "").strip()
+                    chosen_loader = str(body.get("mod_loader") or "").strip().lower()  # "" = automatic
+                    if chosen_loader and not is_known_loader(chosen_loader):
+                        self._send_json({"error": f"Cargador de mods desconocido: {chosen_loader}"}, 400)
+                        return
 
                     if exe_path:
                         ep = Path(exe_path).expanduser()
@@ -1112,6 +1138,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             "custom_cover_path": custom_cover,
                             "custom_banner_path": custom_banner,
                         }
+                        if chosen_loader:
+                            entry["mod_loader"] = chosen_loader
+                            entry["mod_loader_custom"] = True
                         self.ctx.storage.settings.custom_games = [
                             c for c in self.ctx.storage.settings.custom_games if c.get("slug") != final_slug
                         ] + [entry]
@@ -1172,6 +1201,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                                 "custom_cover_path": custom_cover,
                                 "custom_banner_path": custom_banner,
                             }
+                            if chosen_loader:
+                                entry["mod_loader"] = chosen_loader
+                                entry["mod_loader_custom"] = True
                             self.ctx.storage.settings.custom_games = [
                                 c for c in self.ctx.storage.settings.custom_games if c.get("slug") != final_slug
                             ] + [entry]
@@ -1260,6 +1292,29 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                                 cg["custom_cover_path"] = ov.custom_cover_path
                             if "custom_banner_path" in body:
                                 cg["custom_banner_path"] = ov.custom_banner_path
+
+                    if "mod_loader" in body:
+                        gdir = self.ctx.launcher.resolve_game_dir(game)
+                        try:
+                            set_game_mod_loader(
+                                self.ctx.storage.settings.custom_games,
+                                game,
+                                str(body["mod_loader"] or ""),
+                                (lambda: self.ctx.launcher.clean_game_dir(gdir, game.slug)) if gdir else None,
+                            )
+                        except ValueError as exc:
+                            self._send_json({"error": str(exc)}, 400)
+                            return
+                        except RuntimeError as exc:  # The game is running: nothing changed
+                            self._send_json({"error": str(exc)}, 409)
+                            return
+                        if "thunderstore_slug" in body and not found_custom:
+                            # The entry was just created from the built-in game: apply the new slug to it too
+                            ts_val = str(body["thunderstore_slug"] or "").strip().lower()
+                            entry = next(c for c in self.ctx.storage.settings.custom_games if c.get("slug") == slug)
+                            entry["thunderstore_slug"] = ts_val
+                            entry["thunderstore_unlinked"] = not bool(ts_val)
+                        found_custom = True
 
                     if "thunderstore_slug" in body and not found_custom:
                         ts_val = str(body["thunderstore_slug"] or "").strip().lower()
@@ -1366,7 +1421,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
                     return
 
-                self._send_json({"ok": True, "mod": installed.to_dict()})
+                payload: dict[str, Any] = {"ok": True, "mod": installed.to_dict()}
+                try:
+                    payload["runtime_installed"] = self.ctx.online.ensure_runtime(game)
+                except Exception as exc:  # Offline: the modded launch tries again
+                    payload["runtime_error"] = str(exc)
+                self._send_json(payload)
                 return
 
             if path == ONLINE_INSTALL:
@@ -1648,29 +1708,36 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 if not game or not game.detected_compatdata_dir:
                     self._send_json({"error": "Este juego no utiliza un prefijo Proton."}, 400)
                     return
+                dlls = _proxy_dlls(game)
+                changed, msgs = False, []
                 if action == "remove":
-                    changed, msg = remove_dll_override(game.detected_compatdata_dir, "winhttp")
+                    for dll in dlls:
+                        ch, m = remove_dll_override(game.detected_compatdata_dir, dll)
+                        changed, msgs = changed or ch, msgs + [m]
                 else:
                     proton_bin = self.ctx.launcher.resolve_proton_path(game)
                     steam_root = self.ctx.system.primary_steam.root_path if self.ctx.system.primary_steam else None
-                    self.ctx.set_progress(True, "Configurando prefijo Proton y winhttp=native,builtin...")
+                    self.ctx.set_progress(True, f"Configurando prefijo Proton y {', '.join(dlls)}=native,builtin...")
                     try:
-                        changed, msg = ensure_dll_override(
-                            game.detected_compatdata_dir,
-                            "winhttp",
-                            "native,builtin",
-                            proton_bin=proton_bin,
-                            steam_root=steam_root,
-                            auto_init_prefix=True,
-                        )
+                        for dll in dlls:
+                            ch, m = ensure_dll_override(
+                                game.detected_compatdata_dir,
+                                dll,
+                                "native,builtin",
+                                proton_bin=proton_bin,
+                                steam_root=steam_root,
+                                auto_init_prefix=True,
+                            )
+                            changed, msgs = changed or ch, msgs + [m]
                     finally:
                         self.ctx.set_progress(False, "")
+                msg = " ".join(msgs) or "Este cargador de mods no necesita DLL overrides."
                 self._send_json(
                     {
                         "ok": True,
                         "changed": changed,
                         "message": msg,
-                        "winhttp_active": is_winhttp_configured(game.detected_compatdata_dir),
+                        "winhttp_active": all(is_dll_override_native(game.detected_compatdata_dir, d) for d in dlls),
                         "state": self.ctx.build_full_state(),
                     }
                 )
@@ -1684,6 +1751,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     self._send_json({"error": "Juego no encontrado"}, 404)
                     return
                 prof = self.ctx.storage.get_active_profile(game.slug)
+                if modded:
+                    runtime_err = prepare_modded_launch(self.ctx.online, game)
+                    if runtime_err:
+                        self._send_json({"ok": False, "message": runtime_err, "command": [], "state": self.ctx.build_full_state()}, 400)
+                        return
                 res = self.ctx.launcher.launch(game=game, profile_name=prof, modded=modded)
                 status = 200 if res.ok else 400
                 self._send_json(

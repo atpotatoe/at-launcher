@@ -5,11 +5,13 @@ from __future__ import annotations
 from .base import ModLoader
 from .bepinex import BepInExLoader
 from .hk_api import HKModdingApiLoader
+from .melonloader import MelonLoaderLoader
 
 _LOADERS: dict[str, ModLoader] = {
     "bepinex": BepInExLoader("bepinex"),
     "bepinex_il2cpp": BepInExLoader("bepinex_il2cpp"),
     "hk_api": HKModdingApiLoader(),
+    "melonloader": MelonLoaderLoader(),
 }
 
 DEFAULT_LOADER_ID = "bepinex"
@@ -27,4 +29,28 @@ def available_loaders() -> list[ModLoader]:
     return list(_LOADERS.values())
 
 
-__all__ = ["ModLoader", "get_loader", "register_loader", "available_loaders", "DEFAULT_LOADER_ID"]
+# Loaders that work for any Unity game, offered in the "Mod loader" pickers. Game-specific ones (the Hollow
+# Knight Modding API) are only offered to their own game.
+GENERAL_LOADER_IDS = ("bepinex", "bepinex_il2cpp", "melonloader")
+
+
+def loader_choices(*also: str) -> list[dict[str, str]]:
+    """[{"id", "name"}] for a loader picker: the general loaders plus the given ids (a game's own loader)."""
+    ids = list(GENERAL_LOADER_IDS) + [i for i in also if i and i in _LOADERS and i not in GENERAL_LOADER_IDS]
+    return [{"id": i, "name": _LOADERS[i].display_name} for i in ids]
+
+
+def is_known_loader(loader_id: str) -> bool:
+    return (loader_id or "").strip().lower() in _LOADERS
+
+
+__all__ = [
+    "ModLoader",
+    "get_loader",
+    "register_loader",
+    "available_loaders",
+    "loader_choices",
+    "is_known_loader",
+    "DEFAULT_LOADER_ID",
+    "GENERAL_LOADER_IDS",
+]

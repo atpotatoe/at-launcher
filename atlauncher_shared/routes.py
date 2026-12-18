@@ -19,6 +19,7 @@ _THUNDERSTORE_ALIASES = {
 SOURCE_DISPLAY_NAMES = {
     "thunderstore": "Thunderstore",
     "hk_modlinks": "Hollow Knight Mods",
+    "melonloader": "MelonLoader",
     "nexus": "Nexus Mods",
     "local": "Local",
 }

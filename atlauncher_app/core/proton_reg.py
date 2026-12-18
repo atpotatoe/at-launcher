@@ -46,12 +46,17 @@ def get_dll_override(compatdata_dir: str | Path | None, dll_name: str = "winhttp
     return None
 
 
-def is_winhttp_configured(compatdata_dir: str | Path | None) -> bool:
-    val = get_dll_override(compatdata_dir, "winhttp")
+def is_dll_override_native(compatdata_dir: str | Path | None, dll: str) -> bool:
+    """True when the prefix loads `dll` native-first (the proxy DLL a mod loader injects through)."""
+    val = get_dll_override(compatdata_dir, dll)
     if not val:
         return False
     low = val.lower().replace(" ", "")
     return low.startswith("native") or low.startswith("n,") or low == "n"
+
+
+def is_winhttp_configured(compatdata_dir: str | Path | None) -> bool:
+    return is_dll_override_native(compatdata_dir, "winhttp")
 
 
 def initialize_proton_prefix_if_needed(
