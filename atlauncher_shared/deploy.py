@@ -1,0 +1,305 @@
+"""Copy a profile's loader files into a game folder for one launch, backing up every original they replace.
+
+Loaders such as the Hollow Knight Modding API, MelonLoader and SRML only work from inside the game folder,
+while AT Launcher keeps mods per profile. Before each modded launch the launcher calls `apply()` with the
+profile's files; for a Vanilla launch (or when cleaning up) it calls `restore()`.
+
+State lives in `<game_dir>/.atlauncher_loader_deploy.json`, separate from the Doorstop manifest
+(`.atlauncher_deployed.json`), which is a plain list that `deploy_doorstop()` rewrites on every launch.
+
+Safety rules:
+- Never write outside `game_dir`.
+- Back up an original file before overwriting it; restore it byte-for-byte later.
+- If the game replaced one of our files since the last deploy (Steam update, "verify files"),
+  treat the new file as the original: back it up again instead of restoring a stale copy.
+- Record each change in the manifest before touching the game folder, so an interrupted run never
+  loses an original.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Optional
+
+from .loaders.base import is_safe_relpath
+
+LOADER_DEPLOY_MANIFEST = ".atlauncher_loader_deploy.json"
+MANIFEST_VERSION = 1
+
+
+class DeployError(RuntimeError):
+    pass
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _norm_rel(rel: str) -> str:
+    parts = tuple(p for p in rel.replace("\\", "/").split("/") if p)
+    if not is_safe_relpath(parts):
+        raise DeployError(f"Ruta no permitida dentro de la carpeta del juego: {rel!r}")
+    return "/".join(parts)
+
+
+def collect_tree(src_dir: Path, dest_prefix: str = "") -> dict[str, Path]:
+    """Map every file under `src_dir` to `<dest_prefix>/<relative path>` for `apply()`."""
+    out: dict[str, Path] = {}
+    if not src_dir.is_dir():
+        return out
+    prefix = dest_prefix.strip("/")
+    for p in sorted(src_dir.rglob("*")):
+        if p.is_file():
+            rel = p.relative_to(src_dir).as_posix()
+            out[f"{prefix}/{rel}" if prefix else rel] = p
+    return out
+
+
+def find_processes_using_dir(game_dir: Path) -> list[int]:
+    """Best-effort: PIDs whose executable or command line points into `game_dir` (Linux /proc only)."""
+    if not sys.platform.startswith("linux"):
+        return []
+    try:
+        root = str(game_dir.resolve())
+    except OSError:
+        return []
+    wine_root = "Z:" + root.replace("/", "\\")
+    hits: list[int] = []
+    me = os.getpid()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == me:
+            continue
+        try:
+            exe = os.readlink(entry / "exe")
+        except OSError:
+            exe = ""
+        try:
+            cmd = (entry / "cmdline").read_bytes().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            cmd = ""
+        if exe.startswith(root + "/") or (root + "/") in cmd or wine_root.lower() + "\\" in cmd.lower():
+            hits.append(int(entry.name))
+    return hits
+
+
+@dataclass
+class DeployResult:
+    deployed: list[str] = field(default_factory=list)  # Files written into the game folder
+    backed_up: list[str] = field(default_factory=list)  # Originals saved before being replaced
+    removed: list[str] = field(default_factory=list)  # Files of ours removed (no longer in the profile, or restore)
+    restored: list[str] = field(default_factory=list)  # Originals put back
+    kept_game_files: list[str] = field(default_factory=list)  # Files the game replaced since our deploy; left alone
+
+
+class GameDirDeployer:
+    def __init__(
+        self,
+        game_dir: Path,
+        backup_root: Path,
+        is_game_running: Optional[Callable[[Path], list[int]]] = find_processes_using_dir,
+    ) -> None:
+        self.game_dir = Path(game_dir)
+        self.backup_root = Path(backup_root)
+        self.manifest_path = self.game_dir / LOADER_DEPLOY_MANIFEST
+        self._is_game_running = is_game_running
+
+    # ---- manifest ----
+    def load_manifest(self) -> dict:
+        if self.manifest_path.is_file():
+            try:
+                data = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and isinstance(data.get("files"), dict):
+                    return data
+            except (OSError, json.JSONDecodeError):
+                pass
+        return {"version": MANIFEST_VERSION, "owner": "", "files": {}, "created_dirs": []}
+
+    def _save_manifest(self, data: dict) -> None:
+        if not data["files"] and not data.get("created_dirs"):
+            try:
+                self.manifest_path.unlink()
+            except FileNotFoundError:
+                pass
+            return
+        tmp = self.manifest_path.with_name(self.manifest_path.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, self.manifest_path)
+
+    def is_deployed(self) -> bool:
+        return bool(self.load_manifest()["files"])
+
+    # ---- helpers ----
+    def _target(self, rel: str) -> Path:
+        target = self.game_dir.joinpath(*rel.split("/"))
+        root = self.game_dir.resolve()
+        if root not in target.resolve().parents:
+            raise DeployError(f"Ruta fuera de la carpeta del juego: {rel!r}")
+        return target
+
+    def _backup_path(self, rel: str) -> Path:
+        return self.backup_root.joinpath(*rel.split("/"))
+
+    def _check_not_running(self) -> None:
+        if self._is_game_running is None:
+            return
+        pids = self._is_game_running(self.game_dir)
+        if pids:
+            raise DeployError(
+                "El juego parece estar abierto (PID " + ", ".join(map(str, pids[:5])) + "). Ciérralo e inténtalo de nuevo."
+            )
+
+    @staticmethod
+    def _copy_atomic(src: Path, dest: Path) -> None:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".atl-tmp")
+        shutil.copy2(src, tmp)
+        try:
+            os.replace(tmp, dest)
+        except PermissionError as exc:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            raise DeployError(f"No se pudo reemplazar {dest.name}: ¿el juego está abierto? ({exc})") from exc
+
+    def _ensure_parent_dirs(self, rel: str, data: dict) -> None:
+        cur = self.game_dir
+        for part in rel.split("/")[:-1]:
+            cur = cur / part
+            if not cur.exists():
+                cur.mkdir()
+                rel_dir = cur.relative_to(self.game_dir).as_posix()
+                if rel_dir not in data["created_dirs"]:
+                    data["created_dirs"].append(rel_dir)
+
+    def _undeploy_one(self, rel: str, entry: dict, data: dict, result: DeployResult) -> None:
+        """Remove our file at `rel` and put the original back, unless the game replaced our file meanwhile."""
+        target = self._target(rel)
+        backup = self._backup_path(rel) if entry.get("backup") else None
+        current = _sha256(target) if target.is_file() else None
+
+        if current is not None and current != entry.get("sha256"):
+            # Not our file any more (game update / verify, or an interrupted deploy): leave it in place.
+            result.kept_game_files.append(rel)
+        else:
+            if current is not None:
+                target.unlink()
+                result.removed.append(rel)
+            if backup is not None and backup.is_file():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(backup, target)
+                result.restored.append(rel)
+        if backup is not None and backup.exists():
+            backup.unlink()
+        del data["files"][rel]
+        self._save_manifest(data)
+
+    def _prune_created_dirs(self, data: dict) -> None:
+        for rel_dir in sorted(data.get("created_dirs", []), key=lambda d: d.count("/"), reverse=True):
+            d = self.game_dir.joinpath(*rel_dir.split("/"))
+            try:
+                if d.is_dir() and not any(d.iterdir()):
+                    d.rmdir()
+            except OSError:
+                continue
+            if not d.exists():
+                data["created_dirs"].remove(rel_dir)
+
+    def _prune_backup_root(self) -> None:
+        if not self.backup_root.is_dir():
+            return
+        for d in sorted((p for p in self.backup_root.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+        try:
+            self.backup_root.rmdir()
+        except OSError:
+            pass
+
+    # ---- public API ----
+    def apply(self, files: dict[str, Path], owner: str) -> DeployResult:
+        """Make the game folder contain exactly `files` (rel path -> source file) on top of the original game."""
+        if not self.game_dir.is_dir():
+            raise DeployError(f"La carpeta del juego no existe: {self.game_dir}")
+        self._check_not_running()
+        wanted = {_norm_rel(rel): Path(src) for rel, src in files.items()}
+        for rel, src in wanted.items():
+            if not src.is_file():
+                raise DeployError(f"Falta el archivo del perfil: {src}")
+
+        data = self.load_manifest()
+        result = DeployResult()
+
+        # 1. Files we deployed before that the profile no longer has
+        for rel in [r for r in data["files"] if r not in wanted]:
+            self._undeploy_one(rel, data["files"][rel], data, result)
+
+        data["owner"] = owner
+        data["version"] = MANIFEST_VERSION
+
+        # 2. Deploy / refresh each wanted file
+        for rel, src in sorted(wanted.items()):
+            target = self._target(rel)
+            new_sha = _sha256(src)
+            entry = data["files"].get(rel)
+            current = _sha256(target) if target.is_file() else None
+
+            if entry is not None and current is not None and current not in (entry.get("sha256"), new_sha):
+                # The game replaced our file since the last deploy: that file is the new original.
+                entry = None
+                old_backup = self._backup_path(rel)
+                if old_backup.exists():
+                    old_backup.unlink()
+
+            if entry is None:
+                backup_rel = None
+                original_sha = None
+                if current is not None:
+                    backup = self._backup_path(rel)
+                    backup.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(target, backup)
+                    if _sha256(backup) != current:
+                        raise DeployError(f"La copia de seguridad de {rel} no coincide con el original.")
+                    backup_rel = rel
+                    original_sha = current
+                    result.backed_up.append(rel)
+                entry = {"backup": backup_rel, "original_sha256": original_sha}
+                data["files"][rel] = entry
+
+            entry["sha256"] = new_sha
+            self._ensure_parent_dirs(rel, data)
+            self._save_manifest(data)  # Record before writing so an interrupted run can still restore
+            if current != new_sha:
+                self._copy_atomic(src, target)
+                result.deployed.append(rel)
+
+        self._save_manifest(data)
+        return result
+
+    def restore(self) -> DeployResult:
+        """Undo every deploy: remove our files, put originals back, delete folders we created."""
+        data = self.load_manifest()
+        result = DeployResult()
+        if not data["files"] and not data.get("created_dirs"):
+            return result
+        if not self.game_dir.is_dir():
+            return result
+        self._check_not_running()
+        for rel in list(data["files"]):
+            self._undeploy_one(rel, data["files"][rel], data, result)
+        self._prune_created_dirs(data)
+        self._save_manifest(data)
+        self._prune_backup_root()
+        return result
