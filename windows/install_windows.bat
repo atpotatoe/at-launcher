@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title AT Launcher v0.2.1-beta - Smart Windows Installer
+title AT Launcher v0.3.0-beta - Smart Windows Installer
 
 echo ==============================================================
-echo   AT Launcher v0.2.1-beta - Windows 10/11 Smart Installer
+echo   AT Launcher v0.3.0-beta - Windows 10/11 Smart Installer
 echo ==============================================================
 echo.
 
@@ -92,5 +92,5 @@ if errorlevel 1 (
 )
 
 echo.
-echo [DONE] AT Launcher v0.2.1-beta is installed in your Start Menu and Desktop!
+echo [DONE] AT Launcher v0.3.0-beta is installed in your Start Menu and Desktop!
 pause

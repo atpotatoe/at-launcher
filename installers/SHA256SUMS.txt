@@ -1,3 +1,3 @@
-cf771484a0a04251c85bb9cf06b7e8315a7421158d9f29e34a672d015d142e04  at-launcher_0.2.1-beta_all.deb
-f37895766c75d211014b0ed42fd732663ef27a0694ddce73f0cc1c3a3c26ac08  ATLauncher-v0.2.1-beta-Linux.tar.gz
-1bab9d0617c7308cfd18caf25797c27e17050d80f0e1175239470dc2e3f40a30  ATLauncher-v0.2.1-beta-Windows-Installer.zip
+6f4e32a79b7ecec9e06f2f2fa280a1f30c5c091a56d94836e5cce8faec7a5f80  at-launcher_0.3.0-beta_all.deb
+440a691c6f3ef72c7205292a3a002503b4b9dd9dd99f38432ddbf5f94c108ea4  ATLauncher-v0.3.0-beta-Linux.tar.gz
+b4eabaaa6171b7883921c8afc4878578a623572ead2a6567fa3a2b5a9ecfcfcb  ATLauncher-v0.3.0-beta-Windows-Installer.zip
