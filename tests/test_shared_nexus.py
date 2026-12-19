@@ -377,6 +377,13 @@ class NexusClientTests(unittest.TestCase):
         self.assertIsNone(self.src.get_package("nexus-999", DOMAIN))
         self.assertEqual([p.id for p in self.src.cached_packages(DOMAIN)], ["nexus-101"])  # From disk, offline
 
+    def test_a_v_in_front_of_the_version_is_dropped(self) -> None:
+        self.web.mods[102]["version"] = "v2.0"
+        self.web.files[102][0]["version"] = "V2.0.1"
+        pkg = self.src.get_package("nexus-102", DOMAIN)
+        self.assertEqual(pkg.latest.version, "2.0.1")
+        self.assertEqual(self.src.lookup("102", DOMAIN).latest.version, "2.0.1")
+
     def test_errors_are_clear_and_never_carry_urls_or_keys(self) -> None:
         self.key = None
         with self.assertRaises(NexusAuthRequired):
@@ -413,6 +420,9 @@ class NexusClientTests(unittest.TestCase):
         self.assertEqual(update_target(rec, 1, main_entry=False)["file_id"], 3)  # Follows the chain to the end
         self.assertIsNone(update_target(rec, 3, main_entry=True))  # Current
         self.assertIsNone(update_target(rec, 9, main_entry=True))  # Another main file is a variant, not an update
+        # Removed files come with category_id 6 and no category_name (seen on the live API)
+        removed = dict(_file(4, "A", "1.1b", "MAIN", "a4.zip"), category_name=None, category_id=6)
+        self.assertEqual(update_target({"files": files[:3] + [removed], "file_updates": []}, 4, main_entry=True)["file_id"], 3)
         rec_loop = {"files": files, "file_updates": [_replaced(1, 2), _replaced(2, 1)]}
         self.assertIsNone(update_target(rec_loop, 1, main_entry=False))  # A loop in Nexus's list ends safely
         # No chain: an outdated main entry takes the single main file; never with two to choose from

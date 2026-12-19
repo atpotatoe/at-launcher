@@ -44,6 +44,8 @@ MOD_TTL = 5 * 60  # Nexus caches mod info for 5 minutes too
 UPDATE_CHECK_TTL = 6 * 3600
 UNSUPPORTED_ARCHIVES = (".7z", ".rar")
 OUTDATED_FILE_CATEGORIES = ("OLD_VERSION", "ARCHIVED", "REMOVED")
+# category_id → name, for files that come without category_name (removed files do: category_id 6)
+FILE_CATEGORY_IDS = {1: "MAIN", 2: "UPDATE", 3: "OPTIONAL", 4: "OLD_VERSION", 5: "MISCELLANEOUS", 6: "REMOVED", 7: "ARCHIVED"}
 
 _ID_RE = re.compile(r"^nexus-(\d+)(?:-(\d+))?$")
 _LOOKUP_RE = re.compile(r"(?:nexusmods\.com/(?:games/)?([^/\s]+)/mods/|^#?)(\d+)(?:[/?#\s]|$)", re.IGNORECASE)
@@ -85,7 +87,13 @@ def parse_ref(ref: str) -> tuple[str, int, int]:
 
 
 def file_category(f: dict[str, Any]) -> str:
-    return str(f.get("category_name") or "").upper()
+    name = str(f.get("category_name") or "").upper()
+    return name or FILE_CATEGORY_IDS.get(_int(f.get("category_id")), "")
+
+
+def _clean_version(value: Any) -> str:
+    """Authors often write "v1.0.1"; the app shows "v" itself."""
+    return re.sub(r"^[vV](?=\d)", "", str(value or "").strip())
 
 
 def _files_by_id(record: dict[str, Any]) -> dict[int, dict[str, Any]]:
@@ -326,7 +334,7 @@ class NexusSource(ModSource):
             name=_plain(m.get("name")) or f"Mod {mod_id}",
             author=_plain(m.get("author") or m.get("uploaded_by")),
             description=_plain(m.get("summary")),
-            versions=[RemoteVersion(version=str(m.get("version") or "").strip(), download_url="")],
+            versions=[RemoteVersion(version=_clean_version(m.get("version")), download_url="")],
             icon_url=str(m.get("picture_url") or ""),
             page_url=mod_page(domain, mod_id),
             categories=[cat] if cat else [],
@@ -409,7 +417,7 @@ class NexusSource(ModSource):
         name = _plain(f.get("name"))
         desc = _plain(f.get("description"))
         return RemoteVersion(
-            version=str(f.get("version") or f.get("mod_version") or mod.get("version") or "").strip() or "0",
+            version=_clean_version(f.get("version") or f.get("mod_version") or mod.get("version")) or "0",
             download_url="",
             file_name=str(f.get("file_name") or ""),
             file_size=size,
