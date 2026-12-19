@@ -24,6 +24,10 @@ LEGACY_PROFILE_GET_URL = "https://thunderstore.io/api/experimental/legacyprofile
 COMMUNITIES_URL = "https://thunderstore.io/api/experimental/community/"
 
 
+# Without internet a saved list is shown; its download is tried again at most this often (seconds)
+SAVED_LIST_RETRY_S = 60
+
+
 def _parse_package(raw: dict) -> Optional[ThunderstorePackage]:
     versions_raw = raw.get("versions") or []
     if not versions_raw:
@@ -74,6 +78,7 @@ class ThunderstoreClient:
         self._mem_cache: dict[str, list[ThunderstorePackage]] = {}
         # Lists served from the disk copy because the download failed (no internet): when that copy was saved
         self.saved_list_at: dict[str, float] = {}
+        self._saved_retry_at: dict[str, float] = {}  # A saved list is kept; the download is tried again after this
         self._communities_cache: Optional[list[dict[str, str]]] = None
         self._communities_lock = threading.Lock()
 
@@ -104,7 +109,8 @@ class ThunderstoreClient:
             return []
 
         if not force_refresh and ts_slug in self._mem_cache:
-            return self._mem_cache[ts_slug]
+            if ts_slug not in self.saved_list_at or time.time() < self._saved_retry_at.get(ts_slug, 0):
+                return self._mem_cache[ts_slug]
 
         cache_file = self.storage.packages_cache_dir / f"{ts_slug}.json"
         ttl_sec = max(1, self.storage.settings.cache_ttl_minutes) * 60
@@ -127,12 +133,18 @@ class ThunderstoreClient:
                 raw_list = resp.json()
             except requests.RequestException:
                 # No internet (or offline mode): the saved copy, however old, beats no list at all
+                self._saved_retry_at[ts_slug] = time.time() + SAVED_LIST_RETRY_S
+                if ts_slug in self.saved_list_at and ts_slug in self._mem_cache:
+                    return self._mem_cache[ts_slug]
                 saved = self._read_saved_list(cache_file)
                 if saved is None:
                     raise
                 self.saved_list_at[ts_slug] = cache_file.stat().st_mtime
-                return [p for p in (_parse_package(i) for i in saved if isinstance(i, dict)) if p]  # Not kept: retried next time
+                pkgs = [p for p in (_parse_package(i) for i in saved if isinstance(i, dict)) if p]
+                self._mem_cache[ts_slug] = pkgs  # Pages and searches use it; "Reintentar" asks for a fresh list
+                return pkgs
             self.saved_list_at.pop(ts_slug, None)
+            self._saved_retry_at.pop(ts_slug, None)
             try:
                 cache_file.parent.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(

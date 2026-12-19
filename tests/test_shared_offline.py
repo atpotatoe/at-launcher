@@ -238,6 +238,18 @@ class ServerTests(unittest.TestCase):
                 self.assertIsNotNone(res["saved_at"])
                 self.assertEqual(res["network"], {**res["network"], "offline_mode": False, "online": False})
                 self.assertTrue(transport.sent)
+                # Pages and searches use the kept list: no new download try (a slow network would stall each one)
+                tries = len(transport.sent)
+                with mock.patch("atlauncher_app.core.thunderstore.ThunderstoreClient._read_saved_list") as reread:
+                    code, res = call("/api/thunderstore/packages?game=valheim&page=1&search=beta")
+                    reread.assert_not_called()
+                self.assertEqual((code, [p["name"] for p in res["packages"]]), (200, ["Beta"]))
+                self.assertIsNotNone(res["saved_at"])
+                self.assertEqual(len(transport.sent), tries)
+                # A minute later the download is tried again
+                ctx.ts_client._saved_retry_at[game.effective_ts_slug] = 0
+                call("/api/thunderstore/packages?game=valheim")
+                self.assertEqual(len(transport.sent), tries + 1)
                 # The internet is back: "Reintentar" sees it, and the list is fresh again
                 transport.fail = False
                 self.assertTrue(call("/api/network/check", {})[1]["network"]["online"])
