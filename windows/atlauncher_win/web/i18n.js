@@ -31,6 +31,7 @@
     'Mods Instalados': ['Installed Mods', 'Mods Instalados', 'Mods Installés', 'Installierte Mods', '導入済みMod'],
     'Editor de Config': ['Config Editor', 'Editor de Config', 'Éditeur Config', 'Konfig-Editor', '設定エディター'],
     'Logs (BepInEx)': ['Logs (BepInEx)', 'Logs (BepInEx)', 'Journaux (BepInEx)', 'Protokolle (BepInEx)', 'ログ (BepInEx)'],
+    'Logs': ['Logs', 'Logs', 'Journaux', 'Protokolle', 'ログ'],
     'Sistema / Proton': ['System / Proton', 'Sistema / Proton', 'Système / Proton', 'System / Proton', 'システム / Proton'],
     'Sistema / Doorstop': ['System / Doorstop', 'Sistema / Doorstop', 'Système / Doorstop', 'System / Doorstop', 'システム / Doorstop'],
     'Iniciar con Mods': ['Launch Modded', 'Iniciar com Mods', 'Lancer avec Mods', 'Mit Mods starten', 'Mod有効で起動'],
@@ -183,6 +184,8 @@
     // Logs View
     'Registros de BepInEx y Consola': ['BepInEx & Console Logs', 'Registros do BepInEx e Console', 'Journaux BepInEx et Console', 'BepInEx- & Konsolenprotokolle', 'BepInEx・コンソールログ'],
     'BepInEx LogOutput.log (en vivo)': ['BepInEx LogOutput.log (live)', 'BepInEx LogOutput.log (ao vivo)', 'BepInEx LogOutput.log (en direct)', 'BepInEx LogOutput.log (live)', 'BepInEx LogOutput.log (ライブ)'],
+    'Registros y consola': ['Logs & console', 'Registros e console', 'Journaux et console', 'Protokolle & Konsole', 'ログとコンソール'],
+    '{name} (en vivo)': ['{name} (live)', '{name} (ao vivo)', '{name} (en direct)', '{name} (live)', '{name} (ライブ)'],
     'Consola del proceso (.exe)': ['Process console (.exe)', 'Console do processo (.exe)', 'Console du processus (.exe)', 'Prozesskonsole (.exe)', 'プロセスコンソール (.exe)'],
     'Salida de consola de registros': ['Log console output', 'Saída do console de registros', 'Sortie console des journaux', 'Protokoll-Konsolenausgabe', 'ログコンソール出力'],
     'Recargar registros': ['Reload logs', 'Recarregar registros', 'Recharger les journaux', 'Protokolle neu laden', 'ログを再読み込み'],

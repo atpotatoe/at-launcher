@@ -1824,9 +1824,39 @@
 
   // ---- Logs View ----
 
+  function markLogSource(opt) {
+    $('logs-source-label').textContent = opt.querySelector('span')?.textContent || '';
+    document.querySelectorAll('.logs-source-option').forEach((o) => {
+      const sel = o === opt;
+      o.classList.toggle('bg-dark-surface-container-high', sel);
+      o.classList.toggle('text-dark-on-surface', sel);
+      o.classList.toggle('text-dark-on-surface-variant', !sel);
+      const chk = o.querySelector('.logs-source-check');
+      if (chk) {
+        if (sel) chk.removeAttribute('hidden');
+        else chk.setAttribute('hidden', '');
+      }
+    });
+  }
+
+  // The first log is the game's mod loader's own (BepInEx LogOutput.log, MelonLoader Latest.log...);
+  // Preloader.log is BepInEx's alone
+  function syncLogSources(game) {
+    const loaderLog = game.loader_log_name || '';
+    const isBepInEx = String(game.mod_loader || '').startsWith('bepinex');
+    $('logs-source-loader').hidden = !loaderLog;
+    $('logs-source-preloader').hidden = !isBepInEx;
+    if (loaderLog) $('logs-source-loader-name').textContent = t('{name} (en vivo)', { name: loaderLog });
+    const available = [loaderLog ? 'logoutput' : '', isBepInEx ? 'preloader' : '', 'proton'].filter(Boolean);
+    if (!available.includes(state.logsSource)) state.logsSource = available[0];
+    const current = document.querySelector(`.logs-source-option[data-value="${state.logsSource}"]`);
+    if (current) markLogSource(current);
+  }
+
   async function loadLogs() {
     const game = getSelectedGame();
     if (!game) return;
+    syncLogSources(game);
     try {
       const data = await apiGet(`/api/logs?game=${encodeURIComponent(game.slug)}&source=${encodeURIComponent(state.logsSource)}`);
       state.logsPath = data.path || '';
@@ -2732,18 +2762,7 @@
     document.querySelectorAll('.logs-source-option').forEach((opt) => {
       opt.addEventListener('click', () => {
         state.logsSource = opt.getAttribute('data-value') || 'logoutput';
-        $('logs-source-label').textContent = opt.querySelector('span')?.textContent || '';
-        document.querySelectorAll('.logs-source-option').forEach((o) => {
-          const sel = o === opt;
-          o.classList.toggle('bg-dark-surface-container-high', sel);
-          o.classList.toggle('text-dark-on-surface', sel);
-          o.classList.toggle('text-dark-on-surface-variant', !sel);
-          const chk = o.querySelector('.logs-source-check');
-          if (chk) {
-            if (sel) chk.removeAttribute('hidden');
-            else chk.setAttribute('hidden', '');
-          }
-        });
+        markLogSource(opt);
         $('logs-source-menu').setAttribute('hidden', '');
         loadLogs();
       });

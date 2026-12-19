@@ -29,6 +29,7 @@ from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
 from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
 from atlauncher_shared.loaders.folder import ModFolderLoader
+from atlauncher_shared.logs import log_candidates, read_log
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -363,6 +364,7 @@ class BackendContext:
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
             "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
+            "loader_log_name": get_loader(game.mod_loader).log_name,  # The Logs tab's first source
             "mod_folder": mod_folder,  # folder:<path> and SRML: the game folder the mods are copied into
             "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
@@ -973,40 +975,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 pdir = self.ctx.storage.profile_dir(game.slug, prof)
                 gdir = self.ctx.launcher.resolve_game_dir(game)
 
-                if source == "preloader":
-                    candidates = [pdir / "BepInEx" / "Preloader.log"]
-                    if gdir:
-                        candidates.append(gdir / "BepInEx" / "Preloader.log")
-                elif source == "proton":
-                    candidates = [self.ctx.storage.logs_dir / f"proton-{game.slug}.log"]
-                else:
-                    candidates = [pdir / "BepInEx" / "LogOutput.log"]
-                    if gdir:
-                        candidates.append(gdir / "BepInEx" / "LogOutput.log")
-
-                chosen = next((c for c in candidates if c.is_file()), candidates[0])
-                content = ""
-                if chosen.is_file():
-                    try:
-                        text = chosen.read_text(encoding="utf-8", errors="replace")
-                        lines = text.splitlines()
-                        content = "\n".join(lines[-800:])
-                    except OSError as exc:
-                        content = f"Error leyendo registro: {exc}"
-                else:
-                    content = (
-                        f"Aún no existe el archivo de registro:\n{chosen}\n\n"
-                        f"Inicia {game.name} con Mods para que BepInEx / Proton genere registros en vivo."
-                    )
-
-                self._send_json(
-                    {
-                        "source": source,
-                        "path": str(chosen),
-                        "exists": chosen.is_file(),
-                        "content": content,
-                    }
+                loader = get_loader(game.mod_loader)
+                candidates = log_candidates(
+                    loader, source, pdir, gdir, self.ctx.storage.logs_dir / f"proton-{game.slug}.log"
                 )
+                self._send_json({"source": source, **read_log(candidates, game.name, loader.display_name)})
                 return
 
             if path == "/api/profiles/export-r2z":

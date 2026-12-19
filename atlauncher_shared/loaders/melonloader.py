@@ -66,10 +66,18 @@ class MelonLoaderLoader(ModLoader):
     deploys_into_game_dir = True
     runtime_ref = ("melonloader", ML_PACKAGE_ID)
     wine_dll_overrides = ("version",)
+    log_name = "MelonLoader Latest.log"
 
     @staticmethod
     def base_dir(profile_dir: Path) -> Path:
         return Path(profile_dir) / PROFILE_ROOT
+
+    def log_files(self, profile_dir: Path, game_dir: Optional[Path]) -> list[Path]:
+        # MelonLoader logs in its base folder: the profile's, given by --melonloader.basedir. One in the game
+        # folder comes from a start without it (MelonLoader then says it can't find its files).
+        return [self.base_dir(profile_dir) / "MelonLoader" / "Latest.log"] + (
+            [Path(game_dir) / "MelonLoader" / "Latest.log"] if game_dir else []
+        )
 
     def detect_runtime_archive(self, mod_id: str, namelist: list[str]) -> tuple[bool, str]:
         is_rt, prefix = _is_runtime_namelist(namelist)

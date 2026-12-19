@@ -205,6 +205,13 @@ class BepInExLoader(ModLoader):
         self.id = loader_id
         self.display_name = "BepInEx IL2CPP" if loader_id == "bepinex_il2cpp" else "BepInEx"
         self.runtime_display_name = "BepInExPack"
+        self.log_name = "BepInEx LogOutput.log"
+
+    def log_files(self, profile_dir: Path, game_dir: Optional[Path]) -> list[Path]:
+        # BepInEx logs next to its core folder: the profile's (Doorstop points the game there)
+        return [Path(profile_dir) / "BepInEx" / "LogOutput.log"] + (
+            [Path(game_dir) / "BepInEx" / "LogOutput.log"] if game_dir else []
+        )
 
     def detect_runtime_archive(self, mod_id: str, namelist: list[str]) -> tuple[bool, str]:
         is_pack, prefix = detect_bepinex_pack(mod_id, namelist)

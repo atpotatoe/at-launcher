@@ -33,6 +33,11 @@ class ModLoader:
     display_name: str = ""
     runtime_display_name: str = ""  # Shown in "install X first" hints
     deploys_into_game_dir: bool = False  # True for loaders whose files must be copied into the game folder
+    log_name: str = ""  # The loader's own log, as the Logs tab names it ("" when it keeps none AT Launcher knows)
+
+    def log_files(self, profile_dir: Path, game_dir: Optional[Path]) -> list[Path]:
+        """Where the loader writes its log (the Logs tab shows the newest of these that exists)."""
+        return []
 
     def detect_runtime_archive(self, mod_id: str, namelist: list[str]) -> tuple[bool, str]:
         """Return (is this archive the loader runtime itself, top-level prefix to strip)."""

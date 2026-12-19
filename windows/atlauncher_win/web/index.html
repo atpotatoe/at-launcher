@@ -92,7 +92,7 @@
 
               <button id="nav-logs" type="button" class="nav-link flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
                 <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
-                <span class="font-label text-label-lg" data-i18n="nav_logs">Logs (BepInEx)</span>
+                <span class="font-label text-label-lg" data-i18n="nav_logs">Logs</span>
               </button>
 
               <button id="nav-proton" type="button" class="nav-link flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left">
@@ -673,7 +673,7 @@
       <div id="logs-view" hidden class="flex-1 flex flex-col">
         <div class="px-gutter-xl pt-gutter-lg pb-gutter-md border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
           <div class="flex items-center gap-gutter-md">
-            <h1 class="font-headline text-headline-lg text-dark-on-surface">Registros de BepInEx y Consola</h1>
+            <h1 class="font-headline text-headline-lg text-dark-on-surface">Registros y consola</h1>
             <span id="logs-view-game-subtitle" class="font-mono text-mono-sm text-dark-on-surface-variant">Juego • Perfil: Default</span>
           </div>
         </div>
@@ -687,11 +687,11 @@
               </button>
 
               <div id="logs-source-menu" role="menu" hidden class="absolute left-0 mt-gutter-sm w-64 z-30 rounded-md bg-dark-surface-container/95 backdrop-blur-md border border-dark-outline-variant p-gutter-xs flex flex-col gap-gutter-xs shadow-xl">
-                <button type="button" data-value="logoutput" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
-                  <span class="font-label text-label-lg">BepInEx LogOutput.log (en vivo)</span>
+                <button id="logs-source-loader" type="button" data-value="logoutput" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface text-left">
+                  <span id="logs-source-loader-name" class="font-label text-label-lg">BepInEx LogOutput.log (en vivo)</span>
                   <span class="logs-source-check material-symbols-outlined text-body-lg text-accent">check</span>
                 </button>
-                <button type="button" data-value="preloader" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
+                <button id="logs-source-preloader" type="button" data-value="preloader" class="logs-source-option w-full flex items-center justify-between px-gutter-sm py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left">
                   <span class="font-label text-label-lg">BepInEx Preloader.log</span>
                   <span class="logs-source-check material-symbols-outlined text-body-lg text-accent" hidden>check</span>
                 </button>
