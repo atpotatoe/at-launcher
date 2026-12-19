@@ -34,6 +34,7 @@ from atlauncher_shared.network import NetworkState, friendly_error, guard_sessio
 from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
 from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.logs import log_candidates, read_log
+from atlauncher_shared.programs import NotAModError
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -1064,7 +1065,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         if not pkg:
                             continue
                         ctx.set_progress(True, f"[{i}/{len(items)}] Actualizando {pkg.name} → v{ver.version_number}...")
-                        ctx.installer.install_package(game, prof, pkg, pkgs, version=ver)
+                        try:
+                            ctx.installer.install_package(game, prof, pkg, pkgs, version=ver)
+                        except NotAModError:  # A program (a mod manager...): the other updates still run
+                            report.setdefault("errors", []).append(f"{pkg.name}: es un programa, no un mod")
+                            continue
                         count += 1
                 finally:
                     ctx.set_progress(False)

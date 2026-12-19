@@ -20,6 +20,7 @@ from .routes import SOURCE_DISPLAY_NAMES
 from .archives import zip_view
 from .network import friendly_error, is_connection_problem
 from .nxm import NxmLink
+from .programs import NotAModError
 from .sources.base import ModSource, SourceUserError, archive_kind
 from .sources.nexus import (
     NexusAuthRequired,
@@ -646,6 +647,8 @@ class OnlineModsService:
                 count += 1
             except SourceUserError as exc:
                 report["errors"].append(f"{m.name}: {exc}")
+            except NotAModError:  # Its new version is only an installer: the installed one stays
+                report["errors"].append(f"{m.name}: es un programa, no un mod")
             except Exception as exc:  # A network or disk problem with one mod: keep updating the rest
                 report["errors"].append(f"{m.name}: no se pudo actualizar ({type(exc).__name__})")
         return count

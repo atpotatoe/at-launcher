@@ -30,6 +30,7 @@ from atlauncher_shared.network import NetworkState, friendly_error, guard_sessio
 from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
 from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.logs import log_candidates, read_log
+from atlauncher_shared.programs import NotAModError
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -1581,14 +1582,18 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             True,
                             f"[{idx}/{len(items)}] Actualizando {pkg.name} → v{ver.version_number}...",
                         )
-                        self.ctx.installer.install_package(
-                            game=game,
-                            profile_name=prof,
-                            pkg=pkg,
-                            packages_index=pkgs,
-                            version=ver,
-                            install_dependencies=True,
-                        )
+                        try:
+                            self.ctx.installer.install_package(
+                                game=game,
+                                profile_name=prof,
+                                pkg=pkg,
+                                packages_index=pkgs,
+                                version=ver,
+                                install_dependencies=True,
+                            )
+                        except NotAModError:  # A program (a mod manager...): the other updates still run
+                            report.setdefault("errors", []).append(f"{pkg.name}: es un programa, no un mod")
+                            continue
                         updated_count += 1
                 except _NoThunderstore:
                     pass

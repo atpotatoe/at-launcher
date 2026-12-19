@@ -143,5 +143,58 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue(any(m.startswith("Aviso: GaleModManager no es un mod") for m in said), said)
 
 
+class UpdateAllRouteTests(unittest.TestCase):
+    def test_update_all_skips_a_program_and_updates_the_rest(self) -> None:
+        import os
+        import urllib.error
+        import urllib.request
+        from unittest import mock
+
+        from atlauncher_app.models import InstalledMod
+        from atlauncher_app.server import BackendContext, start_api_server
+
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            cfg = tmp / "cfg" / "atlauncher" / "settings.json"
+            cfg.parent.mkdir(parents=True)
+            cfg.write_text(json.dumps({"data_dir": str(tmp / "data"), "migrated_tuxmodman": True}), encoding="utf-8")
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(tmp / "cfg")}), \
+                    mock.patch("atlauncher_shared.nexus_auth.NexusKeyStore.__init__.__defaults__", (None, 3.0)):
+                ctx = BackendContext()
+            slug = "content-warning"  # Built in, with Thunderstore
+            prof = ctx.storage.get_active_profile(slug)
+            ctx.storage.create_profile(slug, prof)
+            ctx.storage.save_installed_mods(slug, prof, [  # Installed before AT Launcher refused programs
+                InstalledMod(full_name="Kesomannen-GaleModManager", name="GaleModManager", author="Kesomannen",
+                             version="1.0.0", source="thunderstore"),
+                InstalledMod(full_name="Someone-Mod", name="Mod", author="Someone", version="1.0.0",
+                             source="thunderstore"),
+            ])
+            gale, mod = _pkg("Kesomannen-GaleModManager", "2.0.0"), _pkg("Someone-Mod", "2.0.0")
+            zips: dict[str, Path] = {}
+            for pkg, entries in ((gale, GALE), (mod, {"plugins/Mod.dll": b"dll"})):
+                zips[pkg.latest.full_name] = tmp / f"{pkg.name}.zip"
+                with zipfile.ZipFile(zips[pkg.latest.full_name], "w") as zf:
+                    for member, data in entries.items():
+                        zf.writestr(member, data)
+            ctx.installer.client = _Client(zips)
+            ctx.ts_client.get_packages = lambda game, force_refresh=False: [gale, mod]  # type: ignore[method-assign]
+            srv, url = start_api_server(ctx, port=0)
+            try:
+                req = urllib.request.Request(
+                    url + "/api/mods/update", data=json.dumps({"game": slug}).encode(),
+                    headers={"Content-Type": "application/json", "X-AT-Token": ctx.api_token},
+                )
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    res = json.loads(r.read())
+            finally:
+                srv.shutdown()
+                srv.server_close()
+            self.assertEqual(res["updated_count"], 1)
+            self.assertEqual(res["errors"], ["GaleModManager: es un programa, no un mod"])
+            versions = {m.full_name: m.version for m in ctx.storage.load_installed_mods(slug, prof)}
+            self.assertEqual(versions, {"Kesomannen-GaleModManager": "1.0.0", "Someone-Mod": "2.0.0"})
+
+
 if __name__ == "__main__":
     unittest.main()
