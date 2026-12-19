@@ -945,6 +945,13 @@
                 </div>
                 <select id="settings-loader-select" aria-label="Cargador de mods" class="h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-label-lg font-label text-dark-on-surface focus:border-accent focus:ring-0"></select>
               </div>
+              <div id="settings-loader-folder-row" class="px-gutter-md py-gutter-sm flex items-center gap-gutter-sm" hidden>
+                <input id="settings-loader-folder-input" type="text" placeholder="Carpeta dentro del juego donde van los mods (ej. Mods)" aria-label="Carpeta de mods dentro del juego" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">folder</span>
+                <button id="settings-loader-folder-save" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                  <span class="font-label text-label-lg">Guardar</span>
+                </button>
+              </div>
 
               <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs min-w-0">
@@ -1338,7 +1345,12 @@
                   <option value="bepinex">BepInEx</option>
                   <option value="bepinex_il2cpp">BepInEx IL2CPP</option>
                   <option value="melonloader">MelonLoader</option>
+                  <option value="folder">Carpeta de mods (sin cargador)</option>
                 </select>
+              </label>
+              <label id="add-loader-folder-row" class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text" hidden>
+                <input id="add-game-loader-folder-input" type="text" placeholder="Carpeta dentro del juego donde van los mods (ej. Mods)" aria-label="Carpeta de mods dentro del juego" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">
+                <span class="material-symbols-outlined text-body-lg text-dark-on-surface-variant shrink-0" aria-hidden="true">folder</span>
               </label>
               <label class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm cursor-text">
                 <input id="add-game-appid-input" type="text" placeholder="ID de Steam para extraer portada oficial (automático)" class="w-full bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant focus:ring-0">

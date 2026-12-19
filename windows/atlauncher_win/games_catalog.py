@@ -26,6 +26,19 @@ BUILTIN_GAMES: list[GameDef] = [
         accent_color="#6366f1",
     ),
     GameDef(
+        slug="slime-rancher",
+        thunderstore_slug="",  # No Thunderstore community; mods come from Nexus Mods or "+ Mod local"
+        name="Slime Rancher",
+        steam_appid="433340",
+        artwork_appid="433340",
+        exe_names=["SlimeRancher.exe"],
+        steam_folder_name="Slime Rancher",
+        mod_loader="srml",  # Its mods are SRML mods (SRML/Mods); the user installs SRML once with its installer
+        bepinex_pack_name="",
+        nexus_domain="slimerancher",
+        accent_color="#f9a8d4",
+    ),
+    GameDef(
         slug="slime-rancher-2",
         thunderstore_slug="",  # No Thunderstore community; mods come from Nexus Mods or "+ Mod local"
         name="Slime Rancher 2",

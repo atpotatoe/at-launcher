@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
-from .loaders import get_loader, is_known_loader
+from .loaders import get_loader, normalize_loader_id
 
 
 def ensure_custom_entry(custom_games: list[dict[str, Any]], game: Any) -> dict[str, Any]:
@@ -41,9 +41,9 @@ def set_game_mod_loader(
     MelonLoader or Modding API). Raises ValueError for an unknown loader, and lets the RuntimeError of
     `clean_game_folder` through (e.g. the game is running), in which case nothing is saved.
     """
-    new_id = (loader_id or "").strip().lower()
-    if not is_known_loader(new_id):
-        raise ValueError(f"Cargador de mods desconocido: {loader_id}")
+    new_id = normalize_loader_id(loader_id)
+    if not new_id:
+        raise ValueError(f"Cargador de mods desconocido o carpeta no válida: {loader_id}")
     if new_id != get_loader(game.mod_loader).id and clean_game_folder is not None:
         clean_game_folder()
     entry = ensure_custom_entry(custom_games, game)

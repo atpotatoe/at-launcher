@@ -411,6 +411,8 @@ class GameDirDeployer:
                 self._copy_atomic(src, target)
                 result.deployed.append(rel)
 
+        # Folders we created that step 1 emptied (a mod's folder after it was disabled or uninstalled)
+        self._prune_created_dirs(data)
         self._save_manifest(data)
         return result
 

@@ -475,7 +475,7 @@ class BuiltinNexusDomainTests(unittest.TestCase):
         expected = {
             "lethal-company": "lethalcompany", "valheim": "valheim", "peak": "peak", "cult-of-the-lamb": "cultofthelamb",
             "hollow-knight-silksong": "hollowknightsilksong", "schedule-i": "schedule1",
-            "hollow-knight": "hollowknight", "slime-rancher-2": "slimerancher2",
+            "hollow-knight": "hollowknight", "slime-rancher": "slimerancher", "slime-rancher-2": "slimerancher2",
         }
         for catalog in _catalogs():
             games = {g.slug: g for g in catalog([])}

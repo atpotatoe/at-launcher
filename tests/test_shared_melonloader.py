@@ -526,8 +526,9 @@ class CatalogAndLoaderSwitchTests(unittest.TestCase):
         self.assertEqual(custom[0]["mod_loader"], "bepinex")  # Nothing saved
 
     def test_loader_choices_offer_game_specific_loaders_only_to_their_game(self) -> None:
-        self.assertEqual([c["id"] for c in loader_choices("bepinex", "")], ["bepinex", "bepinex_il2cpp", "melonloader"])
-        self.assertEqual([c["id"] for c in loader_choices("bepinex", "hk_api")][-1], "hk_api")
+        # "folder" (a mod folder, no loader) is always last
+        self.assertEqual([c["id"] for c in loader_choices("bepinex", "")], ["bepinex", "bepinex_il2cpp", "melonloader", "folder"])
+        self.assertEqual([c["id"] for c in loader_choices("bepinex", "hk_api")][-2:], ["hk_api", "folder"])
 
 
 class PeHeaderTests(unittest.TestCase):

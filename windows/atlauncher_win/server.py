@@ -31,7 +31,8 @@ from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_d
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
-from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices, other_loader_name
+from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
+from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -322,6 +323,7 @@ class BackendContext:
         bep = next((m for m in mods if m.is_bepinex_pack), None)
         pdir = self.storage.profile_dir(game.slug, prof)
         loader = get_loader(game.mod_loader)
+        mod_folder = loader.target if isinstance(loader, ModFolderLoader) else ""
         # "ready" means BepInEx's preloader for BepInEx, and the loader runtime in the profile for the others
         preloader = find_bepinex_preloader(pdir) if loader.id.startswith("bepinex") else loader.runtime_entry(pdir)
         install_dir = ov.game_dir or game.detected_install_dir
@@ -360,6 +362,7 @@ class BackendContext:
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
             "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
+            "mod_folder": mod_folder,  # folder:<path> and SRML: the game folder the mods are copied into
             "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
@@ -378,7 +381,7 @@ class BackendContext:
             "mods_count": len(mods),
             "active_mods_count": sum(1 for m in mods if m.enabled),
             "ts_mods_count": self.ts_client.get_cached_package_count(game),
-            "bepinex_version": (
+            "bepinex_version": loader.display_name if mod_folder else (
                 f"{_rt_label(loader)} {bep.version}" if bep else (f"{_rt_label(loader)} listo" if preloader else f"Sin {_rt_label(loader)}")
             ),
             "disk_size_bytes": disk_bytes,
@@ -1289,9 +1292,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         steam_appid = s("steam_appid")
         artwork_appid = s("artwork_appid") or steam_appid
         exe_path, install_dir, cover = s("exe_path"), s("install_dir"), s("custom_cover_path")
-        chosen_loader = s("mod_loader").lower()  # "" = automatic
-        if chosen_loader and not is_known_loader(chosen_loader):
-            return self._json({"error": f"Cargador de mods desconocido: {chosen_loader}"}, 400)
+        raw_loader = s("mod_loader")  # "" = automatic
+        chosen_loader = normalize_loader_id(raw_loader)  # folder:<path> keeps the path's case
+        if raw_loader and not chosen_loader:
+            return self._json({"error": f"Cargador de mods desconocido o carpeta no válida: {raw_loader}"}, 400)
 
         if exe_path:
             ep = Path(exe_path).expanduser()

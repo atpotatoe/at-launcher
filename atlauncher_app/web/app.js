@@ -117,6 +117,26 @@
     return data;
   }
 
+  // folder:<path> loader ids ("Mod folder" in the pickers): the path, or null for other loaders
+  function loaderFolderPath(loaderId) {
+    const id = String(loaderId || '');
+    return id.toLowerCase().startsWith('folder:') ? id.slice('folder:'.length) : null;
+  }
+
+  function showLoaderFolderRow(show, path) {
+    const row = $('settings-loader-folder-row');
+    if (!row) return;
+    row.hidden = !show;
+    const input = $('settings-loader-folder-input');
+    if (input && show && path !== null && path !== undefined && document.activeElement !== input) input.value = path;
+  }
+
+  function addGameLoaderId() {
+    const v = $('add-game-loader-select')?.value || '';
+    if (v !== 'folder') return v;
+    return `folder:${($('add-game-loader-folder-input')?.value || '').trim() || 'Mods'}`;
+  }
+
   function showToast(message, isError = false) {
     const toast = $('update-complete-toast');
     const textEl = $('update-toast-text');
@@ -1842,12 +1862,15 @@
     const bepIcon = $('proton-bepinex-icon');
     const bepPath = $('proton-bepinex-path');
     const isBep = (game.mod_loader || 'bepinex').startsWith('bepinex');
+    const modFolder = game.mod_folder || '';  // Mod folder loaders (SRML too): nothing to load into the profile
     const cmdEl = $('proton-launch-cmd');
     const introEl = $('proton-launch-intro');
     const proxyDlls = game.proxy_dlls && game.proxy_dlls.length ? game.proxy_dlls : ['winhttp'];
-    if (cmdEl) cmdEl.textContent = `WINEDLLOVERRIDES="${proxyDlls.map((d) => `${d}=n,b`).join(';')}" %command%`;
+    if (cmdEl) cmdEl.textContent = modFolder ? '%command%' : `WINEDLLOVERRIDES="${proxyDlls.map((d) => `${d}=n,b`).join(';')}" %command%`;
     if (introEl) {
-      introEl.textContent = isBep
+      introEl.textContent = modFolder
+        ? t('Este cargador no necesita overrides de Proton: inicia el juego desde AT Launcher para que copie tus mods a la carpeta del juego.')
+        : isBep
         ? t('AT Launcher aplica automáticamente winhttp=native,builtin. Si lanzas manualmente desde Steam, puedes copiar esta línea:')
         : t('AT Launcher aplica automáticamente {dlls}=native,builtin y le indica a {loader} la carpeta del perfil. Inicia el juego desde AT Launcher para usar tus mods; esta línea solo activa el override:', {
           dlls: proxyDlls.join(', '),
@@ -1856,9 +1879,11 @@
     }
     const rtTitle = $('proton-runtime-title');
     if (rtTitle) {
-      rtTitle.textContent = isBep
-        ? t('BepInExPack en perfil activo')
-        : t('{name} en perfil activo', { name: game.mod_loader_runtime_label || game.mod_loader_label });
+      rtTitle.textContent = modFolder
+        ? t('Carpeta de mods del juego: {folder}', { folder: modFolder })
+        : isBep
+          ? t('BepInExPack en perfil activo')
+          : t('{name} en perfil activo', { name: game.mod_loader_runtime_label || game.mod_loader_label });
     }
     const regTitle = $('proton-reg-title');
     if (regTitle) {
@@ -1867,7 +1892,11 @@
         ? t('Override Proton winhttp (user.reg)')
         : t('Override Proton {dlls} (user.reg)', { dlls: dllNames });
     }
-    if (game.preloader_ready) {
+    if (modFolder) {
+      bepIcon.textContent = 'folder';
+      bepIcon.className = 'material-symbols-outlined text-body-lg text-success shrink-0 icon-filled';
+      bepPath.textContent = t('Los mods del perfil se copian a {folder} al iniciar con mods y se quitan al iniciar Vanilla.', { folder: modFolder });
+    } else if (game.preloader_ready) {
       bepIcon.textContent = 'check_box';
       bepIcon.className = 'material-symbols-outlined text-body-lg text-success shrink-0 icon-filled';
       bepPath.textContent = `Listo: ${game.preloader_path}`;
@@ -1937,8 +1966,12 @@
     if (!game) return;
     const lSelect = $('settings-loader-select');
     if (lSelect) {
+      // A mod folder is saved as folder:<path>; the picker shows "Mod folder" and the path goes in the text field
+      const folderPath = loaderFolderPath(game.mod_loader);
+      const current = folderPath === null ? game.mod_loader : 'folder';
       lSelect.innerHTML = (game.mod_loader_choices || []).map((c) =>
-        `<option value="${escapeHtml(c.id)}" ${c.id === game.mod_loader ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+        `<option value="${escapeHtml(c.id)}" ${c.id === current ? 'selected' : ''}>${escapeHtml(t(c.name))}</option>`).join('');
+      showLoaderFolderRow(folderPath !== null, folderPath);
     }
     $('settings-game-dir-path').textContent = game.install_dir || t('No configurada');
     $('settings-exe-path').textContent = game.exe_path || t('Auto-detectado al iniciar');
@@ -2123,6 +2156,8 @@
     $('add-game-ts-input').value = '';
     $('add-game-appid-input').value = '';
     if ($('add-game-loader-select')) $('add-game-loader-select').value = '';
+    if ($('add-game-loader-folder-input')) $('add-game-loader-folder-input').value = '';
+    if ($('add-loader-folder-row')) $('add-loader-folder-row').hidden = true;
     populateAddGameRunners();
     setAddGameMode(defaultMode);
     $('add-game-modal').removeAttribute('hidden');
@@ -2475,7 +2510,7 @@
         runner,
         proton_name: protonName,
         custom_cover_path: state.addCustomCoverPath,
-        mod_loader: state.addMode === 'local' ? ($('add-game-loader-select')?.value || '') : '',
+        mod_loader: state.addMode === 'local' ? addGameLoaderId() : '',
       };
 
       try {
@@ -2908,20 +2943,53 @@
       });
     });
 
-    $('settings-loader-select')?.addEventListener('change', async (e) => {
+    async function saveGameLoader(loaderId, label) {
       const g = getSelectedGame();
       if (!g) return;
       const prev = g.mod_loader;
-      const label = e.target.selectedOptions[0]?.textContent || e.target.value;
       try {
-        const res = await apiPost('/api/games/update', { slug: g.slug, mod_loader: e.target.value });
+        const res = await apiPost('/api/games/update', { slug: g.slug, mod_loader: loaderId });
         delete state.tsPrefetchCache[g.slug];
         ingestState(res.state, true);
+        const saved = loaderFolderPath(getSelectedGame()?.mod_loader);
+        if (saved !== null && $('settings-loader-folder-input')) $('settings-loader-folder-input').value = saved;
         showToast(t('Cargador de mods: {name}', { name: label }));
       } catch (err) {
-        e.target.value = prev;
+        const sel = $('settings-loader-select');
+        if (sel) sel.value = loaderFolderPath(prev) === null ? prev : 'folder';
+        showLoaderFolderRow(loaderFolderPath(prev) !== null, loaderFolderPath(prev));
         showToast(err.message, true);
       }
+    }
+
+    $('settings-loader-select')?.addEventListener('change', async (e) => {
+      if (e.target.value === 'folder') {
+        // Nothing is saved until the folder is given
+        const g = getSelectedGame();
+        showLoaderFolderRow(true, loaderFolderPath(g?.mod_loader) ?? 'Mods');
+        $('settings-loader-folder-input')?.focus();
+        return;
+      }
+      showLoaderFolderRow(false, null);
+      await saveGameLoader(e.target.value, e.target.selectedOptions[0]?.textContent || e.target.value);
+    });
+
+    const saveLoaderFolder = async () => {
+      const path = ($('settings-loader-folder-input')?.value || '').trim();
+      if (!path) {
+        showToast(t('Escribe la carpeta del juego donde van los mods (ej. Mods).'), true);
+        return;
+      }
+      await saveGameLoader(`folder:${path}`, t('Carpeta de mods ({path})', { path }));
+    };
+    $('settings-loader-folder-save')?.addEventListener('click', saveLoaderFolder);
+    $('settings-loader-folder-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') saveLoaderFolder();
+    });
+
+    $('add-game-loader-select')?.addEventListener('change', (e) => {
+      const row = $('add-loader-folder-row');
+      if (row) row.hidden = e.target.value !== 'folder';
     });
 
     $('settings-proton-select')?.addEventListener('change', async (e) => {

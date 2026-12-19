@@ -90,11 +90,13 @@ class OnlineModsService:
         """The game's online sources this build can actually serve (Thunderstore is handled by the app), minus
         the ones whose files need another loader than the game's (Hollow Knight's list after switching away
         from the Modding API)."""
-        loader_id = get_loader(game.mod_loader).id
+        loader = get_loader(game.mod_loader)
         return [
             s
             for s in getattr(game, "online_sources", [])
-            if (s == "thunderstore" or s in self.sources) and loader_id in SOURCE_LOADERS.get(s, (loader_id,))
+            if (s == "thunderstore" or s in self.sources)
+            and loader.id in SOURCE_LOADERS.get(s, (loader.id,))
+            and (loader.allowed_sources is None or s in loader.allowed_sources)
         ]
 
     def get_source(self, game: Any, source_id: str) -> ModSource:

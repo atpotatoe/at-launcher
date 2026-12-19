@@ -27,7 +27,8 @@ from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_d
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
-from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices, other_loader_name
+from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
+from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -289,9 +290,14 @@ class BackendContext:
         bep_mod = next((m for m in mods if m.is_bepinex_pack), None)
         pdir = self.storage.profile_dir(game.slug, active_prof)
         loader = get_loader(game.mod_loader)
+        mod_folder = loader.target if isinstance(loader, ModFolderLoader) else ""
         if loader.id.startswith("bepinex"):
             preloader = find_bepinex_preloader(pdir)
             bepinex_ver = f"BepInEx {bep_mod.version}" if bep_mod else ("BepInEx listo" if preloader else "Sin BepInEx")
+        elif mod_folder:
+            # The profile only holds mods, copied into the game at launch; the game's own loader (SRML) is the user's
+            preloader = loader.runtime_entry(pdir)
+            bepinex_ver = loader.display_name
         else:
             # Same fields for other loaders: "ready" means the loader runtime is in the profile
             preloader = loader.runtime_entry(pdir)
@@ -354,6 +360,7 @@ class BackendContext:
             "mod_loader": get_loader(game.mod_loader).id,
             "mod_loader_label": get_loader(game.mod_loader).display_name,
             "mod_loader_runtime_label": get_loader(game.mod_loader).runtime_display_name,
+            "mod_folder": mod_folder,  # folder:<path> and SRML: the game folder the mods are copied into
             "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
@@ -1114,9 +1121,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     proton_name = str(body.get("proton_name") or "").strip()
                     custom_cover = str(body.get("custom_cover_path") or "").strip()
                     custom_banner = str(body.get("custom_banner_path") or "").strip()
-                    chosen_loader = str(body.get("mod_loader") or "").strip().lower()  # "" = automatic
-                    if chosen_loader and not is_known_loader(chosen_loader):
-                        self._send_json({"error": f"Cargador de mods desconocido: {chosen_loader}"}, 400)
+                    raw_loader = str(body.get("mod_loader") or "").strip()  # "" = automatic
+                    chosen_loader = normalize_loader_id(raw_loader)  # folder:<path> keeps the path's case
+                    if raw_loader and not chosen_loader:
+                        self._send_json({"error": f"Cargador de mods desconocido o carpeta no válida: {raw_loader}"}, 400)
                         return
 
                     if exe_path:

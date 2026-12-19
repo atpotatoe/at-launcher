@@ -73,6 +73,9 @@ class ModLoader:
     # Windows DLLs the loader injects through; under Wine/Proton they need a native-first override.
     wine_dll_overrides: tuple[str, ...] = ()
 
+    # Online sources whose packages fit this loader's layout; None = any source the game has.
+    allowed_sources: Optional[tuple[str, ...]] = None
+
     def exclusive_dirs(self, game_dir: Path) -> list[str]:
         """Game-relative folders that must hold only the profile's files while deployed."""
         return []
