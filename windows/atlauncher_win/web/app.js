@@ -36,6 +36,7 @@
     tsNsfw: false,
     tsPrefetchCache: {},
     onlineSourceBySlug: {},
+    nexusSuggestions: {},  // slug -> {domain, name, mods} or null, asked once per session
     onlineCountBySlug: {},
     tsInflight: {},
 
@@ -712,7 +713,7 @@
         : `<span class="material-symbols-outlined text-title-md">${m.is_bepinex_pack ? 'deployed_code' : 'extension'}</span>`;
 
       const badges = [];
-      if (m.is_bepinex_pack) {
+      if (m.is_bepinex_pack && !m.other_loader) {  // An old loader's runtime is only "won't load" (below)
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(runtimeBadgeLabel(getSelectedGame()))}</span>`);
       }
       const modSource = m.effective_source || m.source || '';
@@ -726,6 +727,12 @@
       }
       if (m.has_update) {
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm">Nueva v${escapeHtml(m.latest_version)}</span>`);
+      }
+      if (m.other_loader) {
+        // Installed when the game used another loader (e.g. BepInEx before it moved to MelonLoader): it won't load
+        const current = (getSelectedGame() || {}).mod_loader_label || '';
+        const why = t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Desinstálalo y vuelve a instalarlo.', { loader: m.other_loader, current });
+        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm" title="${escapeHtml(why)}">${escapeHtml(t('Para {loader}: no se carga', { loader: m.other_loader }))}</span>`);
       }
 
       const depsLine = m.dependencies && m.dependencies.length > 0
@@ -957,6 +964,56 @@
     el.toggleAttribute('hidden', !text);
   }
 
+  // "This game also has mods on Nexus Mods": offered for a game with no Nexus link whose title matches one
+  async function renderNexusSuggestion(game) {
+    const box = $('nexus-suggestion');
+    if (!box) return;
+    box.setAttribute('hidden', '');
+    const linked = ((game && game.online_sources) || []).some((s) => s.id === 'nexus');
+    if (!game || linked || !(state.nexus && state.nexus.connected)) return;
+    let sug = state.nexusSuggestions[game.slug];
+    if (sug === undefined) {
+      try {
+        sug = (await apiGet(`/api/nexus/suggestion?game=${encodeURIComponent(game.slug)}`)).suggestion || null;
+      } catch (_) {
+        sug = null;
+      }
+      state.nexusSuggestions[game.slug] = sug;
+    }
+    const current = getSelectedGame();
+    if (!sug || !current || current.slug !== game.slug) return;
+    const text = $('nexus-suggestion-text');
+    if (text) {
+      text.textContent = t('{game} también tiene {mods} mods en Nexus Mods (nexusmods.com/{domain}). ¿Vincularlo para verlos aquí?', {
+        game: game.name, mods: formatNumber(sug.mods), domain: sug.domain,
+      });
+    }
+    box.dataset.slug = game.slug;
+    box.dataset.domain = sug.domain;
+    box.removeAttribute('hidden');
+  }
+
+  async function answerNexusSuggestion(link) {
+    const box = $('nexus-suggestion');
+    const slug = (box && box.dataset.slug) || '';
+    if (!slug) return;
+    try {
+      // Declining saves an empty domain: the user's choice, so the suggestion doesn't come back
+      const res = await apiPost('/api/games/update', { slug, nexus_domain: link ? (box.dataset.domain || '') : '' });
+      state.nexusSuggestions[slug] = null;
+      box.setAttribute('hidden', '');
+      ingestState(res.state, true);
+      if (link) {
+        state.onlineSourceBySlug[slug] = 'nexus';
+        state.tsPage = 1;
+        showToast(t('Dominio de Nexus Mods: {domain}', { domain: (getSelectedGame() || {}).nexus_domain || box.dataset.domain }));
+        loadThunderstorePackages(false);
+      }
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
   function renderNexusConnectState(game) {
     const listEl = $('thunderstore-mods-list');
     const summaryEl = $('thunderstore-count-summary');
@@ -1175,6 +1232,7 @@
     const game = getSelectedGame();
     if (!game) return;
     renderOnlineSourceSwitcher(game);
+    renderNexusSuggestion(game);
     const source = currentOnlineSource(game);
     if (source !== 'thunderstore') {
       await loadOtherSourcePackages(game, source, forceRefresh);
@@ -2712,6 +2770,9 @@
       ingestState(res.state, true);
       showToast('Parámetros adicionales guardados');
     });
+
+    $('nexus-suggestion-link-btn')?.addEventListener('click', () => answerNexusSuggestion(true));
+    $('nexus-suggestion-dismiss-btn')?.addEventListener('click', () => answerNexusSuggestion(false));
 
     $('settings-save-nexus-domain-btn')?.addEventListener('click', async () => {
       const g = getSelectedGame();

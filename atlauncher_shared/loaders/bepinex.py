@@ -108,6 +108,37 @@ def resolve_bepinex_destination(
     return Path("BepInEx", "plugins", full_name, *parts)
 
 
+# Folders a BepInEx mod archive has at its top level (inside the profile's BepInEx/ or as BepInEx/ itself)
+_BEPINEX_TOP_DIRS = {"bepinex", "plugins", "patchers", "config", "core", "monomod"}
+_DOC_SUFFIXES = (".txt", ".md", ".url", ".html", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp")
+
+
+def bepinex_wrapper_prefix(namelist: list[str], max_depth: int = 2) -> str:
+    """`MyMod-1.2/` (up to two folders deep) when every file of a mod archive sits in folders around a BepInEx
+    layout, e.g. `MyMod-1.2/BepInEx/plugins/X.dll`; "" otherwise. Readmes and pictures next to the wrapper don't
+    count. An archive with a Thunderstore `manifest.json` at its root is never unwrapped, so Thunderstore packages
+    keep r2modman's layout."""
+    files = [n.replace("\\", "/").lstrip("/") for n in namelist if n and not n.endswith(("/", "\\"))]
+    if any(f.lower() == "manifest.json" for f in files):
+        return ""
+    files = [f for f in files if "/" in f or not f.lower().endswith(_DOC_SUFFIXES)]
+    prefix = ""
+    for _ in range(max_depth):
+        rest = [f[len(prefix):] for f in files if f.startswith(prefix)]
+        if not rest or len(rest) != len(files) or any("/" not in r for r in rest):
+            return ""
+        tops = {r.split("/", 1)[0] for r in rest}
+        if len(tops) != 1:
+            return ""
+        top = next(iter(tops))
+        if top.lower() in _BEPINEX_TOP_DIRS:
+            return ""
+        prefix += top + "/"
+        if any("/" in r[len(top) + 1:] and r[len(top) + 1:].split("/", 1)[0].lower() in _BEPINEX_TOP_DIRS for r in rest):
+            return prefix
+    return ""
+
+
 class BepInExLoader(ModLoader):
     deploys_into_game_dir = False  # Doorstop points the game at the profile; only shim files go to the game folder
 
@@ -117,12 +148,22 @@ class BepInExLoader(ModLoader):
         self.runtime_display_name = "BepInExPack"
 
     def detect_runtime_archive(self, mod_id: str, namelist: list[str]) -> tuple[bool, str]:
-        return detect_bepinex_pack(mod_id, namelist)
+        is_pack, prefix = detect_bepinex_pack(mod_id, namelist)
+        if is_pack:
+            return True, prefix
+        # Not the runtime: the prefix is a wrapper folder to strip (a Nexus "MyMod-1.2/BepInEx/plugins/..." zip)
+        return False, bepinex_wrapper_prefix(namelist)
 
     def map_archive_member(
         self, rel_posix: str, mod_id: str, is_runtime: bool, runtime_prefix: str
     ) -> Optional[Path]:
-        return resolve_bepinex_destination(rel_posix, mod_id, is_runtime, runtime_prefix)
+        if not is_runtime and runtime_prefix:
+            norm = rel_posix.replace("\\", "/").lstrip("/")
+            if norm.startswith(runtime_prefix):
+                rel_posix = norm[len(runtime_prefix):]
+            elif norm.lower().endswith(_DOC_SUFFIXES):
+                return None  # A readme next to the wrapper folder
+        return resolve_bepinex_destination(rel_posix, mod_id, is_runtime, "" if not is_runtime else runtime_prefix)
 
     def map_local_file(self, mod_id: str, file_name: str) -> Optional[Path]:
         return Path("BepInEx", "plugins", mod_id, Path(file_name).name)

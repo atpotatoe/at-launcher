@@ -26,7 +26,7 @@ from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
-from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices
+from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices, other_loader_name
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
@@ -137,7 +137,8 @@ class BackendContext:
         )
         self.events = EventLog()
         self.nexus = NexusController(
-            self.nexus_keys, self.online.sources["nexus"], self.online, lambda: list(self.games), self.events  # type: ignore[arg-type]
+            self.nexus_keys, self.online.sources["nexus"], self.online, lambda: list(self.games), self.events,  # type: ignore[arg-type]
+            entry_fn=lambda slug: next((e for e in self.storage.settings.custom_games if e.get("slug") == slug), {}),
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -695,6 +696,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     d["latest_version"] = new_ver
                     d["update_url"] = update_links.get(m.full_name.lower(), "")
                     d["proxied_icon_url"] = f"/api/mod-icon?url={quote(m.icon_url, safe='')}" if m.icon_url else ""
+                    d["other_loader"] = other_loader_name(m.loader, game.mod_loader)  # Installed for another loader
                     out_mods.append(d)
 
                 self._send_json(

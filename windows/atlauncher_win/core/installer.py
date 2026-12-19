@@ -11,7 +11,7 @@ import stat
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Iterable, Optional
 
 import yaml
 
@@ -178,7 +178,7 @@ class ModInstaller:
         was_enabled = True
         if existing:
             was_enabled = existing.enabled
-            self._remove_mod_files(pdir, existing, keep_configs=True)
+            self._remove_mod_files(pdir, existing, keep_configs=True, others=[m for m in mods if m is not existing])
             mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
 
         installed_files: list[str] = []
@@ -352,7 +352,7 @@ class ModInstaller:
         existing = next((m for m in mods if m.full_name.lower() == full_name.lower()), None)
         was_enabled = existing.enabled if existing else True
         if existing:
-            self._remove_mod_files(pdir, existing, keep_configs=True)
+            self._remove_mod_files(pdir, existing, keep_configs=True, others=[m for m in mods if m is not existing])
             mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
 
         dest_abs = pdir / dest_rel
@@ -449,18 +449,23 @@ class ModInstaller:
         if not target:
             return mods
 
-        self._remove_mod_files(pdir, target, keep_configs=keep_configs)
+        self._remove_mod_files(pdir, target, keep_configs=keep_configs, others=[m for m in mods if m is not target])
         mods = [m for m in mods if m.full_name.lower() != full_name.lower()]
         self.storage.save_installed_mods(game_slug, profile_name, mods)
         return mods
 
     def _remove_mod_files(
-        self, pdir: Path, mod: InstalledMod, keep_configs: bool = True
+        self, pdir: Path, mod: InstalledMod, keep_configs: bool = True, others: Iterable[InstalledMod] = ()
     ) -> None:
         loader = get_loader(mod.loader)
+        # Files another installed mod also put there stay: a Nexus mod that bundles BepInEx (or the loader
+        # uploaded to Nexus) shares BepInEx/core with the profile's BepInExPack
+        shared = {rel.lower() for other in others for rel in other.installed_files}
         dirs_to_prune: set[Path] = set()
         for rel in mod.installed_files:
             if keep_configs and loader.is_config_path(rel):
+                continue
+            if rel.lower() in shared:
                 continue
             for candidate in (pdir / rel, pdir / (rel + ".old")):
                 if candidate.is_file() or candidate.is_symlink():

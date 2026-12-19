@@ -42,6 +42,15 @@ API_KEYS_PAGE = "https://www.nexusmods.com/settings/api-keys"
 LIST_TTL = 15 * 60  # Seconds the trending/latest lists are reused
 MOD_TTL = 5 * 60  # Nexus caches mod info for 5 minutes too
 UPDATE_CHECK_TTL = 6 * 3600
+GAMES_TTL = 7 * 86400  # Nexus's list of games changes slowly
+# Nexus games whose mods need a loader AT Launcher doesn't have, so a link is never suggested for them
+NO_SUGGESTION_DOMAINS = {
+    "balatro": "Steamodded/Lovely",
+    "subnautica": "QModManager",
+    "subnauticabelowzero": "QModManager",
+    "bonelab": "",  # Mostly SDK content (avatars, maps) for the game's own Mods folder
+    "site": "",  # "Modding Tools", not a game
+}
 UNSUPPORTED_ARCHIVES = (".7z", ".rar")
 OUTDATED_FILE_CATEGORIES = ("OLD_VERSION", "ARCHIVED", "REMOVED")
 # category_id → name, for files that come without category_name (removed files do: category_id 6)
@@ -171,6 +180,27 @@ def _int(value: Any) -> int:
         return 0
 
 
+def _name_key(name: str) -> str:
+    """A game title compared without case, spaces, punctuation or ™: "R.E.P.O." -> "repo"."""
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower())
+
+
+def suggest_nexus_game(games: list[dict[str, Any]], names: list[str]) -> Optional[dict[str, Any]]:
+    """The one Nexus game whose title is exactly one of `names` (ignoring case and punctuation), with mods.
+
+    No partial matches ("Hades" never suggests "Hades II"), and None when two Nexus games match or the match is a
+    game AT Launcher can't mod (NO_SUGGESTION_DOMAINS).
+    """
+    keys = {k for k in (_name_key(n) for n in names) if k}
+    hits = {g["domain"]: g for g in games if _name_key(g.get("name", "")) in keys}
+    if len(hits) != 1:
+        return None
+    game = next(iter(hits.values()))
+    if game["domain"] in NO_SUGGESTION_DOMAINS or _int(game.get("mods")) <= 0:
+        return None
+    return dict(game)
+
+
 def unsupported_archive_message(file_name: str) -> str:
     ext = Path(file_name).suffix.lower() or "?"
     return (
@@ -289,6 +319,36 @@ class NexusSource(ModSource):
 
     def is_premium(self) -> bool:
         return bool((self.account_fn() or {}).get("is_premium"))
+
+    # ---- games ----
+    def games_index(self) -> list[dict[str, Any]]:
+        """Every game on Nexus Mods as {"domain", "name", "mods"}: one request a week, kept on disk.
+
+        A stale copy is used when Nexus can't be reached; raises when there's no copy at all."""
+        path = self.cache_dir / "_games.json"
+        with self._lock:
+            hit = self._mem.get("games")
+            if hit and time.time() - hit[0] < GAMES_TTL:
+                return hit[1]
+            cached = self._read_json(path)
+            if not (isinstance(cached, dict) and time.time() - cached.get("fetched_at", 0) < GAMES_TTL):
+                try:
+                    data = self._request("/v1/games.json")
+                    games = [
+                        {"domain": str(g.get("domain_name") or "").lower(), "name": str(g.get("name") or ""), "mods": _int(g.get("mods"))}
+                        for g in (data if isinstance(data, list) else [])
+                        if isinstance(g, dict) and g.get("domain_name")
+                    ]
+                    if not games:
+                        raise NexusApiError("Nexus Mods devolvió una lista de juegos vacía.")
+                    cached = {"fetched_at": time.time(), "games": games}
+                    self._write_json(path, cached)
+                except NexusApiError:
+                    if not isinstance(cached, dict):
+                        raise
+            games = list(cached.get("games") or [])
+            self._mem["games"] = (time.time(), games)
+            return games
 
     # ---- disk cache ----
     def _cache_file(self, domain: str, *parts: str) -> Path:

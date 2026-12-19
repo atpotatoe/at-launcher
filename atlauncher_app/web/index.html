@@ -630,6 +630,12 @@
 
           <div id="online-source-switcher" hidden role="tablist" aria-label="Fuente de mods" class="flex flex-wrap items-center gap-gutter-xs"></div>
           <p id="online-source-hint" hidden class="font-body text-body-md text-dark-on-surface-variant"></p>
+          <div id="nexus-suggestion" hidden class="flex flex-wrap items-center gap-gutter-sm rounded border border-dark-outline-variant bg-dark-surface-container px-gutter-md py-gutter-sm">
+            <span class="material-symbols-outlined text-body-lg text-accent shrink-0" aria-hidden="true">hub</span>
+            <p id="nexus-suggestion-text" class="flex-1 min-w-[12rem] font-body text-body-md text-dark-on-surface"></p>
+            <button id="nexus-suggestion-link-btn" type="button" class="shrink-0 px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">Vincular Nexus Mods</button>
+            <button id="nexus-suggestion-dismiss-btn" type="button" class="shrink-0 px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg hover:bg-dark-surface-container-highest">No vincular</button>
+          </div>
 
           <div class="flex flex-wrap items-center gap-gutter-sm">
             <form role="search" onsubmit="return false;" class="flex-1 min-w-[16rem] relative flex items-center rounded-full bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs focus-within:border-accent transition-colors duration-state-change">

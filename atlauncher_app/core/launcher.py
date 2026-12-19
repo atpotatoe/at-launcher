@@ -484,6 +484,12 @@ class GameLauncher:
         loader = get_loader(game.mod_loader)
         in_folder = loader.deploys_into_game_dir
         backup_root = game_dir_backup_root(self.storage.data_dir, game.slug)
+        if in_folder:
+            # Doorstop files from when this game used BepInEx (its built-in loader changed, as Schedule I's did):
+            # take them out, as switching the loader by hand does. Only files AT Launcher put there are touched.
+            stale = self.clean_game_dir(game_dir)
+            if stale:
+                emit(f"[AT Launcher] {len(stale)} archivos de Doorstop (BepInEx) quitados de la carpeta del juego")
         if in_folder and modded:
             prep_err = prepare_in_folder_loader(
                 loader,

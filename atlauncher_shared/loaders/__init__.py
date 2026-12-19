@@ -44,6 +44,20 @@ def is_known_loader(loader_id: str) -> bool:
     return (loader_id or "").strip().lower() in _LOADERS
 
 
+def _file_layout(loader_id: str | None) -> str:
+    """Loaders that place a mod's files the same way share a layout (both BepInEx builds do)."""
+    lid = get_loader(loader_id).id
+    return "bepinex" if lid.startswith("bepinex") else lid
+
+
+def other_loader_name(mod_loader: str | None, game_loader: str | None) -> str:
+    """Name of the loader a mod was installed for, when the game now uses a loader that won't load it (e.g. a
+    BepInEx mod after the game moved to MelonLoader); "" when it fits. An empty `mod_loader` means BepInEx."""
+    if _file_layout(mod_loader) == _file_layout(game_loader):
+        return ""
+    return get_loader(mod_loader).display_name
+
+
 __all__ = [
     "ModLoader",
     "get_loader",
@@ -51,6 +65,7 @@ __all__ = [
     "available_loaders",
     "loader_choices",
     "is_known_loader",
+    "other_loader_name",
     "DEFAULT_LOADER_ID",
     "GENERAL_LOADER_IDS",
 ]

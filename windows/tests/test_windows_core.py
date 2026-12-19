@@ -421,6 +421,102 @@ class ATLauncherWindowsTests(unittest.TestCase):
         # Entries saved before the setting existed still get the catalog's domain
         self.assertEqual(sr2([{"slug": "slime-rancher-2", "name": "Slime Rancher 2"}]).nexus_domain, "slimerancher2")
 
+    def test_loader_flags_and_nexus_suggestion_routes(self) -> None:
+        """Phase 7.1 on the Windows server: mods installed for a game's old loader are flagged, and a game with
+        no Nexus link gets the Nexus game with its exact title."""
+        from typing import Any, Optional
+        from unittest import mock
+
+        from atlauncher_shared.sources.nexus import NEXUS_API
+        from atlauncher_win.models import InstalledMod
+
+        key = "win-test-key-0123"
+
+        class Resp:
+            def __init__(self, data: Any, status: int = 200) -> None:
+                self._d, self.status_code, self.headers = data, status, {}
+
+            def json(self) -> Any:
+                return self._d
+
+        class FakeNexus:
+            def get(self, url: str, params: Optional[dict] = None, headers: Optional[dict] = None, **_: Any) -> Resp:
+                if (headers or {}).get("apikey") != key:
+                    return Resp({"message": "bad key"}, 401)
+                path = url[len(NEXUS_API):]
+                if path == "/v1/users/validate.json":
+                    return Resp({"user_id": 1, "name": "Tester", "is_premium": False, "is_supporter": False})
+                if path == "/v1/games.json":
+                    return Resp([{"domain_name": "contentwarning", "name": "Content Warning", "mods": 14}])
+                return Resp({"message": "unknown"}, 404)
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            sys_info = detect_system(custom_steam_roots=[tmp / "no-steam"])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            with mock.patch("atlauncher_shared.nexus_auth.NexusKeyStore.__init__.__defaults__", (None, 3.0)):
+                ctx = BackendContext(system_override=sys_info, config_path=tmp / "cfg" / "settings.json")
+            ctx.nexus.source.session = FakeNexus()  # type: ignore[assignment]
+            self.assertEqual(next(g for g in ctx.games if g.slug == "schedule-i").mod_loader, "melonloader")
+            ctx.storage.create_profile("schedule-i", "Default")
+            ctx.storage.save_installed_mods("schedule-i", "Default", [
+                InstalledMod(full_name="Old-BepInExMod", name="Old", author="a", version="1.0", loader=""),
+                InstalledMod(full_name="New-MelonMod", name="New", author="a", version="1.0", loader="melonloader"),
+            ])
+            srv, base_url = start_api_server(ctx, port=0, background=True)
+            try:
+                token = re.search(r'<meta\s+name="at-api-token"\s+content="([^"]+)"', requests.get(f"{base_url}/", timeout=5).text)
+                assert token is not None
+                headers = {"X-AT-Token": token.group(1)}
+                mods = requests.get(f"{base_url}/api/mods?game=schedule-i", headers=headers, timeout=30).json()["mods"]
+                self.assertEqual({m["full_name"]: m["other_loader"] for m in mods}, {"Old-BepInExMod": "BepInEx", "New-MelonMod": ""})
+
+                def suggestion() -> Any:
+                    return requests.get(f"{base_url}/api/nexus/suggestion?game=content-warning", headers=headers, timeout=30).json()["suggestion"]
+
+                self.assertIsNone(suggestion())  # Not connected yet
+                r = requests.post(f"{base_url}/api/nexus/account", headers=headers, json={"api_key": key}, timeout=30)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(suggestion(), {"domain": "contentwarning", "name": "Content Warning", "mods": 14})
+                r = requests.post(f"{base_url}/api/games/update", headers=headers, json={"slug": "content-warning", "nexus_domain": ""}, timeout=30)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertIsNone(suggestion())  # "No vincular" sticks
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_uninstalling_a_mod_that_bundles_bepinex_keeps_the_pack(self) -> None:
+        from atlauncher_win.core.installer import ModInstaller
+        from atlauncher_win.core.storage import StorageManager
+        from atlauncher_win.core.thunderstore import ThunderstoreClient
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            sys_info = detect_system(custom_steam_roots=[])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            storage = StorageManager(sys_info, config_path=tmp / "cfg" / "settings.json")
+            installer = ModInstaller(storage, ThunderstoreClient(storage))
+            storage.create_profile("lethal-company", "Default")
+            pdir = storage.profile_dir("lethal-company", "Default")
+
+            def install(name: str, entries: dict) -> None:
+                path = tmp / f"{name}.zip"
+                with zipfile.ZipFile(path, "w") as zf:
+                    for n, d in entries.items():
+                        zf.writestr(n, d)
+                installer._install_zip_into_profile(
+                    game_slug="lethal-company", profile_name="Default", zip_path=path, full_name=name, name=name,
+                    author="tester", version="1.0.0", loader_id="bepinex",
+                )
+
+            install("BepInEx-BepInExPack", {"BepInExPack/BepInEx/core/BepInEx.Preloader.dll": b"p", "BepInExPack/winhttp.dll": b"MZ"})
+            install("Nexus-318", {"Patch Files/BepInEx/core/BepInEx.Preloader.dll": b"p", "Patch Files/winhttp.dll": b"MZ",
+                                  "Patch Files/BepInEx/plugins/BangYou/BangYou.dll": b"mod"})
+            installer.uninstall_mod("lethal-company", "Default", "Nexus-318")
+            self.assertTrue((pdir / "BepInEx" / "core" / "BepInEx.Preloader.dll").is_file())
+            self.assertTrue((pdir / "winhttp.dll").is_file())
+            self.assertFalse((pdir / "BepInEx" / "plugins" / "BangYou" / "BangYou.dll").exists())
+
     def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
         """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""
         win_root = Path(__file__).resolve().parent.parent

@@ -11,12 +11,13 @@ from typing import Any, Callable, Iterable, Optional
 from .nexus_auth import NexusKeyStore
 from .nxm import NxmError, find_game_for_domain, parse_nxm
 from .sources.base import SourceUserError
-from .sources.nexus import API_KEYS_PAGE, NexusSource
+from .sources.nexus import API_KEYS_PAGE, NexusApiError, NexusSource, suggest_nexus_game
 
 NEXUS_ACCOUNT = "/api/nexus/account"
 NEXUS_LOGOUT = "/api/nexus/logout"
 NXM = "/api/nxm"
 EVENTS = "/api/events"
+NEXUS_SUGGESTION = "/api/nexus/suggestion"
 
 
 class EventLog:
@@ -66,6 +67,7 @@ class NexusController:
         games_fn: Callable[[], Iterable[Any]],
         events: EventLog,
         on_installed: Callable[[Any], None] = lambda game: None,
+        entry_fn: Callable[[str], dict[str, Any]] = lambda slug: {},
     ) -> None:
         self.store = store
         self.source = source
@@ -73,6 +75,7 @@ class NexusController:
         self.games_fn = games_fn
         self.events = events
         self.on_installed = on_installed
+        self.entry_fn = entry_fn  # The game's saved settings entry ({} when it has none)
         self._nxm_lock = threading.Lock()  # One link at a time; clicks queue up
 
     # ---- account ----
@@ -101,6 +104,27 @@ class NexusController:
     def disconnect(self) -> dict[str, Any]:
         self.store.clear()
         return self.account_state()
+
+    # ---- linking games ----
+    def suggestion(self, slug: str) -> Optional[dict[str, Any]]:
+        """The Nexus game that looks like this one ({"domain", "name", "mods"}), for a game with no Nexus link.
+
+        None when the game is linked, the user unlinked it, the account isn't connected, or the game's loader is
+        only AT Launcher's default guess (a custom game with no Thunderstore community and no loader picked:
+        its Nexus files might not fit BepInEx)."""
+        game = next((g for g in self.games_fn() if g.slug == slug), None)
+        if game is None or str(getattr(game, "nexus_domain", "") or "").strip() or not self.store.get_key():
+            return None
+        entry = self.entry_fn(slug) or {}
+        if entry.get("nexus_domain_custom"):
+            return None
+        if not (getattr(game, "has_thunderstore", False) or entry.get("mod_loader_custom")):
+            return None
+        try:
+            games = self.source.games_index()
+        except (NexusApiError, SourceUserError):
+            return None
+        return suggest_nexus_game(games, [game.name, getattr(game, "steam_folder_name", "") or ""])
 
     # ---- nxm:// ----
     def handle_nxm(self, uri: str, background: bool = True) -> dict[str, Any]:
@@ -159,6 +183,8 @@ def handle_nexus_get(ctrl: NexusController, path: str, params: dict[str, Any]) -
         except ValueError:
             since = 0
         return 200, {"events": ctrl.events.since(since), "last_id": ctrl.events.last_id}
+    if path == NEXUS_SUGGESTION:
+        return 200, {"suggestion": ctrl.suggestion(str(params.get("game") or "").strip())}
     return None
 
 

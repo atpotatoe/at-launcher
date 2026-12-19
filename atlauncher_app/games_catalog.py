@@ -59,6 +59,7 @@ BUILTIN_GAMES: list[GameDef] = [
         steam_folder_name="Lethal Company",
         mod_loader="bepinex",
         bepinex_pack_name="BepInEx-BepInExPack",
+        nexus_domain="lethalcompany",
         accent_color="#ea580c",
     ),
     GameDef(
@@ -71,6 +72,7 @@ BUILTIN_GAMES: list[GameDef] = [
         steam_folder_name="Valheim",
         mod_loader="bepinex",
         bepinex_pack_name="denikson-BepInExPack_Valheim",
+        nexus_domain="valheim",
         accent_color="#0ea5e9",
     ),
     GameDef(
@@ -95,6 +97,7 @@ BUILTIN_GAMES: list[GameDef] = [
         steam_folder_name="PEAK",
         mod_loader="bepinex",
         bepinex_pack_name="BepInEx-BepInExPack",
+        nexus_domain="peak",
         accent_color="#22c55e",
     ),
     GameDef(
@@ -105,8 +108,9 @@ BUILTIN_GAMES: list[GameDef] = [
         artwork_appid="3164500",
         exe_names=["Schedule I.exe"],
         steam_folder_name="Schedule I",
-        mod_loader="bepinex",
-        bepinex_pack_name="BepInEx-BepInExPack",
+        mod_loader="melonloader",  # Its mods are MelonLoader mods (Thunderstore and Nexus)
+        bepinex_pack_name="",
+        nexus_domain="schedule1",
         accent_color="#10b981",
     ),
     GameDef(
@@ -179,6 +183,7 @@ BUILTIN_GAMES: list[GameDef] = [
         steam_folder_name="Cult of the Lamb",
         mod_loader="bepinex",
         bepinex_pack_name="BepInEx-BepInExPack_CultOfTheLamb",
+        nexus_domain="cultofthelamb",
         accent_color="#e11d48",
     ),
     GameDef(
@@ -225,8 +230,10 @@ BUILTIN_GAMES: list[GameDef] = [
         artwork_appid="1592190",
         exe_names=["BONELAB_Steam_Windows64.exe"],
         steam_folder_name="BONELAB",
-        mod_loader="bepinex",
-        bepinex_pack_name="BepInEx-BepInExPack",
+        mod_loader="melonloader",  # Its code mods are MelonLoader mods
+        bepinex_pack_name="",
+        # No Nexus link: most of its Nexus files are SDK content (avatars, maps) and saves, which go in the
+        # game's own Mods folder, not MelonLoader's
         accent_color="#f97316",
     ),
     GameDef(
@@ -239,6 +246,7 @@ BUILTIN_GAMES: list[GameDef] = [
         steam_folder_name="Hollow Knight Silksong",
         mod_loader="bepinex",
         bepinex_pack_name="BepInEx-BepInExPack",
+        nexus_domain="hollowknightsilksong",
         accent_color="#ef4444",
     ),
 ]
