@@ -29,7 +29,7 @@ cp -a "${ROOT_DIR}/atlauncher_app" "${ROOT_DIR}/atlauncher_shared" "${DEB_ROOT}/
 find "${DEB_ROOT}/opt/at-launcher" -name "__pycache__" -type d -exec rm -rf {} +
 mkdir -p "${DEB_ROOT}/opt/at-launcher/assets"
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${DEB_ROOT}/opt/at-launcher/assets/"
-cp -f "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/requirements.txt" "${ROOT_DIR}/LICENSE" "${DEB_ROOT}/opt/at-launcher/"
+cp -f "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/requirements.txt" "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" "${DEB_ROOT}/opt/at-launcher/"
 chmod 0755 "${DEB_ROOT}/opt/at-launcher/at-launcher"
 
 ln -sf /opt/at-launcher/at-launcher "${DEB_ROOT}/usr/bin/at-launcher"
@@ -102,6 +102,7 @@ cp -f \
   "${ROOT_DIR}/install_desktop.sh" \
   "${ROOT_DIR}/requirements.txt" \
   "${ROOT_DIR}/LICENSE" \
+  "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" \
   "${ROOT_DIR}/README.md" \
   "${LIN_STAGE}/"
 chmod +x "${LIN_STAGE}/at-launcher" "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh" "${LIN_STAGE}/install_desktop.sh"
@@ -129,6 +130,7 @@ cp -f \
   "${ROOT_DIR}/windows/run_atlauncher.py" \
   "${ROOT_DIR}/windows/README_WINDOWS.md" \
   "${ROOT_DIR}/LICENSE" \
+  "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" \
   "${WIN_STAGE}/"
 
 # Normalize CRLF line endings for Windows scripts (.bat / .vbs / .iss)

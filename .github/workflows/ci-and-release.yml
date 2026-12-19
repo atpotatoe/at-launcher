@@ -68,6 +68,7 @@ jobs:
         run: |
           pyinstaller --noconfirm --clean ATLauncher.spec
           Copy-Item ATLauncher.exe.config, install_windows.bat, uninstall_windows.bat, README_WINDOWS.md -Destination dist\ATLauncher\ -Force
+          Copy-Item ..\LICENSE, ..\THIRD_PARTY_NOTICES.md -Destination dist\ATLauncher\ -Force
           if (-not (Test-Path "dist\ATLauncher\ATLauncher.exe.config")) { throw "Missing ATLauncher.exe.config next to ATLauncher.exe" }
           if (-not (Test-Path "dist\ATLauncher\_internal\pythonnet\runtime\Python.Runtime.dll")) { throw "Missing bundled Python.Runtime.dll" }
           $ver = python -c "from atlauncher_win import __version__; print(__version__)"
