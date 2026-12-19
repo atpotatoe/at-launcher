@@ -36,6 +36,7 @@ Requests, PyYAML, PyGObject/GTK/WebKitGTK (LGPL), py7zr (LGPL-2.1-or-later), [li
 
 Mod loaders and mods are downloaded from their official sources when you install them, and stay under their authors' licenses:
 - [BepInEx](https://github.com/BepInEx/BepInEx) (LGPL-2.1), usually as BepInExPack from Thunderstore;
+- for native Linux builds of games, on their first modded launch: [UnityDoorstop](https://github.com/NeighTools/UnityDoorstop)'s Linux library (LGPL-2.1) and, for IL2CPP games, BepInEx's Linux build with its .NET runtime ([.NET](https://github.com/dotnet/runtime), MIT), from their official releases;
 - [MelonLoader](https://github.com/LavaGang/MelonLoader) (Apache-2.0);
 - the [Hollow Knight Modding API](https://github.com/hk-modding/api) (see its repository);
 - mods from [Thunderstore](https://thunderstore.io/), [Nexus Mods](https://www.nexusmods.com/) and the Hollow Knight mod list.

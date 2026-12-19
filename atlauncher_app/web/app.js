@@ -1973,6 +1973,7 @@
         `<option value="${escapeHtml(c.id)}" ${c.id === current ? 'selected' : ''}>${escapeHtml(t(c.name))}</option>`).join('');
       showLoaderFolderRow(folderPath !== null, folderPath);
     }
+    renderLinuxBuild(game);
     $('settings-game-dir-path').textContent = game.install_dir || t('No configurada');
     $('settings-exe-path').textContent = game.exe_path || t('Auto-detectado al iniciar');
     $('settings-profile-dir-path').textContent = game.profile_dir || '';
@@ -2039,6 +2040,41 @@
         knob.classList.toggle('translate-x-0', !on);
       }
     }
+  }
+
+  // Steam games: which build to mod (the one Steam installed, Windows through Proton, or native Linux), and for
+  // a native build that loads BepInEx, the Steam launch option that brings the mods in
+  function nativeSetupStatus(ns) {
+    if (ns.last_launch_missed) {
+      return t('El último inicio con mods no pasó por esta opción, así que el juego se inició sin mods. Revisa que esté en Steam.');
+    }
+    if (ns.last_run_ts) {
+      const when = new Date(ns.last_run_ts * 1000).toLocaleString();
+      return t('Funciona: Steam usó la opción el {date}.', { date: when });
+    }
+    if (ns.steam_option_set) return t('Steam ya tiene la opción; se comprobará en el próximo inicio con mods.');
+    return t('Aún no está en Steam. (Steam guarda sus opciones al cerrarse, así que puede tardar en verse aquí.)');
+  }
+
+  function renderLinuxBuild(game) {
+    const row = $('settings-linux-build-row');
+    const nativeRow = $('settings-native-row');
+    if (!row || !nativeRow) return;
+    const steamGame = Boolean(game.steam_appid) && !game.is_local_only;
+    row.hidden = !steamGame;
+    const sel = $('settings-linux-build-select');
+    if (sel) sel.value = game.linux_build || '';
+    const hint = $('settings-linux-build-hint');
+    if (hint) {
+      hint.textContent = game.is_windows_game
+        ? t('Steam tiene instalada la versión de Windows (se juega con Proton).')
+        : t('Steam tiene instalada la versión de Linux.');
+    }
+    const ns = steamGame ? game.native_setup : null;
+    nativeRow.hidden = !ns;
+    if (!ns) return;
+    $('settings-native-option').textContent = ns.launch_option;
+    $('settings-native-status').textContent = nativeSetupStatus(ns);
   }
 
   // ---- Add Game Modal (Local Executable + Thunderstore Catalog) ----
@@ -2941,6 +2977,25 @@
         ingestState(res.state, true);
         showToast('Modo de lanzamiento actualizado');
       });
+    });
+
+    $('settings-linux-build-select')?.addEventListener('change', async (e) => {
+      const g = getSelectedGame();
+      if (!g) return;
+      const label = e.target.selectedOptions[0]?.textContent || e.target.value;
+      try {
+        const res = await apiPost('/api/games/update', { slug: g.slug, linux_build: e.target.value });
+        ingestState(res.state, true);
+        showToast(t('Versión del juego en Linux: {name}', { name: label }));
+      } catch (err) {
+        e.target.value = g.linux_build || '';
+        showToast(err.message, true);
+      }
+    });
+
+    $('settings-native-copy')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText($('settings-native-option')?.textContent || '').catch(() => {});
+      showToast(t('Opción de lanzamiento copiada'));
     });
 
     async function saveGameLoader(loaderId, label) {

@@ -22,8 +22,26 @@ from atlauncher_shared.launch_prep import (
 )
 from atlauncher_shared.loaders import get_loader
 from atlauncher_shared.loaders.bepinex import il2cpp_runtime, is_il2cpp_preloader, with_il2cpp_paths
+from atlauncher_shared.network import friendly_error, is_connection_problem
+from atlauncher_shared.sources.base import ChecksumMismatchError
 
 from ..models import GameDef, SystemInfo
+from .native_linux import (
+    BEPINEX_IL2CPP_LINUX,
+    DOORSTOP_LINUX,
+    DoorstopEnv,
+    NativeSetupError,
+    clear_launch_state,
+    doorstop_env,
+    ensure_runtime,
+    install_libdobby,
+    last_launch_missed,
+    last_script_run,
+    launch_option,
+    watch_launch_state,
+    write_launch_state,
+    write_wrapper,
+)
 from .proton_reg import ensure_dll_override
 from .storage import StorageManager
 from .system_detect import find_game_executable
@@ -38,19 +56,6 @@ DOORSTOP_SHIM_FILES = [
     "libdoorstop.so",
     "run_bepinex.sh",
 ]
-
-
-def find_linux_doorstop(game_dir: Path, profile_dir: Path) -> Optional[Path]:
-    """Doorstop's Linux library (preloaded into a native Linux build), from the game folder or the profile."""
-    for p in (
-        game_dir / "doorstop_libs" / "libdoorstop_x64.so",
-        game_dir / "libdoorstop.so",
-        profile_dir / "doorstop_libs" / "libdoorstop_x64.so",
-        profile_dir / "libdoorstop.so",
-    ):
-        if p.is_file():
-            return p
-    return None
 
 
 @dataclass
@@ -272,6 +277,10 @@ class GameLauncher:
     def __init__(self, system: SystemInfo, storage: StorageManager) -> None:
         self.system = system
         self.storage = storage
+        # Set by the server: the (offline-aware) session that downloads the Linux loader files, and its
+        # progress bar
+        self.http_session = None
+        self.set_progress: Callable[..., None] = lambda active, text="": None
 
     def resolve_game_dir(self, game: GameDef) -> Optional[Path]:
         override = self.storage.settings.get_game_override(game.slug)
@@ -434,25 +443,29 @@ class GameLauncher:
     def _native_build_problem(
         self, game: GameDef, game_dir: Path, profile_dir: Path, loader, direct: bool
     ) -> Optional[str]:
-        """Why a modded launch can't load the game's loader into its native Linux build, or None.
+        """Why a modded launch can't load the game's loader into the build that's installed, or None.
 
-        BepInEx (through Doorstop's winhttp.dll) and MelonLoader (version.dll) are Windows loaders. A native
-        build never loads them, so the game would start without mods and without a word."""
+        Follows the game's "Versión del juego en Linux" setting: whichever build Steam installed (default), the
+        Windows build through Proton, or the native Linux build. BepInEx loads into a native build the Linux
+        way (see native_linux.py). MelonLoader is a Windows proxy DLL that a native build never loads, so the
+        game would start without mods and without a word."""
+        choice = self.storage.settings.get_game_override(game.slug).linux_build
+        steam_game = bool(game.steam_appid) and not game.is_standalone_local
         if game.is_windows_game:
+            if choice == "native" and steam_game:
+                return (
+                    f"Elegiste la versión de Linux de {game.name}, pero Steam tiene instalada la de Windows. En Steam: "
+                    "Propiedades del juego → Compatibilidad → desmarca 'Forzar el uso de una herramienta de "
+                    "compatibilidad de Steam Play' para que descargue la versión de Linux (si el juego la tiene), o "
+                    "elige 'Automática' en Ajustes → Versión del juego en Linux."
+                )
             return None
         if loader.deploys_into_game_dir and not loader.wine_dll_overrides:
             return None  # Hollow Knight Modding API, mod folders: work with any build
-        if (
-            not loader.deploys_into_game_dir
-            and direct
-            and find_linux_doorstop(game_dir, profile_dir)
-            and not is_il2cpp_preloader(find_bepinex_preloader(profile_dir))
-        ):
-            # A Linux Doorstop the user added, started directly with LD_PRELOAD. Mono BepInEx only: the IL2CPP
-            # pack's .NET runtime (dotnet/coreclr.dll) is the Windows one, which a Linux game can't run.
-            return None
+        if not loader.deploys_into_game_dir and choice != "proton":
+            return None  # BepInEx: loaded the Linux way
         mods_name = loader.display_name if loader.deploys_into_game_dir else "BepInEx"
-        if game.steam_appid and not game.is_standalone_local:
+        if steam_game:
             how = (
                 "Para usarlos, en Steam: Propiedades del juego → Compatibilidad → marca 'Forzar el uso de una "
                 "herramienta de compatibilidad de Steam Play' y elige Proton. Steam descargará la versión de Windows "
@@ -460,10 +473,72 @@ class GameLauncher:
             )
         else:
             how = "Para usarlos, elige el .exe de Windows del juego en Ajustes (se ejecutará con Proton)."
+        if choice == "proton":
+            return (
+                f"Elegiste la versión de Windows de {game.name}, pero Steam tiene instalada la de Linux. {how} "
+                "'Iniciar Vanilla' sigue funcionando."
+            )
         return (
             f"{game.name} está instalado en su versión de Linux, y sus mods ({mods_name}) son para la versión de "
             f"Windows: se iniciaría sin mods. {how} 'Iniciar Vanilla' sigue funcionando."
         )
+
+    def _prepare_native_doorstop(
+        self, game: GameDef, profile_dir: Path, preloader: Path, emit: Callable[[str], None]
+    ) -> tuple[Optional[DoorstopEnv], Optional[str]]:
+        """The Linux Doorstop setup for a native build: downloads its files the first time. (env, error)"""
+        il2cpp = is_il2cpp_preloader(preloader)
+        pin = BEPINEX_IL2CPP_LINUX if il2cpp else DOORSTOP_LINUX
+        self.set_progress(True, f"Preparando {pin.label} ...")
+        try:
+            runtime = ensure_runtime(
+                pin, self.storage.data_dir, self.http_session, self.storage.downloads_cache_dir, emit
+            )
+            if il2cpp:
+                install_libdobby(runtime, profile_dir)
+            return doorstop_env(runtime, preloader, il2cpp), None
+        except NativeSetupError as exc:
+            return None, str(exc)
+        except ChecksumMismatchError as exc:
+            return None, f"{exc} No se usó. Vuelve a intentarlo más tarde o usa 'Iniciar Vanilla'."
+        except Exception as exc:  # Offline, no internet, HTTP errors
+            if is_connection_problem(exc) or is_connection_problem(exc.__cause__ or exc.__context__ or exc):
+                return None, (
+                    f"Para cargar mods en la versión de Linux de {game.name}, AT Launcher descarga una vez "
+                    f"{pin.label}. {friendly_error(exc)} 'Iniciar Vanilla' sigue funcionando."
+                )
+            return None, f"No se pudo descargar {pin.label}: {exc}. 'Iniciar Vanilla' sigue funcionando."
+        finally:
+            self.set_progress(False, "")
+
+    def _leave_steam_launch_file(
+        self, game: GameDef, native_env: DoorstopEnv, emit: Callable[[str], None]
+    ) -> Optional[str]:
+        """Before Steam starts a native build: refresh the launch script and leave the game's launch file. A
+        minute later, check the script used it; if not, remove it and say why in the game's log."""
+        appid = str(game.steam_appid)
+        data_dir = self.storage.data_dir
+        try:
+            write_wrapper(data_dir)
+            created = write_launch_state(data_dir, appid, native_env)
+        except (OSError, NativeSetupError) as exc:
+            return f"No se pudo preparar el inicio con mods de {game.name}: {exc}"
+        option = launch_option(data_dir)
+        emit(f"[Linux] Mods cargados por la opción de lanzamiento de Steam: {option}")
+        log_path = self.storage.logs_dir / f"proton-{game.slug}.log"
+
+        def on_missed() -> None:
+            try:
+                with log_path.open("a", encoding="utf-8") as f:
+                    f.write(
+                        f"[Linux] {game.name} no pasó por el script de AT Launcher, así que se inició sin mods. "
+                        f"Añade en Steam (Propiedades del juego → General → Opciones de lanzamiento): {option}\n"
+                    )
+            except OSError:
+                pass
+
+        watch_launch_state(data_dir, appid, created, on_missed)
+        return None
 
     def build_doorstop_cli_args(
         self,
@@ -633,6 +708,15 @@ class GameLauncher:
                 state_lbl = "activada" if override.bepinex_console else "ocultada (logs en disco activos)"
                 emit(f"[BepInEx] Consola externa {state_lbl} en BepInEx.cfg")
 
+        # A native Linux build gets BepInEx the Linux way: Doorstop's Linux library, preloaded
+        native_env: Optional[DoorstopEnv] = None
+        if doorstop_modded and preloader and not game.is_windows_game:
+            native_env, native_err = self._prepare_native_doorstop(game, pdir, preloader, emit)
+            if native_err:
+                return LaunchResult(ok=False, message=native_err, command=[])
+        if native_env is None and game.steam_appid:
+            clear_launch_state(self.storage.data_dir, str(game.steam_appid))  # A start from Steam stays vanilla
+
         doorstop_major, preloader = self.deploy_doorstop(
             game=game, profile_name=profile_name, game_dir=game_dir, modded=doorstop_modded
         )
@@ -671,11 +755,25 @@ class GameLauncher:
                 use_doorstop=not in_folder,
                 dll_overrides=dll_overrides,
                 loader_args=loader_args,
+                native_env=native_env,
             )
+
+        native_hint = ""
+        if native_env is not None:
+            native_err = self._leave_steam_launch_file(game, native_env, emit)
+            if native_err:
+                return LaunchResult(ok=False, message=native_err, command=[])
+            appid = str(game.steam_appid)
+            ran_ts, _mode = last_script_run(self.storage.data_dir, appid)
+            if not ran_ts or last_launch_missed(self.storage.data_dir, appid):
+                native_hint = (
+                    " Si el juego inicia sin mods, añade una vez en Steam (Propiedades del juego → General → "
+                    f"Opciones de lanzamiento): {launch_option(self.storage.data_dir)}"
+                )
 
         steam_cmd = self.resolve_steam_command()
         cmd = [*steam_cmd, "-applaunch", str(game.steam_appid)]
-        if mode == "steam_cli" and not in_folder:
+        if mode == "steam_cli" and not in_folder and game.is_windows_game:
             cmd.extend(
                 self.build_doorstop_cli_args(
                     modded=modded,
@@ -706,7 +804,7 @@ class GameLauncher:
             mode_label = "con Mods" if modded else "Vanilla"
             return LaunchResult(
                 ok=True,
-                message=f"Iniciando {game.name} ({mode_label}) mediante Steam...",
+                message=f"Iniciando {game.name} ({mode_label}) mediante Steam...{native_hint}",
                 command=cmd,
                 process=proc,
             )
@@ -730,6 +828,7 @@ class GameLauncher:
         use_doorstop: bool = True,
         dll_overrides: Optional[list[str]] = None,
         loader_args: Optional[list[str]] = None,
+        native_env: Optional[DoorstopEnv] = None,
     ) -> LaunchResult:
         override = self.storage.settings.get_game_override(game.slug)
         exe: Optional[Path] = None
@@ -760,7 +859,7 @@ class GameLauncher:
                 doorstop_major=doorstop_major,
                 is_windows=game.is_windows_game,
             )
-            if use_doorstop and (modded or preloader)
+            if use_doorstop and (modded or preloader) and game.is_windows_game
             else []
         )
         dll_overrides = ["winhttp"] if dll_overrides is None else dll_overrides
@@ -814,15 +913,9 @@ class GameLauncher:
                     exe.chmod(exe.stat().st_mode | 0o755)
                 except OSError:
                     pass
-            if modded and preloader and use_doorstop:
-                lib_so = find_linux_doorstop(game_dir, profile_dir)
-                if lib_so:
-                    env["DOORSTOP_ENABLE"] = "TRUE"
-                    env["DOORSTOP_ENABLED"] = "1"
-                    env["DOORSTOP_INVOKE_DLL_PATH"] = str(preloader.resolve())
-                    env["DOORSTOP_TARGET_ASSEMBLY"] = str(preloader.resolve())
-                    prev_preload = env.get("LD_PRELOAD", "")
-                    env["LD_PRELOAD"] = f"{lib_so}:{prev_preload}" if prev_preload else str(lib_so)
+            if modded and native_env is not None:
+                env = native_env.apply(env)
+                emit(f"[Linux] Doorstop: LD_PRELOAD={env['LD_PRELOAD']}")
             elif use_doorstop or preloader:
                 env["DOORSTOP_ENABLE"] = "FALSE"
                 env["DOORSTOP_ENABLED"] = "0"

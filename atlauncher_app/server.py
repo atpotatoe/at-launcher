@@ -33,6 +33,7 @@ from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST,
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
+from .core.native_linux import wrapper_status
 from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_dll_override_native, remove_dll_override
 from .core.storage import StorageManager
 from .core.system_detect import (
@@ -43,7 +44,7 @@ from .core.system_detect import (
 )
 from .core.thunderstore import ThunderstoreClient
 from .games_catalog import BUILTIN_GAMES, get_catalog_and_custom_games, match_builtin_game, slugify
-from .models import GameDef
+from .models import LINUX_BUILDS, GameDef
 
 APP_ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = APP_ROOT.parent
@@ -127,6 +128,8 @@ class BackendContext:
         guard_session(self.artwork.session, self.network)
         self.installer = ModInstaller(self.storage, self.ts_client)
         self.launcher = GameLauncher(self.system, self.storage)
+        self.launcher.http_session = self.ts_client.session  # Guarded: honours offline mode
+        self.launcher.set_progress = lambda active, text="": self.set_progress(active, text)
         self.nexus_keys = NexusKeyStore(self.storage.config_path.parent)
         self.online = OnlineModsService(
             self.storage,
@@ -392,6 +395,8 @@ class BackendContext:
             "extra_launch_args": ov.extra_launch_args,
             "auto_fix_winhttp": ov.auto_fix_winhttp,
             "bepinex_console": ov.bepinex_console,
+            "linux_build": ov.linux_build,
+            "native_setup": self._native_setup(game, loader),
             "custom_cover_path": ov.custom_cover_path or game.custom_cover_path or "",
             "custom_banner_path": ov.custom_banner_path or game.custom_banner_path or "",
             "cover_url": f"/api/artwork/{game.slug}/cover?v={art_v}",
@@ -399,6 +404,18 @@ class BackendContext:
             "icon_url": f"/api/artwork/{game.slug}/icon?v={art_v}",
             "logo_url": f"/api/artwork/{game.slug}/logo?v={art_v}",
         }
+
+    def _native_setup(self, game: GameDef, loader: Any) -> Optional[dict[str, Any]]:
+        """For a Steam game whose native Linux build loads BepInEx: its Steam launch option and whether it works."""
+        if game.is_windows_game or game.is_standalone_local or not game.steam_appid or loader.deploys_into_game_dir:
+            return None
+        if self.storage.settings.get_game_override(game.slug).linux_build == "proton":
+            return None
+        steam_root = self.system.primary_steam.root_path if self.system.primary_steam else None
+        try:
+            return wrapper_status(self.storage.data_dir, str(game.steam_appid), steam_root)
+        except Exception:  # Unreadable Steam config: Settings just shows less
+            return None
 
     def get_library_games(self) -> list[GameDef]:
         """
@@ -1317,6 +1334,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         ov.proton_name = str(body["proton_name"] or "").strip()
                     if "launch_mode" in body:
                         ov.launch_mode = str(body["launch_mode"] or "").strip()
+                    if "linux_build" in body:
+                        choice = str(body["linux_build"] or "").strip().lower()
+                        if choice not in LINUX_BUILDS:
+                            self._send_json({"error": f"Versión de Linux no válida: {choice}"}, 400)
+                            return
+                        ov.linux_build = choice
                     if "extra_launch_args" in body:
                         ov.extra_launch_args = str(body["extra_launch_args"] or "").strip()
                     if "auto_fix_winhttp" in body:

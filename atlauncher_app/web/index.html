@@ -953,6 +953,28 @@
                 </button>
               </div>
 
+              <div id="settings-linux-build-row" class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md" hidden>
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <span class="font-label text-label-lg text-dark-on-surface">Versión del juego en Linux</span>
+                  <span id="settings-linux-build-hint" class="font-body text-body-md text-dark-on-surface-variant"></span>
+                </div>
+                <select id="settings-linux-build-select" aria-label="Versión del juego en Linux" class="h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant text-label-lg font-label text-dark-on-surface focus:border-accent focus:ring-0">
+                  <option value="">Automática (la que instaló Steam)</option>
+                  <option value="proton">Windows (Proton)</option>
+                  <option value="native">Linux nativa</option>
+                </select>
+              </div>
+              <div id="settings-native-row" class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs" hidden>
+                <span class="font-body text-body-md text-dark-on-surface-variant">Para que Steam cargue los mods en la versión de Linux, añade esto una vez en Steam: Propiedades del juego → General → Opciones de lanzamiento. Iniciado desde Steam sin AT Launcher, el juego sigue sin mods.</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <code id="settings-native-option" class="w-full font-mono text-mono-sm text-dark-on-surface break-all"></code>
+                  <button id="settings-native-copy" type="button" class="shrink-0 inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
+                    <span class="font-label text-label-lg">Copiar</span>
+                  </button>
+                </div>
+                <span id="settings-native-status" class="font-body text-body-md text-dark-on-surface-variant"></span>
+              </div>
+
               <div class="px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-md">
                 <div class="flex flex-col gap-gutter-xs min-w-0">
                   <span class="font-label text-label-lg text-dark-on-surface">Versión de Proton preferida (ejecución directa / juegos locales)</span>

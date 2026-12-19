@@ -163,16 +163,17 @@ class LinuxLauncherTests(unittest.TestCase):
         self.assertFalse(res.ok)
         self.assertIn("dotnet", res.message)
 
-    def test_native_build_stops_instead_of_starting_without_mods(self) -> None:
+    def test_native_build_stops_when_the_windows_build_was_chosen(self) -> None:
         game = self._game(windows=False)
         _il2cpp_profile(self._pdir(game))
+        self.storage.settings.get_game_override(game.slug).linux_build = "proton"
         # What the old version left in the native game's folder
         (self.game_dir / "winhttp.dll").write_bytes(b"MZ doorstop")
         (self.game_dir / ".atlauncher_deployed.json").write_text(json.dumps(["winhttp.dll"]), encoding="utf-8")
 
         res = self.launcher.launch(game, "Default", modded=True)
         self.assertFalse(res.ok)
-        self.assertIn("versión de Linux", res.message)
+        self.assertIn("versión de Windows", res.message)
         self.assertIn("Proton", res.message)
         self.assertEqual(res.command, [])
 
@@ -190,18 +191,14 @@ class LinuxLauncherTests(unittest.TestCase):
         self.assertIsNone(self.launcher._native_build_problem(game, self.game_dir, pdir, get_loader("hk_api"), False))
         ml = get_loader("melonloader")  # Windows-only proxy DLL
         self.assertIn("MelonLoader", self.launcher._native_build_problem(game, self.game_dir, pdir, ml, False) or "")
-        # BepInEx started directly with a Linux Doorstop the user added
-        bep = get_loader("bepinex")
-        self.assertIsNotNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, True))
-        (pdir / "libdoorstop.so").write_bytes(b"\x7fELF")
-        (pdir / "BepInEx" / "core").mkdir(parents=True)
-        (pdir / "BepInEx" / "core" / "BepInEx.Preloader.dll").write_bytes(b"MZ")  # Mono BepInEx
-        self.assertIsNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, True))
-        self.assertIsNotNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, False))  # Via Steam
-        # IL2CPP: the pack's .NET runtime is the Windows one, so a Linux Doorstop alone isn't enough
-        (pdir / "BepInEx" / "core" / "BepInEx.Preloader.dll").unlink()
-        _il2cpp_profile(pdir)
-        self.assertIsNotNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, True))
+        # BepInEx (Mono or IL2CPP) loads the Linux way, directly or through Steam...
+        for loader_id in ("bepinex", "bepinex_il2cpp"):
+            bep = get_loader(loader_id)
+            self.assertIsNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, True))
+            self.assertIsNone(self.launcher._native_build_problem(game, self.game_dir, pdir, bep, False))
+        # ...unless the Windows build was chosen for this game
+        self.storage.settings.get_game_override(game.slug).linux_build = "proton"
+        self.assertIn("Proton", self.launcher._native_build_problem(game, self.game_dir, pdir, bep, False) or "")
 
     def test_windows_build_is_unaffected(self) -> None:
         from atlauncher_shared.loaders import get_loader
@@ -210,6 +207,10 @@ class LinuxLauncherTests(unittest.TestCase):
         self.assertIsNone(
             self.launcher._native_build_problem(game, self.game_dir, self._pdir(game), get_loader("bepinex"), False)
         )
+        # Unless the native build was chosen: Steam has to switch builds first
+        self.storage.settings.get_game_override(game.slug).linux_build = "native"
+        msg = self.launcher._native_build_problem(game, self.game_dir, self._pdir(game), get_loader("bepinex"), False)
+        self.assertIn("Compatibilidad", msg or "")
 
 
 if __name__ == "__main__":

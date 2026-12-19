@@ -11,6 +11,7 @@ folder by hand are left where they are.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -154,6 +155,8 @@ class SRMLLoader(ModFolderLoader):
             f"{SRML_DOWNLOAD_PAGES[0]} (o {SRML_DOWNLOAD_PAGES[1]}), ábrelo y elige la carpeta del juego. "
             "Después, inicia con mods desde AT Launcher. 'Iniciar Vanilla' sigue funcionando."
         )
+        if sys.platform.startswith("linux"):  # The installer is a Windows program
+            install = install.replace(", ábrelo y", ", ábrelo con Wine o Proton (en Linux no se abre con doble clic) y")
         if has_srml:
             return (
                 "SRML está en la carpeta del juego, pero el juego ya no lo carga (una actualización o 'Verificar "

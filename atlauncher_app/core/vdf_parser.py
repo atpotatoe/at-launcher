@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 
 def _tokenize_vdf(text: str) -> list[str]:
@@ -99,6 +99,45 @@ def load_vdf_file(path: str | Path) -> dict[str, Any]:
         return {}
 
 
+def _localconfig_apps(data: dict[str, Any]) -> dict[str, Any]:
+    """UserLocalConfigStore -> Software -> Valve -> Steam -> apps, from a parsed localconfig.vdf ({} if absent)."""
+    node: Any = data
+    for names in (("UserLocalConfigStore", "userlocalconfigstore"), ("Software", "software"),
+                  ("Valve", "valve"), ("Steam", "steam"), ("apps", "Apps")):
+        node = next((node[n] for n in names if isinstance(node, dict) and n in node), {})
+    return node if isinstance(node, dict) else {}
+
+
+_LAUNCH_OPTIONS_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def read_launch_options(steam_root: str | Path, appid: str) -> Optional[list[str]]:
+    """The game's Steam launch options, from each account's localconfig.vdf (read only, cached by mtime).
+
+    None when Steam has no localconfig.vdf. Steam writes the file mostly when it closes, so a launch option
+    the user just set may not be in it yet."""
+    files = sorted((Path(steam_root) / "userdata").glob("*/config/localconfig.vdf"))
+    if not files:
+        return None
+    options: list[str] = []
+    for cfg_file in files:
+        try:
+            mtime = cfg_file.stat().st_mtime
+        except OSError:
+            continue
+        key = str(cfg_file)
+        cached = _LAUNCH_OPTIONS_CACHE.get(key)
+        if cached is None or cached[0] != mtime:
+            cached = (mtime, _localconfig_apps(load_vdf_file(cfg_file)))
+            _LAUNCH_OPTIONS_CACHE[key] = cached
+        info = cached[1].get(str(appid))
+        if isinstance(info, dict):
+            value = info.get("LaunchOptions") or info.get("launchoptions") or ""
+            if isinstance(value, str) and value.strip():
+                options.append(value)
+    return options
+
+
 def read_steam_userdata_stats(steam_root: str | Path) -> dict[str, dict[str, int]]:
     """
     Read Playtime (in minutes) and LastPlayed (unix timestamp) per AppID from Steam userdata/*/config/localconfig.vdf.
@@ -109,18 +148,7 @@ def read_steam_userdata_stats(steam_root: str | Path) -> dict[str, dict[str, int
         return stats
 
     for cfg_file in userdata_dir.glob("*/config/localconfig.vdf"):
-        data = load_vdf_file(cfg_file)
-        # Navigate UserLocalConfigStore -> Software -> Valve -> Steam -> apps
-        root = data.get("UserLocalConfigStore") or data.get("userlocalconfigstore") or {}
-        if not isinstance(root, dict):
-            continue
-        sw = root.get("Software") or root.get("software") or {}
-        valve = (sw.get("Valve") or sw.get("valve") or {}) if isinstance(sw, dict) else {}
-        steam = (valve.get("Steam") or valve.get("steam") or {}) if isinstance(valve, dict) else {}
-        apps = (steam.get("apps") or steam.get("Apps") or {}) if isinstance(steam, dict) else {}
-        if not isinstance(apps, dict):
-            continue
-
+        apps = _localconfig_apps(load_vdf_file(cfg_file))
         for appid, info in apps.items():
             if not isinstance(info, dict):
                 continue

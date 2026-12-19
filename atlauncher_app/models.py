@@ -257,6 +257,9 @@ class InstalledMod:
         return tuple(parts)
 
 
+LINUX_BUILDS = ("", "proton", "native")
+
+
 @dataclass
 class GameOverrideSettings:
     game_dir: str = ""
@@ -273,6 +276,7 @@ class GameOverrideSettings:
     custom_banner_path: str = ""
     resolved_artwork_appid: str = ""
     bepinex_console: bool = False
+    linux_build: str = ""  # "" (whichever Steam installed), "proton" (the Windows build), "native"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -290,6 +294,7 @@ class GameOverrideSettings:
             "custom_banner_path": self.custom_banner_path,
             "resolved_artwork_appid": self.resolved_artwork_appid,
             "bepinex_console": self.bepinex_console,
+            "linux_build": self.linux_build,
         }
 
     @classmethod
@@ -309,6 +314,7 @@ class GameOverrideSettings:
             custom_banner_path=data.get("custom_banner_path", ""),
             resolved_artwork_appid=str(data.get("resolved_artwork_appid", "") or ""),
             bepinex_console=bool(data.get("bepinex_console", False)),
+            linux_build=str(data.get("linux_build", "") or "") if data.get("linux_build") in LINUX_BUILDS else "",
         )
 
 
