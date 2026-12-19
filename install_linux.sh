@@ -42,8 +42,8 @@ else
   chmod +x "${TARGET_DIR}/at-launcher" "${TARGET_DIR}/install_desktop.sh"
 fi
 
-echo "[2/3] Checking Python dependencies (requests, PyYAML)..."
-if ! python3 -c "import requests, yaml" >/dev/null 2>&1; then
+echo "[2/3] Checking Python dependencies (requests, PyYAML, py7zr, libarchive-c)..."
+if ! python3 -c "import requests, yaml, py7zr, libarchive" >/dev/null 2>&1; then
   echo "      Creating local virtual environment (.venv with access to system GTK packages)..."
   python3 -m venv --system-site-packages "${TARGET_DIR}/.venv"
   "${TARGET_DIR}/.venv/bin/pip" install --upgrade pip >/dev/null

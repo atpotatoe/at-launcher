@@ -17,6 +17,7 @@ from .loaders import get_loader
 from .loaders.base import find_unity_windows_exe, pe_architecture
 from .models import RemotePackage, RemoteVersion, remote_package_to_api, version_tuple
 from .routes import SOURCE_DISPLAY_NAMES
+from .archives import zip_view
 from .nxm import NxmLink
 from .sources.base import ModSource, SourceUserError, archive_kind
 from .sources.nexus import (
@@ -27,7 +28,6 @@ from .sources.nexus import (
     parse_package_id as nexus_parse_package_id,
     parse_ref as nexus_parse_ref,
     successor_chain as nexus_successor_chain,
-    unsupported_archive_message,
 )
 
 ProgressFn = Callable[[bool, str], None]
@@ -241,8 +241,6 @@ class OnlineModsService:
         name: str = "",
     ) -> None:
         kind = archive_kind(path)
-        if kind in ("7z", "rar"):
-            raise OnlineSourceError(unsupported_archive_message(f"x.{kind}"))
         common = dict(
             game_slug=game.slug,
             profile_name=profile,
@@ -257,7 +255,10 @@ class OnlineModsService:
             source=source_id,
             source_ref=ver.ref,
         )
-        if kind == "zip" and zipfile.is_zipfile(path):
+        if kind in ("7z", "rar"):  # Opened as a temporary .zip, then installed like one
+            with zip_view(path, self.storage.cache_dir / "archives") as zpath:
+                self.installer._install_zip_into_profile(zip_path=zpath, icon_url=pkg.icon_url, is_local=False, **common)
+        elif kind == "zip" and zipfile.is_zipfile(path):
             self.installer._install_zip_into_profile(zip_path=path, icon_url=pkg.icon_url, is_local=False, **common)
         else:
             self.installer.install_single_file(src_file=path, file_name=ver.file_name or Path(path).name, **common)

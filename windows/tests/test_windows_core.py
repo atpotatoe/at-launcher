@@ -517,6 +517,33 @@ class ATLauncherWindowsTests(unittest.TestCase):
             self.assertTrue((pdir / "winhttp.dll").is_file())
             self.assertFalse((pdir / "BepInEx" / "plugins" / "BangYou" / "BangYou.dll").exists())
 
+    def test_local_7z_mod_imports_like_a_zip(self) -> None:
+        try:
+            import py7zr  # type: ignore[import-not-found]
+        except ImportError:
+            self.skipTest("py7zr is not installed")
+        from atlauncher_win.core.installer import ModInstaller
+        from atlauncher_win.core.storage import StorageManager
+        from atlauncher_win.core.thunderstore import ThunderstoreClient
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            sys_info = detect_system(custom_steam_roots=[])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            storage = StorageManager(sys_info, config_path=tmp / "cfg" / "settings.json")
+            installer = ModInstaller(storage, ThunderstoreClient(storage))
+            storage.create_profile("ultrakill", "Default")
+            src = tmp / "Cool Mod.7z"
+            with py7zr.SevenZipFile(src, "w") as z:
+                z.writestr(b"MZ cool", "CoolMod-1.0/BepInEx/plugins/CoolMod.dll")
+            mod, _ = installer.install_local_mod("ultrakill", "Default", src, loader_id="bepinex")
+            pdir = storage.profile_dir("ultrakill", "Default")
+            dll = [f for f in mod.installed_files if f.endswith("CoolMod.dll")]
+            self.assertEqual(len(dll), 1, mod.installed_files)
+            self.assertTrue(dll[0].startswith("BepInEx/plugins/"))
+            self.assertEqual((pdir / dll[0]).read_bytes(), b"MZ cool")
+            self.assertEqual(list((storage.cache_dir / "archives").iterdir()), [])
+
     def test_portable_pyinstaller_pythonnet_dotnet_config_and_spec(self) -> None:
         """Regression test for Windows Portable PyInstaller `Python.Runtime.Loader.Initialize` startup."""
         win_root = Path(__file__).resolve().parent.parent

@@ -13,6 +13,7 @@ from typing import Callable, Iterable, Optional
 
 import yaml
 
+from atlauncher_shared.archives import ARCHIVE_SUFFIXES, zip_view
 from atlauncher_shared.loaders import get_loader
 from atlauncher_shared.loaders.base import METADATA_FILES, is_safe_relpath  # noqa: F401  (METADATA_FILES re-exported)
 from atlauncher_shared.loaders.bepinex import detect_bepinex_pack, resolve_bepinex_destination
@@ -249,57 +250,59 @@ class ModInstaller:
             raise FileNotFoundError(f"Archivo no encontrado: {src}")
 
         suffix = src.suffix.lower()
-        if suffix == ".zip":
-            author = "Local"
-            mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
-            version = "1.0.0"
-            description = f"Mod local importado desde {src.name}"
-            website_url = ""
-            dependencies: list[str] = []
+        if suffix in ARCHIVE_SUFFIXES:
+            # .7z and .rar are opened as a temporary .zip (removed afterwards)
+            with zip_view(src, self.storage.cache_dir / "archives") as zsrc:
+                author = "Local"
+                mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
+                version = "1.0.0"
+                description = f"Mod local importado desde {src.name}"
+                website_url = ""
+                dependencies: list[str] = []
 
-            with zipfile.ZipFile(src, "r") as zf:
-                manifest_entry = next(
-                    (n for n in zf.namelist() if n.replace("\\", "/").lower() == "manifest.json"),
-                    None,
+                with zipfile.ZipFile(zsrc, "r") as zf:
+                    manifest_entry = next(
+                        (n for n in zf.namelist() if n.replace("\\", "/").lower() == "manifest.json"),
+                        None,
+                    )
+                    if manifest_entry:
+                        try:
+                            mdata = json.loads(
+                                zf.read(manifest_entry).decode("utf-8-sig", errors="replace")
+                            )
+                            if mdata.get("name"):
+                                mod_name = str(mdata["name"])
+                            if mdata.get("author"):
+                                author = str(mdata["author"])
+                            if mdata.get("version_number"):
+                                version = str(mdata["version_number"])
+                            if mdata.get("description"):
+                                description = str(mdata["description"])
+                            if mdata.get("website_url"):
+                                website_url = str(mdata["website_url"])
+                            if isinstance(mdata.get("dependencies"), list):
+                                dependencies = [str(d) for d in mdata["dependencies"]]
+                        except (json.JSONDecodeError, KeyError, ValueError):
+                            pass
+
+                full_name = f"{author}-{mod_name}"
+                mods = self._install_zip_into_profile(
+                    game_slug=game_slug,
+                    profile_name=profile_name,
+                    zip_path=zsrc,
+                    full_name=full_name,
+                    name=mod_name,
+                    author=author,
+                    version=version,
+                    description=description,
+                    website_url=website_url,
+                    dependencies=dependencies,
+                    is_local=True,
+                    loader_id=loader_id,
+                    source="local",
                 )
-                if manifest_entry:
-                    try:
-                        mdata = json.loads(
-                            zf.read(manifest_entry).decode("utf-8-sig", errors="replace")
-                        )
-                        if mdata.get("name"):
-                            mod_name = str(mdata["name"])
-                        if mdata.get("author"):
-                            author = str(mdata["author"])
-                        if mdata.get("version_number"):
-                            version = str(mdata["version_number"])
-                        if mdata.get("description"):
-                            description = str(mdata["description"])
-                        if mdata.get("website_url"):
-                            website_url = str(mdata["website_url"])
-                        if isinstance(mdata.get("dependencies"), list):
-                            dependencies = [str(d) for d in mdata["dependencies"]]
-                    except (json.JSONDecodeError, KeyError, ValueError):
-                        pass
-
-            full_name = f"{author}-{mod_name}"
-            mods = self._install_zip_into_profile(
-                game_slug=game_slug,
-                profile_name=profile_name,
-                zip_path=src,
-                full_name=full_name,
-                name=mod_name,
-                author=author,
-                version=version,
-                description=description,
-                website_url=website_url,
-                dependencies=dependencies,
-                is_local=True,
-                loader_id=loader_id,
-                source="local",
-            )
-            installed = next(m for m in mods if m.full_name == full_name)
-            return installed, mods
+                installed = next(m for m in mods if m.full_name == full_name)
+                return installed, mods
 
         elif suffix == ".dll":
             mod_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem)
@@ -318,7 +321,7 @@ class ModInstaller:
                 is_local=True,
             )
         else:
-            raise ValueError("Solo se soportan archivos .zip o .dll para importar mods locales.")
+            raise ValueError("Solo se pueden importar mods en .zip, .7z, .rar o .dll.")
 
     def install_single_file(
         self,

@@ -62,7 +62,7 @@ Priority: optional
 Architecture: all
 Installed-Size: ${INSTALLED_KB}
 Depends: python3 (>= 3.10), python3-requests, python3-yaml, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
-Recommends: zenity, xdg-utils
+Recommends: zenity, xdg-utils, python3-py7zr, python3-libarchive-c
 Maintainer: AT Launcher Contributors <atpotatoe@users.noreply.github.com>
 Homepage: https://github.com/atpotatoe/at-launcher
 Description: AT Launcher (Alpha) - Mod Manager & Game Launcher for Linux

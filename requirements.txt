@@ -1,2 +1,4 @@
 requests>=2.31.0
 PyYAML>=6.0.1
+py7zr>=0.20      # .7z mods
+libarchive-c>=4.0  # .rar mods (uses the system's libarchive)

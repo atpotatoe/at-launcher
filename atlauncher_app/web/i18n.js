@@ -132,7 +132,7 @@
     'Activar todos': ['Enable all', 'Ativar todos', 'Tout activer', 'Alle aktivieren', 'すべて有効化'],
     'Desactivar todos': ['Disable all', 'Desativar todos', 'Tout désactiver', 'Alle deaktivieren', 'すべて無効化'],
     'Mod local': ['Local mod', 'Mod local', 'Mod local', 'Lokaler Mod', 'ローカルMod'],
-    'Importa un archivo .zip o .dll desde tu PC': ['Import a .zip or .dll file from your PC', 'Importe um arquivo .zip ou .dll do seu PC', 'Importer un fichier .zip ou .dll depuis votre PC', 'Importiere eine .zip- oder .dll-Datei vom PC', 'PCから .zip または .dll をインポート'],
+    'Importa un archivo .zip, .7z, .rar o .dll desde tu PC': ['Import a .zip, .7z, .rar or .dll file from your PC', 'Importe um arquivo .zip, .7z, .rar ou .dll do seu PC', 'Importer un fichier .zip, .7z, .rar ou .dll depuis votre PC', 'Importiere eine .zip-, .7z-, .rar- oder .dll-Datei vom PC', 'PCから .zip、.7z、.rar または .dll をインポート'],
     'Actualizar': ['Update', 'Atualizar', 'Mettre à jour', 'Aktualisieren', '更新'],
     'Reinstalar': ['Reinstall', 'Reinstalar', 'Réinstaller', 'Neu installieren', '再インストール'],
     'Instalar': ['Install', 'Instalar', 'Installer', 'Installieren', 'インストール'],
@@ -786,12 +786,12 @@
       '{name} wird beim nächsten Start mit Mods installiert ({error})',
       '{name} は次にMod付きで起動するときにインストールされます ({error})',
     ],
-    'Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:': [
-      'You can import mods (.zip / .dll) from "Installed Mods → + Local mod", or link its Thunderstore community right here:',
-      'Você pode importar mods (.zip / .dll) em "Mods instalados → + Mod local" ou vincular a comunidade do Thunderstore aqui mesmo:',
-      'Vous pouvez importer des mods (.zip / .dll) depuis « Mods installés → + Mod local », ou lier sa communauté Thunderstore ici :',
-      'Du kannst Mods (.zip / .dll) über „Installierte Mods → + Lokaler Mod“ importieren oder hier seine Thunderstore-Community verknüpfen:',
-      '「インストール済みMod → + ローカルMod」からMod (.zip / .dll) を読み込むか、ここでThunderstoreのコミュニティを連携できます:',
+    'Puedes importar mods (.zip / .7z / .rar / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:': [
+      'You can import mods (.zip / .7z / .rar / .dll) from "Installed Mods → + Local mod", or link its Thunderstore community right here:',
+      'Você pode importar mods (.zip / .7z / .rar / .dll) em "Mods instalados → + Mod local" ou vincular a comunidade do Thunderstore aqui mesmo:',
+      'Vous pouvez importer des mods (.zip / .7z / .rar / .dll) depuis « Mods installés → + Mod local », ou lier sa communauté Thunderstore ici :',
+      'Du kannst Mods (.zip / .7z / .rar / .dll) über „Installierte Mods → + Lokaler Mod“ importieren oder hier seine Thunderstore-Community verknüpfen:',
+      '「インストール済みMod → + ローカルMod」からMod (.zip / .7z / .rar / .dll) を読み込むか、ここでThunderstoreのコミュニティを連携できます:',
     ],
     '{game} usa {loader}. Descarga sus mods (por ejemplo de Nexus Mods) e impórtalos desde "Mods Instalados → + Mod local"; {runtime} se instala sola. También puedes vincular una comunidad de Thunderstore:': [
       '{game} uses {loader}. Download its mods (from Nexus Mods, for example) and import them from "Installed Mods → + Local mod"; {runtime} installs itself. You can also link a Thunderstore community:',

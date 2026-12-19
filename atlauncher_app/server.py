@@ -1464,7 +1464,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 elif file_path:
                     installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, file_path, loader_id=game.mod_loader)
                 else:
-                    self._send_json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
+                    self._send_json({"error": "No se proporcionó ningún archivo .zip, .7z, .rar o .dll."}, 400)
                     return
 
                 payload: dict[str, Any] = {"ok": True, "mod": installed.to_dict()}

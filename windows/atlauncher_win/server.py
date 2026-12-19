@@ -994,7 +994,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 elif s("file_path"):
                     installed, _ = ctx.installer.install_local_mod(game.slug, prof, s("file_path"), loader_id=game.mod_loader)
                 else:
-                    return self._json({"error": "No se proporcionó ningún archivo .zip o .dll."}, 400)
+                    return self._json({"error": "No se proporcionó ningún archivo .zip, .7z, .rar o .dll."}, 400)
                 payload: dict[str, Any] = {"ok": True, "mod": installed.to_dict()}
                 try:
                     payload["runtime_installed"] = ctx.online.ensure_runtime(game)

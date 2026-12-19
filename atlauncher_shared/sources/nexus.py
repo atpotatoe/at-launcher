@@ -33,7 +33,7 @@ import requests
 
 from ..models import RemotePackage, RemoteVersion, SourceInfo
 from ..nxm import same_domain
-from .base import ModSource, SourceUserError, archive_kind, download_verified, safe_file_name
+from .base import ModSource, SourceUserError, download_verified, safe_file_name
 
 NEXUS_API = "https://api.nexusmods.com"
 NEXUS_WEB = "https://www.nexusmods.com"
@@ -51,7 +51,6 @@ NO_SUGGESTION_DOMAINS = {
     "bonelab": "",  # Mostly SDK content (avatars, maps) for the game's own Mods folder
     "site": "",  # "Modding Tools", not a game
 }
-UNSUPPORTED_ARCHIVES = (".7z", ".rar")
 OUTDATED_FILE_CATEGORIES = ("OLD_VERSION", "ARCHIVED", "REMOVED")
 # category_id → name, for files that come without category_name (removed files do: category_id 6)
 FILE_CATEGORY_IDS = {1: "MAIN", 2: "UPDATE", 3: "OPTIONAL", 4: "OLD_VERSION", 5: "MISCELLANEOUS", 6: "REMOVED", 7: "ARCHIVED"}
@@ -199,14 +198,6 @@ def suggest_nexus_game(games: list[dict[str, Any]], names: list[str]) -> Optiona
     if game["domain"] in NO_SUGGESTION_DOMAINS or _int(game.get("mods")) <= 0:
         return None
     return dict(game)
-
-
-def unsupported_archive_message(file_name: str) -> str:
-    ext = Path(file_name).suffix.lower() or "?"
-    return (
-        f"Este archivo de Nexus es {ext} y AT Launcher solo instala .zip por ahora. Descárgalo desde la página del mod, "
-        "extráelo e impórtalo con \"Mods Instalados → + Mod local\" (el .dll o un .zip)."
-    )
 
 
 class NexusSource(ModSource):
@@ -578,8 +569,6 @@ class NexusSource(ModSource):
     # ---- downloads ----
     def download_file(self, ref: str, file_name: str, key: str = "", expires: int = 0) -> Path:
         domain, mod_id, file_id = ref.split("/")
-        if Path(file_name).suffix.lower() in UNSUPPORTED_ARCHIVES:
-            raise NexusApiError(unsupported_archive_message(file_name))
         params = {"key": key, "expires": expires} if key else None
         links = self._request(f"/v1/games/{domain}/mods/{mod_id}/files/{file_id}/download_link.json", params=params)
         uri = next((str(x.get("URI") or "") for x in (links if isinstance(links, list) else []) if isinstance(x, dict) and x.get("URI")), "")
@@ -590,9 +579,6 @@ class NexusSource(ModSource):
             download_verified(self.session, uri, dest, timeout=300)
         except requests.RequestException:
             raise NexusApiError("Falló la descarga desde Nexus Mods. Revisa tu conexión y vuelve a intentarlo.") from None
-        kind = archive_kind(dest)
-        if kind in ("7z", "rar"):
-            raise NexusApiError(unsupported_archive_message(f"x.{kind}"))
         return dest
 
     def download(self, pkg: RemotePackage, version: RemoteVersion) -> Path:

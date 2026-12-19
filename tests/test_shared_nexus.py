@@ -55,6 +55,18 @@ def _zip(entries: dict[str, bytes]) -> bytes:
     return buf.getvalue()
 
 
+def _7z(entries: dict[str, bytes]) -> Optional[bytes]:
+    try:
+        import py7zr  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    buf = io.BytesIO()
+    with py7zr.SevenZipFile(buf, "w") as z:
+        for name, data in entries.items():
+            z.writestr(data, name)
+    return buf.getvalue()
+
+
 ML_ZIP = _zip({"version.dll": b"MZ proxy", "MelonLoader/net6/MelonLoader.dll": b"ml"})
 ML_ASSETS = {"x64": ("MelonLoader.x64.zip", len(ML_ZIP), hashlib.sha256(ML_ZIP).hexdigest())}
 
@@ -66,7 +78,9 @@ BLOBS = {
     "1006": _zip({"Mods/CoolFast.dll": b"cool fast 1.4"}),
     "5001": _zip({"Mods/Glow.dll": b"glow 1"}),
     "5002": _zip({"Mods/Glow.dll": b"glow 2"}),
-    "2001": b"7z\xbc\xaf\x27\x1c" + b"\x00" * 40,  # Named .zip on Nexus, really a 7z
+    "1003": _7z({"CoolFast-1.2/Mods/CoolFast.dll": b"cool fast 7z"}),
+    "1008": b"7z\xbc\xaf\x27\x1c" + b"\x00" * 40,  # A broken .7z
+    "2001": b"7z\xbc\xaf\x27\x1c" + b"\x00" * 40,  # Named .zip on Nexus, really a (broken) 7z
     "3001": _zip({"plugins/Speed.dll": b"speed"}),
 }
 
@@ -495,14 +509,15 @@ class NexusInstallTests(unittest.TestCase):
         self.assertTrue((self.pdir / "melonloader" / "Mods" / "ExtraColors.dll").is_file())
         self.assertIn("nexus-101", mods)
 
-    def test_unsupported_archives_are_refused_before_installing(self) -> None:
+    @unittest.skipIf(BLOBS["1003"] is None, "py7zr is not installed")
+    def test_7z_files_install_and_broken_archives_are_refused(self) -> None:
+        self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1003)))
+        self.assertEqual((self.pdir / "melonloader" / "Mods" / "CoolFast.dll").read_bytes(), b"cool fast 7z")
+        work = self.service.storage.cache_dir / "archives"
+        self.assertEqual(list(work.glob("*")) if work.exists() else [], [])  # The temporary .zip is gone
         with self.assertRaises(SourceUserError) as cm:
-            self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1003)))
-        self.assertIn(".7z", str(cm.exception))
-        self.assertFalse(any(c["url"].startswith(CDN) for c in self.web.calls))  # Refused by name: not even downloaded
-        with self.assertRaises(SourceUserError) as cm:
-            self.service.install_from_nxm(self.game, parse_nxm(_nxm(102, 2001)))  # Named .zip, really a 7z
-        self.assertIn(".7z", str(cm.exception))
+            self.service.install_from_nxm(self.game, parse_nxm(_nxm(102, 2001)))  # Named .zip, really a broken 7z
+        self.assertIn("No se pudo abrir", str(cm.exception))
         self.assertNotIn("nexus-102", self._mods())
 
     def test_premium_installs_from_the_list_and_free_gets_sent_to_the_website(self) -> None:
@@ -604,8 +619,9 @@ class NexusInstallTests(unittest.TestCase):
         self.web.files[105] = [_file(5001, "Glow", "1.0", "MAIN", "Glow-1.zip", primary=True)]
         self.service.install_from_nxm(self.game, parse_nxm(_nxm(101, 1001)))
         self.service.install_from_nxm(self.game, parse_nxm(_nxm(105, 5001)))
-        # 101's update is a .7z (refused); 105's is fine
-        self.web.file_updates[101] = [_replaced(1001, 1003)]
+        # 101's update is a broken .7z; 105's is fine
+        self.web.files[101].append(_file(1008, "Cool Fast", "1.2.0", "MISCELLANEOUS", "CoolFast-broken.7z"))
+        self.web.file_updates[101] = [_replaced(1001, 1008)]
         self.web.files[105].insert(0, _file(5002, "Glow", "2.0", "MAIN", "Glow-2.zip", primary=True, ts=NOW))
         self.web.files[105][1].update(category_name="OLD_VERSION", is_primary=False)
         self._nexus_changed(101, 105)

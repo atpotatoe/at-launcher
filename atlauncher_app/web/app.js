@@ -700,7 +700,7 @@
         <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
           <span class="material-symbols-outlined text-display-lg text-dark-on-surface-variant opacity-50">deployed_code</span>
           <p class="font-title text-title-md text-dark-on-surface">${escapeHtml(total === 0 ? t('Aún no hay mods instalados en este perfil') : t('Ningún mod coincide con el filtro actual'))}</p>
-          <p class="font-body text-body-md text-dark-on-surface-variant">Thunderstore • .zip / .dll</p>
+          <p class="font-body text-body-md text-dark-on-surface-variant">Thunderstore • .zip / .7z / .rar / .dll</p>
         </div>`;
       return;
     }
@@ -1093,7 +1093,7 @@
 
   function unlinkedHint(game) {
     if ((game.mod_loader || 'bepinex').startsWith('bepinex')) {
-      return t('Puedes importar mods (.zip / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:');
+      return t('Puedes importar mods (.zip / .7z / .rar / .dll) desde "Mods Instalados → + Mod local", o vincular su comunidad de Thunderstore aquí mismo:');
     }
     return t('{game} usa {loader}. Descarga sus mods (por ejemplo de Nexus Mods) e impórtalos desde "Mods Instalados → + Mod local"; {runtime} se instala sola. También puedes vincular una comunidad de Thunderstore:', {
       game: game.name,
@@ -2390,8 +2390,8 @@
       if (!g) return;
       const p = await pickNativePath({
         mode: 'file',
-        title: `Importar mod local (.zip o .dll) para ${g.name}`,
-        filter: 'Mods (*.zip *.dll)|*.zip *.dll',
+        title: `Importar mod local (.zip, .7z, .rar o .dll) para ${g.name}`,
+        filter: 'Mods (*.zip *.7z *.rar *.dll)|*.zip *.7z *.rar *.dll',
       });
       if (p) {
         try {

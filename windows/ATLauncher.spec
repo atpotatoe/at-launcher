@@ -26,6 +26,7 @@ extra_hiddenimports = [
     "yaml",
     "PIL",
     "requests",
+    "py7zr",
 ]
 try:
     import sys as _sys
@@ -36,7 +37,7 @@ try:
 except Exception:
     extra_hiddenimports.append("atlauncher_shared")
 
-for pkg_name in ("webview", "pythonnet", "clr_loader"):
+for pkg_name in ("webview", "pythonnet", "clr_loader", "py7zr"):
     try:
         pkg_datas, pkg_bins, pkg_hidden = collect_all(pkg_name)
         extra_datas.extend(pkg_datas)
