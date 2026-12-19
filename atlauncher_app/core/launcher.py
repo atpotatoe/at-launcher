@@ -348,20 +348,29 @@ class GameLauncher:
                 except (OSError, json.JSONDecodeError):
                     pass
 
-        native_build = not game.is_windows_game
-        if native_build:
-            # A native Linux build never loads Windows DLLs: remove the ones AT Launcher deployed before.
-            for fname in [f for f in deployed if f in DOORSTOP_SHIM_FILES and f.lower().endswith(".dll")]:
+        if not game.is_windows_game:
+            # A native Linux build gets Doorstop through its environment, from AT Launcher's own Linux files
+            # (native_linux.py): nothing goes in its folder. Remove what AT Launcher put there before (only files
+            # its manifest lists), and leave everything else, the user's own Doorstop included.
+            for fname in [f for f in deployed if f in DOORSTOP_SHIM_FILES or f == "doorstop_libs"]:
+                target = game_dir / fname
                 try:
-                    (game_dir / fname).unlink(missing_ok=True)
+                    if target.is_dir() and not target.is_symlink():
+                        shutil.rmtree(target)
+                    else:
+                        target.unlink(missing_ok=True)
                 except OSError:
                     continue
                 deployed = [f for f in deployed if f != fname]
+            if manifest_path.is_file():
+                try:
+                    manifest_path.write_text(json.dumps(sorted(set(deployed)), indent=2), encoding="utf-8")
+                except OSError:
+                    pass
+            return doorstop_major, preloader
 
         if modded:
             for fname in DOORSTOP_SHIM_FILES:
-                if native_build and fname.lower().endswith(".dll"):
-                    continue
                 src = pdir / fname
                 if src.is_file():
                     shutil.copy2(src, game_dir / fname)

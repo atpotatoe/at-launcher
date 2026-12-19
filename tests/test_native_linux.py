@@ -393,6 +393,12 @@ class NativeLaunchTests(unittest.TestCase):
     def test_direct_launch_preloads_linux_doorstop_with_the_linux_dotnet(self) -> None:
         rt = self._runtime()
         self.ov.launch_mode = "proton_direct"
+        # The profile also has Linux Doorstop files (from a Linux BepInEx zip); an older version deployed one
+        (self.pdir / "libdoorstop.so").write_bytes(b"\x7fELF old")
+        (self.pdir / "run_bepinex.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.game_dir / "run_bepinex.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (self.game_dir / ".atlauncher_deployed.json").write_text(json.dumps(["run_bepinex.sh"]), encoding="utf-8")
+        (self.game_dir / "libdoorstop.so").write_bytes(b"\x7fELF the user's own")  # Not AT Launcher's: stays
         res = self.launcher.launch(self.game, "Default", modded=True)
         self.assertTrue(res.ok, res.message)
         self.assertEqual(res.command, [str(self.exe)])  # No Windows-style --doorstop arguments
@@ -403,7 +409,11 @@ class NativeLaunchTests(unittest.TestCase):
         self.assertEqual(env["DOORSTOP_TARGET_ASSEMBLY"], str(self.preloader.resolve()))
         self.assertEqual(env["DOORSTOP_CLR_CORLIB_DIR"], str(rt.dotnet_dir.resolve()))
         self.assertEqual((self.pdir / "BepInEx" / "core" / "libdobby.so").read_bytes(), b"\x7fELF dobby")
-        self.assertFalse((self.game_dir / "winhttp.dll").exists())
+        # Nothing went into the game's folder, and AT Launcher's old file is gone
+        for name in ("winhttp.dll", "doorstop_config.ini", ".doorstop_version", "run_bepinex.sh"):
+            self.assertFalse((self.game_dir / name).exists(), name)
+        self.assertEqual((self.game_dir / "libdoorstop.so").read_bytes(), b"\x7fELF the user's own")
+        self.assertEqual(json.loads((self.game_dir / ".atlauncher_deployed.json").read_text(encoding="utf-8")), [])
 
         res = self.launcher.launch(self.game, "Default", modded=False)
         self.assertTrue(res.ok, res.message)
