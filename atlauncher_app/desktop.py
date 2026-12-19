@@ -42,6 +42,12 @@ class ATLauncherDesktopWindow(Gtk.Window):
         rgba = Gdk.RGBA()
         rgba.parse("#131313")
 
+        # The page is served from this computer: WebKit's big memory caches buy nothing here
+        try:
+            WebKit2.WebContext.get_default().set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+        except Exception:
+            pass
+
         self.webview = WebKit2.WebView()
         self.webview.set_background_color(rgba)
 

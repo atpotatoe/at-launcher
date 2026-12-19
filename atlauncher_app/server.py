@@ -595,6 +595,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 self._send_bytes(js_bytes, "application/javascript; charset=utf-8", cache_control="no-store")
                 return
 
+            if path == "/app.css":  # Prebuilt Tailwind stylesheet (packaging/build_css.sh)
+                self._send_bytes((WEB_ROOT / "app.css").read_bytes(), "text/css; charset=utf-8", cache_control="no-store")
+                return
+
             if path == "/i18n.js":
                 i18n_bytes = (WEB_ROOT / "i18n.js").read_bytes()
                 self._send_bytes(i18n_bytes, "application/javascript; charset=utf-8", cache_control="no-store")

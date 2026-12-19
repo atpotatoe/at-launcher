@@ -31,6 +31,15 @@ jobs:
           PYTHONPATH="$PWD" python3 -m unittest discover -s tests -v
           PYTHONPATH="$PWD/windows" python3 -m unittest discover -s windows/tests -v
 
+      - name: Check the prebuilt stylesheet is up to date
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/tailwindcss" https://github.com/tailwindlabs/tailwindcss/releases/download/v3.4.17/tailwindcss-linux-x64
+          echo "7d24f7fa191d2193b78cd5f5a42a6093e14409521908529f42d80b11fde1f1d4  $RUNNER_TEMP/tailwindcss" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/tailwindcss"
+          TAILWIND="$RUNNER_TEMP/tailwindcss" bash packaging/build_css.sh
+          git diff --exit-code -- atlauncher_app/web/app.css windows/atlauncher_win/web/app.css \
+            || { echo "::error::app.css is out of date: run packaging/build_css.sh and commit the result"; exit 1; }
+
       - name: Build Linux & Windows Installer Bundles
         run: bash packaging/build_installers.sh
 

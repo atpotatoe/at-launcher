@@ -274,6 +274,13 @@ class ATLauncherTests(unittest.TestCase):
                 self.assertEqual(r_i18n.status_code, 200)
                 self.assertIn("AT_I18N", r_i18n.text)
                 self.assertIn("日本語", r_i18n.text)
+                r_css = requests.get(f"{base_url}/app.css", timeout=5)
+                self.assertEqual(r_css.status_code, 200)
+                self.assertTrue(r_css.headers["Content-Type"].startswith("text/css"))
+                self.assertIn(".bg-dark-surface-container-low", r_css.text)
+                page = requests.get(f"{base_url}/", timeout=5).text
+                self.assertIn('href="/app.css"', page)
+                self.assertNotIn("cdn.tailwindcss.com", page)
 
                 secret_txt = tmp / "secret.txt"
                 secret_txt.write_text("TOP_SECRET_DATA", encoding="utf-8")

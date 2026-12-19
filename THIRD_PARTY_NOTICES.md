@@ -17,6 +17,10 @@ AT Launcher's own code is released under the [MIT License](LICENSE). It uses the
 
 The py7zr library (LGPL) ships unmodified as Python modules inside the bundle. Its source is available at the link above, and you may replace it with another version.
 
+## Built into the interface
+
+The stylesheet `web/app.css` is generated with [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) v3.4.17 and its [forms](https://github.com/tailwindlabs/tailwindcss-forms) and [container queries](https://github.com/tailwindlabs/tailwindcss-container-queries) plugins, all MIT. It includes Tailwind's base styles, and the file keeps their MIT notice.
+
 ## Used on Linux (installed from your distribution or pip, not bundled)
 
 Requests, PyYAML, PyGObject/GTK/WebKitGTK (LGPL), py7zr (LGPL-2.1-or-later), [libarchive-c](https://github.com/Changaco/python-libarchive-c) (CC0-1.0) and [libarchive](https://github.com/libarchive/libarchive) (BSD-2-Clause).
@@ -25,7 +29,6 @@ Requests, PyYAML, PyGObject/GTK/WebKitGTK (LGPL), py7zr (LGPL-2.1-or-later), [li
 
 | Resource | License |
 | :--- | :--- |
-| [Tailwind CSS](https://github.com/tailwindlabs/tailwindcss) (`cdn.tailwindcss.com`) | MIT |
 | Google Fonts: Space Grotesk, Geist, Space Mono | SIL Open Font License 1.1 |
 | Google Fonts: Material Symbols | Apache-2.0 |
 

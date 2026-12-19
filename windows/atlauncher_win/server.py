@@ -561,6 +561,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 return self._bytes(html_txt.encode("utf-8"), "text/html; charset=utf-8", "no-store")
             if path == "/app.js":
                 return self._bytes((WEB_ROOT / "app.js").read_bytes(), "application/javascript; charset=utf-8", "no-store")
+            if path == "/app.css":  # Prebuilt Tailwind stylesheet (packaging/build_css.sh)
+                return self._bytes((WEB_ROOT / "app.css").read_bytes(), "text/css; charset=utf-8", "no-store")
             if path == "/i18n.js":
                 return self._bytes((WEB_ROOT / "i18n.js").read_bytes(), "application/javascript; charset=utf-8", "no-store")
             if path.startswith("/assets/"):

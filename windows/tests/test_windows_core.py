@@ -118,6 +118,13 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
                 self.assertEqual(r_i18n.status_code, 200)
                 self.assertIn("AT_I18N", r_i18n.text)
+                r_css = requests.get(f"{base_url}/app.css", timeout=5)
+                self.assertEqual(r_css.status_code, 200)
+                self.assertTrue(r_css.headers["Content-Type"].startswith("text/css"))
+                self.assertIn(".bg-dark-surface-container-low", r_css.text)
+                page = requests.get(f"{base_url}/", timeout=5).text
+                self.assertIn('href="/app.css"', page)
+                self.assertNotIn("cdn.tailwindcss.com", page)
 
                 # Missing X-AT-Token and cross-origin POSTs must both return 403
                 self.assertEqual(
