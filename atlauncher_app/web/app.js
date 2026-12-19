@@ -87,8 +87,9 @@
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const err = new Error(data.error || `Error HTTP ${resp.status}`);
+      const err = new Error((data.offline ? t(data.error) : data.error) || `Error HTTP ${resp.status}`);
       err.status = resp.status;
+      err.data = data;
       throw err;
     }
     return data;
@@ -106,7 +107,13 @@
       body: JSON.stringify(payload),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error || data.message || `Error HTTP ${resp.status}`);
+    if (!resp.ok) {
+      const err = new Error((data.offline ? t(data.error) : (data.error || data.message)) || `Error HTTP ${resp.status}`);
+      err.status = resp.status;
+      err.data = data;
+      if (data.network) setNetwork(data.network);
+      throw err;
+    }
     return data;
   }
 
@@ -183,6 +190,7 @@
     state.games = fullState.games || [];
     state.catalog = fullState.catalog || [];
     state.nexus = fullState.nexus || null;
+    state.network = fullState.network || state.network || null;
 
     if (!keepSelection || !state.selectedSlug || !state.games.some((g) => g.slug === state.selectedSlug)) {
       state.selectedSlug = fullState.settings.selected_game || (state.games[0] && state.games[0].slug) || '';
@@ -198,6 +206,8 @@
     renderBiblioteca();
     if (state.activeView === 'proton') renderProtonView();
     if (state.activeView === 'settings') renderSettingsView();
+    renderNetworkBanner();
+    scheduleNetworkRetry();
   }
 
   // ---- Navigation & Rail ----
@@ -326,7 +336,9 @@
       if (label) label.textContent = game.name;
       if (modsBadge) modsBadge.textContent = String(game.mods_count || 0);
       if (tsCount) {
-        if (game._tsSearching && game.ts_mods_count == null) {
+        if (networkOffline()) {  // Offline the app can't tell whether a game has online mods
+          tsCount.textContent = t('Sin conexión');
+        } else if (game._tsSearching && game.ts_mods_count == null) {
           tsCount.textContent = '...';
         } else {
           tsCount.textContent = game.has_thunderstore
@@ -1075,9 +1087,150 @@
     } catch (err) {
       // 4xx: the source answered and said why (a link for another game, an expired key...); else it's the connection
       const answered = err.status >= 400 && err.status < 500;
-      if (summaryEl) summaryEl.textContent = answered ? err.message : t('Error al conectar con {source}', { source: name });
+      if (state.selectedSlug !== game.slug || currentOnlineSource(game) !== source) return;
+      await showListFailure(game, name, err, answered ? err.message : t('Error al conectar con {source}', { source: name }));
+    }
+  }
+
+  // ---- No internet / offline mode ----
+  function networkOffline() {
+    return Boolean(state.network && !state.network.online);
+  }
+
+  function setNetwork(net) {
+    if (!net) return;
+    const was = networkOffline();
+    state.network = net;
+    renderNetworkBanner();
+    if (was !== networkOffline()) renderShellAndRail();
+    scheduleNetworkRetry();
+  }
+
+  async function refreshNetwork() {
+    try {
+      setNetwork(await apiGet('/api/network'));
+    } catch (_) { /* The local server itself is unreachable: nothing to show */ }
+  }
+
+  function renderSwitch(toggle, on) {
+    if (!toggle) return;
+    toggle.setAttribute('aria-checked', on ? 'true' : 'false');
+    toggle.classList.toggle('bg-accent', on);
+    toggle.classList.toggle('bg-dark-surface-container-highest', !on);
+    const knob = toggle.querySelector('span');
+    if (knob) {
+      knob.classList.toggle('translate-x-5', on);
+      knob.classList.toggle('translate-x-0', !on);
+    }
+  }
+
+  function renderNetworkBanner() {
+    const net = state.network || {};
+    renderSwitch($('settings-offline-toggle'), Boolean(net.offline_mode));
+    const banner = $('network-banner');
+    if (!banner) return;
+    banner.hidden = !networkOffline();
+    const text = $('network-banner-text');
+    if (text) {
+      text.textContent = net.offline_mode
+        ? t('Modo sin conexión activado: AT Launcher no se conecta a internet.')
+        : t('Sin conexión a internet: puedes jugar y gestionar tus mods instalados.');
+    }
+    const retry = $('network-retry-btn');
+    if (retry) retry.hidden = Boolean(net.offline_mode);
+    const off = $('network-offline-off-btn');
+    if (off) off.hidden = !net.offline_mode;
+  }
+
+  let networkRetryTimer = null;
+  function scheduleNetworkRetry() {
+    clearTimeout(networkRetryTimer);
+    networkRetryTimer = null;
+    const net = state.network || {};
+    if (!networkOffline() || net.offline_mode) return;
+    networkRetryTimer = setTimeout(() => checkNetwork(false), 60000);  // Comes back by itself when the internet does
+  }
+
+  async function checkNetwork(manual = true) {
+    const btns = [$('network-retry-btn'), $('offline-screen-retry-btn')].filter(Boolean);
+    btns.forEach((b) => { b.disabled = true; });
+    try {
+      const res = await apiPost('/api/network/check', {});
+      setNetwork(res.network);
+      if (manual) showToast(networkOffline() ? t('Sigue sin haber conexión a internet.') : t('Conexión recuperada.'), networkOffline());
+      if (!networkOffline() && state.activeView === 'thunderstore') loadThunderstorePackages(true);
+    } catch (err) {
+      if (manual) showToast(err.message, true);
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+      scheduleNetworkRetry();
+    }
+  }
+
+  async function setOfflineMode(on) {
+    try {
+      const res = await apiPost('/api/settings/update', { offline_mode: Boolean(on) });
+      ingestState(res.state, true);
+      showToast(on ? t('Modo sin conexión activado.') : t('Modo sin conexión desactivado.'));
+      if (state.activeView === 'thunderstore') loadThunderstorePackages(!on);
+    } catch (err) {
       showToast(err.message, true);
     }
+  }
+
+  function renderOfflineState(game, sourceName) {
+    const listEl = $('thunderstore-mods-list');
+    const summaryEl = $('thunderstore-count-summary');
+    const net = state.network || {};
+    const title = net.offline_mode ? t('Modo sin conexión activado') : t('No hay conexión a internet');
+    state.tsPackages = [];
+    if (summaryEl) summaryEl.textContent = title;
+    if ($('ts-page-indicator')) $('ts-page-indicator').textContent = '1 / 1';
+    if (!listEl) return;
+    const btnClass = 'inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded font-label text-label-lg';
+    listEl.innerHTML = `
+      <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+        <span class="material-symbols-outlined text-display-lg text-dark-on-surface-variant opacity-80" aria-hidden="true">cloud_off</span>
+        <div class="flex flex-col gap-gutter-xs max-w-lg">
+          <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(title)}</h2>
+          <p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Para ver y descargar mods de {source} hace falta internet. Mientras tanto puedes jugar, usar tus mods instalados, cambiar de perfil y editar configuraciones.', { source: sourceName }))}</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+          ${net.offline_mode
+            ? `<button id="offline-screen-off-btn" type="button" class="${btnClass} bg-dark-primary-container text-dark-on-primary-container hover:opacity-90">${escapeHtml(t('Desactivar modo sin conexión'))}</button>`
+            : `<button id="offline-screen-retry-btn" type="button" class="${btnClass} bg-dark-primary-container text-dark-on-primary-container hover:opacity-90 disabled:opacity-50">${escapeHtml(t('Reintentar'))}</button>`}
+          <button id="offline-screen-installed-btn" type="button" class="${btnClass} bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">${escapeHtml(t('Ver mods instalados'))}</button>
+        </div>
+      </div>`;
+    $('offline-screen-retry-btn')?.addEventListener('click', () => checkNetwork(true));
+    $('offline-screen-off-btn')?.addEventListener('click', () => setOfflineMode(false));
+    $('offline-screen-installed-btn')?.addEventListener('click', () => setActiveView('mods'));
+  }
+
+  function renderListError(message) {
+    const listEl = $('thunderstore-mods-list');
+    state.tsPackages = [];
+    if (!listEl) return;
+    listEl.innerHTML = `
+      <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
+        <span class="material-symbols-outlined text-display-lg text-dark-on-surface-variant opacity-80" aria-hidden="true">error</span>
+        <p class="font-body text-body-md text-dark-on-surface-variant max-w-lg">${escapeHtml(message)}</p>
+      </div>`;
+  }
+
+  // A list that failed to load: the no-internet screen when that's why, else the error. Never the last game's list.
+  async function showListFailure(game, sourceName, err, summaryText) {
+    if (state.selectedSlug !== game.slug) return;
+    if (err && err.data && err.data.network) setNetwork(err.data.network);
+    else await refreshNetwork();
+    if (networkOffline()) {
+      renderOfflineState(game, sourceName);
+      return;
+    }
+    const summaryEl = $('thunderstore-count-summary');
+    if (summaryEl) summaryEl.textContent = summaryText;
+    renderListError(err.message);
+    showToast(err.message, true);
   }
 
   function isDefaultThunderstoreQuery() {
@@ -1137,6 +1290,10 @@
   }
 
   function applyThunderstoreResponse(game, data, renderDom = true) {
+    if (data.network && !data._networkSeen) {  // Kept answers are shown again later: their network state is old by then
+      data._networkSeen = true;
+      setNetwork(data.network);
+    }
     game.has_thunderstore = Boolean(data.has_thunderstore);
     if (data.thunderstore_slug) {
       game.thunderstore_slug = data.thunderstore_slug;
@@ -1155,6 +1312,10 @@
     if (!renderDom || state.selectedSlug !== game.slug) return;
     if (currentOnlineSource(game) !== 'thunderstore') return;
 
+    if (!data.has_thunderstore && data.offline) {
+      renderOfflineState(game, 'Thunderstore');  // Can't tell whether it's on Thunderstore without internet
+      return;
+    }
     if (!data.has_thunderstore) {
       renderThunderstoreUnlinkedState(game);
       return;
@@ -1170,6 +1331,11 @@
             total: formatNumber(data.total),
           })
         : t('No se encontraron resultados');
+      if (data.saved_at) {
+        summaryEl.textContent = t('Sin conexión: lista guardada el {date}. Para instalar mods hace falta internet.', {
+          date: new Date(data.saved_at * 1000).toLocaleDateString(window.AT_I18N ? window.AT_I18N.getLocale() : undefined),
+        });
+      }
     }
     if ($('ts-page-indicator')) $('ts-page-indicator').textContent = `${state.tsPage} / ${state.tsTotalPages}`;
     if ($('ts-prev-page-btn')) $('ts-prev-page-btn').disabled = state.tsPage <= 1;
@@ -1283,8 +1449,7 @@
       }
       applyThunderstoreResponse(game, data, true);
     } catch (err) {
-      if (summaryEl) summaryEl.textContent = 'Error al conectar con Thunderstore';
-      showToast(err.message, true);
+      await showListFailure(game, 'Thunderstore', err, t('Error al conectar con Thunderstore'));
     }
   }
 
@@ -1394,6 +1559,11 @@
         const fullName = btn.getAttribute('data-install-pkg');
         await installThunderstorePackage(fullName, '');
       });
+      if (networkOffline() && !btn.getAttribute('data-site-url')) {  // A saved list: installing needs internet
+        btn.disabled = true;
+        btn.title = t('Para instalar hace falta internet');
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+      }
     });
 
     listEl.querySelectorAll('.ts-info-btn').forEach((btn) => {
@@ -2761,6 +2931,10 @@
       ingestState(res.state, true);
       showToast('Versión de Proton guardada');
     });
+
+    $('network-retry-btn')?.addEventListener('click', () => checkNetwork(true));
+    $('network-offline-off-btn')?.addEventListener('click', () => setOfflineMode(false));
+    $('settings-offline-toggle')?.addEventListener('click', () => setOfflineMode(!(state.network && state.network.offline_mode)));
 
     $('settings-autofix-toggle')?.addEventListener('click', async () => {
       const g = getSelectedGame();

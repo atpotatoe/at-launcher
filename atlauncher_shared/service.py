@@ -18,6 +18,7 @@ from .loaders.base import find_unity_windows_exe, pe_architecture
 from .models import RemotePackage, RemoteVersion, remote_package_to_api, version_tuple
 from .routes import SOURCE_DISPLAY_NAMES
 from .archives import zip_view
+from .network import friendly_error, is_connection_problem
 from .nxm import NxmLink
 from .sources.base import ModSource, SourceUserError, archive_kind
 from .sources.nexus import (
@@ -686,6 +687,8 @@ def handle_online_get(service: OnlineModsService, game: Any, path: str, params: 
     except SourceUserError as exc:
         return 400, {"error": str(exc), "needs_account": isinstance(exc, NexusAuthRequired)}
     except Exception as exc:  # Network / parse problems: report, don't crash the server thread
+        if is_connection_problem(exc):
+            return 503, {"error": friendly_error(exc), "offline": True}
         return 502, {"error": f"No se pudo consultar la fuente de mods: {exc}"}
 
 
@@ -695,6 +698,9 @@ def prepare_modded_launch(service: OnlineModsService, game: Any) -> Optional[str
         service.ensure_runtime(game)
     except Exception as exc:  # Offline, checksum mismatch...: say so instead of launching half-modded
         name = get_loader(game.mod_loader).runtime_display_name or "el cargador de mods"
+        if is_connection_problem(exc) or is_connection_problem(exc.__cause__ or exc.__context__ or exc):
+            return (f"{name} no está instalado en este perfil y descargarlo necesita internet. "
+                    "Conéctate (o desactiva el modo sin conexión) y vuelve a intentarlo, o usa 'Iniciar Vanilla'.")
         return f"No se pudo instalar {name}: {exc}. Revisa tu conexión o usa 'Iniciar Vanilla'."
     return None
 
@@ -710,5 +716,7 @@ def handle_online_install(service: OnlineModsService, game: Any, body: dict[str,
     except SourceUserError as exc:
         return 400, {"error": str(exc), "needs_account": isinstance(exc, NexusAuthRequired)}
     except Exception as exc:
+        if is_connection_problem(exc):
+            return 503, {"error": friendly_error(exc), "offline": True}
         return 502, {"error": f"No se pudo instalar {package_id}: {exc}"}
     return 200, {"ok": True, "installed": installed}

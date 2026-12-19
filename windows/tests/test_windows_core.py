@@ -485,6 +485,49 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_offline_mode_routes_and_saved_list(self) -> None:
+        """Offline mode on the Windows server: saved in settings, reported in the state, an "offline" answer when
+        there's no saved list, and an old saved list shown with its date."""
+        import os
+        import time
+
+        from atlauncher_shared.network import OFFLINE_MESSAGE
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            sys_info = detect_system(custom_steam_roots=[tmp / "no-steam"])
+            sys_info.recommended_data_dir = str(tmp / "data")
+            ctx = BackendContext(system_override=sys_info, config_path=tmp / "cfg" / "settings.json")
+            srv, base_url = start_api_server(ctx, port=0, background=True)
+            try:
+                token = re.search(r'<meta\s+name="at-api-token"\s+content="([^"]+)"', requests.get(f"{base_url}/", timeout=5).text)
+                assert token is not None
+                headers = {"X-AT-Token": token.group(1)}
+                r = requests.post(f"{base_url}/api/settings/update", headers=headers, json={"offline_mode": True}, timeout=30)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertTrue(r.json()["state"]["settings"]["offline_mode"])
+                self.assertTrue(r.json()["state"]["network"]["offline_mode"])
+                self.assertTrue(json.loads((tmp / "cfg" / "settings.json").read_text(encoding="utf-8"))["offline_mode"])
+                r = requests.post(f"{base_url}/api/network/check", headers=headers, json={}, timeout=30)
+                self.assertFalse(r.json()["network"]["online"])
+
+                r = requests.get(f"{base_url}/api/thunderstore/packages?game=valheim", headers=headers, timeout=30)
+                self.assertEqual((r.status_code, r.json()["offline"], r.json()["error"]), (503, True, OFFLINE_MESSAGE))
+
+                cache = ctx.storage.packages_cache_dir / "valheim.json"
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                cache.write_text(json.dumps([{"name": "Alpha", "full_name": "Team-Alpha", "owner": "Team", "versions": [
+                    {"name": "Alpha", "full_name": "Team-Alpha-1.0.0", "version_number": "1.0.0"}]}]), encoding="utf-8")
+                old = time.time() - 30 * 86400
+                os.utime(cache, (old, old))
+                r = requests.get(f"{base_url}/api/thunderstore/packages?game=valheim&refresh=1", headers=headers, timeout=30)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual([p["name"] for p in r.json()["packages"]], ["Alpha"])
+                self.assertAlmostEqual(r.json()["saved_at"], old, delta=2)
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
     def test_uninstalling_a_mod_that_bundles_bepinex_keeps_the_pack(self) -> None:
         from atlauncher_win.core.installer import ModInstaller
         from atlauncher_win.core.storage import StorageManager

@@ -30,6 +30,7 @@ from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
+from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
 from atlauncher_shared.loaders import get_loader, is_known_loader, loader_choices, other_loader_name
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
@@ -164,6 +165,10 @@ class BackendContext:
         self.storage = StorageManager(self.system, config_path=config_path)
         self.artwork = ArtworkManager(self.system, self.storage)
         self.ts_client = ThunderstoreClient(self.storage)
+        # Every web request goes through one guard: offline mode, and whether the internet is reachable
+        self.network = NetworkState(lambda: self.storage.settings.offline_mode)
+        guard_session(self.ts_client.session, self.network)  # Also every online source's session
+        guard_session(self.artwork.session, self.network)
         self.installer = ModInstaller(self.storage, self.ts_client)
         self.launcher = GameLauncher(self.system, self.storage)
         self.nexus_keys = NexusKeyStore(self.storage.config_path.parent)
@@ -428,6 +433,7 @@ class BackendContext:
             return {
                 "system": self.serialize_system_state(),
                 "nexus": self.nexus.account_state(),
+                "network": self.network.to_api(),
                 "settings": {
                     "default_launch_mode": self.storage.settings.default_launch_mode,
                     "default_game": self.storage.settings.default_game,
@@ -438,6 +444,7 @@ class BackendContext:
                     "auto_fix_winhttp": True,
                     "show_nsfw": self.storage.settings.show_nsfw,
                     "show_deprecated": self.storage.settings.show_deprecated,
+                    "offline_mode": self.storage.settings.offline_mode,
                     "steam_executable": self.storage.settings.steam_executable
                     or (self.system.primary_steam.executable if self.system.primary_steam else r"C:\Program Files (x86)\Steam\steam.exe"),
                 },
@@ -640,6 +647,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 status, payload = handle_online_get(ctx.online, ctx.get_game(q("game")), path, {k: v[0] for k, v in qs.items()})
                 return self._json(payload, status)
 
+            if path == "/api/network":
+                return self._json(ctx.network.to_api())
+
             if path == "/api/thunderstore/packages":
                 game = self._game_or_404(q("game"))
                 if not game:
@@ -648,7 +658,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     ctx.auto_resolve_thunderstore_slug(game, allow_network=True)
                 if not game.has_thunderstore:
                     return self._json({"has_thunderstore": False, "thunderstore_slug": "", "packages": [], "categories": [],
-                                       "total": 0, "total_catalog": 0, "page": 1, "total_pages": 1})
+                                       "total": 0, "total_catalog": 0, "page": 1, "total_pages": 1,
+                                       # Without internet the community list may be missing: "unknown", not "no"
+                                       "offline": not ctx.network.online, "network": ctx.network.to_api()})
                 pkgs = ctx.ts_client.get_packages(game, force_refresh=q("refresh") == "1")
                 search_q, sort_by, category = q("search").lower(), q("sort", "downloads"), q("category", "all")
                 inc_dep, inc_nsfw = q("deprecated") == "1", q("nsfw") == "1"
@@ -696,6 +708,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     "categories": sorted(cats), "total": total, "total_catalog": len(pkgs), "page": page,
                     "per_page": per_page, "start_index": start + 1 if total else 0,
                     "end_index": min(start + per_page, total), "total_pages": total_pages,
+                    "saved_at": ctx.ts_client.saved_list_at.get(game.effective_ts_slug),  # Set: a saved copy
+                    "network": ctx.network.to_api(),
                 })
 
             if path == "/api/thunderstore/package-detail":
@@ -777,6 +791,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
 
             return self._json({"error": f"Ruta no encontrada: {path}"}, 404)
         except Exception as exc:
+            if is_connection_problem(exc):  # No internet, or offline mode: one clear message, no URL
+                return self._json({"error": friendly_error(exc), "offline": True, "network": ctx.network.to_api()}, 503)
             return self._json({"error": str(exc)}, 500)
 
     def _is_trusted_local_origin(self) -> bool:
@@ -980,6 +996,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     return
                 ctx.installer.uninstall_mod(game.slug, ctx.storage.get_active_profile(game.slug), s("full_name"))
                 return self._json({"ok": True})
+
+            if path == "/api/network/check":  # "Reintentar": try to reach the internet now
+                ctx.network.check()
+                return self._json({"ok": True, "network": ctx.network.to_api()})
 
             if path == "/api/mods/install-local":
                 game = self._game_or_404(s("game"))
@@ -1199,7 +1219,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     for key in ("default_launch_mode", "default_game", "last_game", "library_view_mode", "language"):
                         if key in body:
                             setattr(st, key, str(body[key]))
-                    for key in ("show_nsfw", "show_deprecated"):
+                    for key in ("show_nsfw", "show_deprecated", "offline_mode"):
                         if key in body:
                             setattr(st, key, bool(body[key]))
                     if "steam_executable" in body:
@@ -1255,6 +1275,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
 
             return self._json({"error": f"Ruta POST no encontrada: {path}"}, 404)
         except Exception as exc:
+            if is_connection_problem(exc):  # No internet, or offline mode: one clear message, no URL
+                return self._json({"error": friendly_error(exc), "offline": True, "network": ctx.network.to_api()}, 503)
             return self._json({"error": str(exc)}, 500)
 
     def _add_game(self, body: dict[str, Any]) -> None:

@@ -327,6 +327,7 @@ class AppSettings:
     auto_fix_winhttp: bool = True
     show_nsfw: bool = False
     show_deprecated: bool = False
+    offline_mode: bool = False  # Never go online (set in Ajustes)
     cache_ttl_minutes: int = 30
     migrated_tuxmodman: bool = False
     game_overrides: dict[str, GameOverrideSettings] = field(default_factory=dict)
@@ -352,6 +353,7 @@ class AppSettings:
             "auto_fix_winhttp": self.auto_fix_winhttp,
             "show_nsfw": self.show_nsfw,
             "show_deprecated": self.show_deprecated,
+            "offline_mode": self.offline_mode,
             "cache_ttl_minutes": self.cache_ttl_minutes,
             "migrated_tuxmodman": self.migrated_tuxmodman,
             "game_overrides": {
@@ -383,6 +385,7 @@ class AppSettings:
             auto_fix_winhttp=bool(data.get("auto_fix_winhttp", True)),
             show_nsfw=bool(data.get("show_nsfw", False)),
             show_deprecated=bool(data.get("show_deprecated", False)),
+            offline_mode=bool(data.get("offline_mode", False)),
             cache_ttl_minutes=int(data.get("cache_ttl_minutes", 30)),
             migrated_tuxmodman=bool(data.get("migrated_tuxmodman", False)),
             game_overrides=overrides,

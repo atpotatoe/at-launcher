@@ -215,7 +215,7 @@ class MelonLoaderLayoutTests(unittest.TestCase):
     def test_offline_launch_reports_instead_of_starting_half_modded(self) -> None:
         self.web.offline = True
         err = prepare_modded_launch(self.service, self.game)
-        self.assertIn("No se pudo instalar MelonLoader", err)
+        self.assertIn("MelonLoader no está instalado en este perfil y descargarlo necesita internet", err)
         self.assertIn("Iniciar Vanilla", err)
 
     def test_mod_archives_land_in_melonloader_folders(self) -> None:

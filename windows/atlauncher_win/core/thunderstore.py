@@ -70,6 +70,8 @@ class ThunderstoreClient:
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": USER_AGENT})
         self._mem_cache: dict[str, list[ThunderstorePackage]] = {}
+        # Lists served from the disk copy because the download failed (no internet): when that copy was saved
+        self.saved_list_at: dict[str, float] = {}
         self._communities_cache: Optional[list[dict[str, str]]] = None
         self._communities_lock = threading.Lock()
 
@@ -117,9 +119,18 @@ class ThunderstoreClient:
         if raw_list is None:
             if progress_cb:
                 progress_cb(f"Descargando catálogo de {game.name} desde Thunderstore...")
-            resp = self.session.get(game.api_url(), timeout=35)
-            resp.raise_for_status()
-            raw_list = resp.json()
+            try:
+                resp = self.session.get(game.api_url(), timeout=35)
+                resp.raise_for_status()
+                raw_list = resp.json()
+            except requests.RequestException:
+                # No internet (or offline mode): the saved copy, however old, beats no list at all
+                saved = self._read_saved_list(cache_file)
+                if saved is None:
+                    raise
+                self.saved_list_at[ts_slug] = cache_file.stat().st_mtime
+                return [p for p in (_parse_package(i) for i in saved if isinstance(i, dict)) if p]  # Not kept: retried next time
+            self.saved_list_at.pop(ts_slug, None)
             try:
                 cache_file.parent.mkdir(parents=True, exist_ok=True)
                 cache_file.write_text(
@@ -138,6 +149,14 @@ class ThunderstoreClient:
 
         self._mem_cache[ts_slug] = pkgs
         return pkgs
+
+    @staticmethod
+    def _read_saved_list(cache_file: Path) -> Optional[list]:
+        try:
+            data = json.loads(cache_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        return data if isinstance(data, list) else None
 
     def download_package_zip(
         self,

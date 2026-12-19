@@ -33,6 +33,7 @@ import requests
 
 from ..models import RemotePackage, RemoteVersion, SourceInfo
 from ..nxm import same_domain
+from ..network import OFFLINE_MESSAGE, OfflineError
 from .base import ModSource, SourceUserError, download_verified, safe_file_name
 
 NEXUS_API = "https://api.nexusmods.com"
@@ -265,8 +266,10 @@ class NexusSource(ModSource):
         self._check_rate()
         try:
             resp = self.session.get(NEXUS_API + path, params=params, headers=self._headers(key), timeout=30)
-        except requests.RequestException:
+        except requests.RequestException as exc:
             # The exception text holds the URL (and a download key, for download links): don't pass it on
+            if isinstance(exc, OfflineError):
+                raise NexusApiError(OFFLINE_MESSAGE) from None
             raise NexusApiError("No se pudo conectar con Nexus Mods. Revisa tu conexión.") from None
         self._note_rate(resp.headers)
         status = resp.status_code

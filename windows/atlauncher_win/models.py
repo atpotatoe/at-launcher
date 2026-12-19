@@ -283,6 +283,7 @@ class AppSettings:
     added_catalog_slugs: list[str] = field(default_factory=list)
     show_nsfw: bool = False
     show_deprecated: bool = False
+    offline_mode: bool = False  # Never go online (set in Ajustes)
     cache_ttl_minutes: int = 30
     game_overrides: dict[str, GameOverrideSettings] = field(default_factory=dict)
     custom_games: list[dict[str, Any]] = field(default_factory=list)
@@ -306,6 +307,7 @@ class AppSettings:
             "added_catalog_slugs": list(self.added_catalog_slugs),
             "show_nsfw": self.show_nsfw,
             "show_deprecated": self.show_deprecated,
+            "offline_mode": self.offline_mode,
             "cache_ttl_minutes": self.cache_ttl_minutes,
             "game_overrides": {
                 k: v.to_dict()
@@ -335,6 +337,7 @@ class AppSettings:
             added_catalog_slugs=list(data.get("added_catalog_slugs", [])),
             show_nsfw=bool(data.get("show_nsfw", False)),
             show_deprecated=bool(data.get("show_deprecated", False)),
+            offline_mode=bool(data.get("offline_mode", False)),
             cache_ttl_minutes=int(data.get("cache_ttl_minutes", 30)),
             game_overrides=overrides,
             custom_games=list(data.get("custom_games", [])),
