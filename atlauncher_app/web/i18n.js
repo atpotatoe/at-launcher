@@ -49,6 +49,7 @@
     'Todos los juegos': ['All games', 'Todos os jogos', 'Tous les jeux', 'Alle Spiele', 'すべてのゲーム'],
     'Favoritos': ['Favorites', 'Favoritos', 'Favoris', 'Favoriten', 'お気に入り'],
     'Locales / Externos': ['Local / Custom', 'Locais / Externos', 'Locaux / Externes', 'Lokal / Extern', 'ローカル / 外部'],
+    'Sin mods': ['No mods', 'Sem mods', 'Sans mods', 'Ohne Mods', 'Modなし'],
     'Buscar juego...': ['Search game...', 'Buscar jogo...', 'Rechercher un jeu...', 'Spiel suchen...', 'ゲームを検索...'],
     'Buscar juego en biblioteca': ['Search game in library', 'Buscar jogo na biblioteca', 'Rechercher un jeu dans la bibliothèque', 'Spiel in Bibliothek suchen', 'ライブラリ内のゲームを検索'],
     'Modo de vista': ['View mode', 'Modo de exibição', "Mode d'affichage", 'Ansichtsmodus', '表示モード'],

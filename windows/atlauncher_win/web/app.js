@@ -402,6 +402,7 @@
     let list = state.games.filter((g) => {
       if (state.libraryTab === 'favorites' && !g.is_favorite) return false;
       if (state.libraryTab === 'local' && g.origin !== 'local') return false;
+      if (state.libraryTab === 'nomods' && (g.mods_count || 0) > 0) return false;  // Played vanilla, or not modded yet
       if (state.originFilters.length > 0 && !state.originFilters.includes(g.origin)) return false;
       if (q) {
         const hay = `${g.name} ${g.slug} ${g.steam_appid} ${g.origin_label}`.toLowerCase();
