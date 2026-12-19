@@ -295,6 +295,10 @@ else
         echo "AT Launcher: the game was not found in Steam's command; it starts without mods." >&2
         exec "$@"
     fi
+    # $arg is the game. A Windows build (run through Proton) loads its mods the Windows way: leave it alone.
+    case $arg in
+        *.[eE][xX][eE] | *.[bB][aA][tT] | *.[mM][sS][iI]) exec "$@" ;;
+    esac
     if [ "$before" -gt 0 ]; then
         i=0
         total=$#

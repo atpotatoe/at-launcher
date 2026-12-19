@@ -285,6 +285,23 @@ class SteamWrapperTests(unittest.TestCase):
         self.assertEqual((self.out / "reaper.env").read_text(encoding="utf-8").strip(), "gameoverlayrenderer.so")
         self.assertIsNotNone(nl.read_launch_created(self.data_dir, self.appid))  # AT Launcher's check will see it
 
+    def test_a_windows_build_through_proton_is_left_alone(self) -> None:
+        # The option stays set when the game is switched to Proton: Steam's command then runs Proton with the .exe
+        exe = self.game_dir / "PapersPlease.exe"
+        exe.write_bytes(b"MZ")
+        proton = _executable(self.tmp / "proton", '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done > "@OUT@/proton.args"\n'
+                             .replace("@OUT@", str(self.out)))
+        nl.write_launch_state(self.data_dir, self.appid, self.denv)
+        proc = subprocess.run(
+            [*self.shell, str(self.script), str(self.reaper), "SteamLaunch", f"AppId={self.appid}", "--",
+             str(proton), "waitforexitandrun", str(exe)],
+            cwd=str(self.game_dir), env={"PATH": os.environ.get("PATH", "")}, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        args = (self.out / "proton.args").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(args, ["waitforexitandrun", str(exe)])  # Proton gets its command unchanged
+        self.assertIsNotNone(nl.read_launch_created(self.data_dir, self.appid))  # Not used
+
     def test_launch_check_reports_and_cleans_up_an_unused_file(self) -> None:
         created = nl.write_launch_state(self.data_dir, self.appid, self.denv)
         self.assertFalse(nl.check_launch_state(self.data_dir, self.appid, created))
