@@ -113,7 +113,7 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 st = requests.get(f"{base_url}/api/state", timeout=5).json()
                 self.assertEqual(st["system"]["platform"], "windows")
                 self.assertEqual(st["system"]["version"], __version__)
-                self.assertEqual(__version__, "0.1.2-alpha")
+                self.assertEqual(__version__, "0.2.0-beta")
 
                 r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
                 self.assertEqual(r_i18n.status_code, 200)

@@ -318,7 +318,7 @@
       const vLabel = $('rail-version-label');
       if (vLabel) vLabel.textContent = `v${sys.version}`;
       const infoVer = $('info-version-text');
-      if (infoVer) infoVer.textContent = t('Versión {v} • Alfa', { v: `v${sys.version}` });
+      if (infoVer) infoVer.textContent = t('Versión {v} • Beta', { v: `v${sys.version}` });
       const infoEnv = $('info-env-text');
       if (infoEnv) infoEnv.textContent = `${sys.os_name} (${sys.desktop_session.split('•').pop().trim()})`;
       const infoOrig = $('info-origin-text');

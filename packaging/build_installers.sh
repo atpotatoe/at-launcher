@@ -39,7 +39,7 @@ cat > "${DEB_ROOT}/usr/share/applications/at-launcher.desktop" <<'EOF'
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=AT Launcher (Alpha)
+Name=AT Launcher (Beta)
 GenericName=Mod Manager & Game Launcher
 Comment=Mod manager (Thunderstore / BepInEx / r2modman) and game launcher for Steam and local executables via Proton
 Exec=/usr/bin/at-launcher %u
@@ -65,7 +65,7 @@ Depends: python3 (>= 3.10), python3-requests, python3-yaml, python3-gi, gir1.2-g
 Recommends: zenity, xdg-utils, python3-py7zr, python3-libarchive-c
 Maintainer: AT Launcher Contributors <atpotatoe@users.noreply.github.com>
 Homepage: https://github.com/atpotatoe/at-launcher
-Description: AT Launcher (Alpha) - Mod Manager & Game Launcher for Linux
+Description: AT Launcher (Beta) - Mod Manager & Game Launcher for Linux
  Open-source mod manager compatible with Thunderstore, BepInEx, Doorstop, and
  r2modman (.r2z) profiles on Linux (Native Steam, Snap, Flatpak, and standalone
  local executables via Proton), with automatic 3:4 cover and 16:9 banner art.

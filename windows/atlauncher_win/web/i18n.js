@@ -1,5 +1,5 @@
 /**
- * AT Launcher — Multi-Language Internationalization Engine (v0.1.2-alpha)
+ * AT Launcher — Multi-Language Internationalization Engine (v0.2.0-beta)
  * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
  * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
  */
@@ -7,21 +7,21 @@
   'use strict';
 
   const LANGUAGES = {
-    en: { label: 'English', locale: 'en-US', alphaBadge: 'ALPHA' },
-    es: { label: 'Español', locale: 'es-ES', alphaBadge: 'ALFA' },
-    pt: { label: 'Português', locale: 'pt-BR', alphaBadge: 'ALFA' },
-    fr: { label: 'Français', locale: 'fr-FR', alphaBadge: 'ALPHA' },
-    de: { label: 'Deutsch', locale: 'de-DE', alphaBadge: 'ALPHA' },
-    ja: { label: '日本語', locale: 'ja-JP', alphaBadge: 'アルファ' },
+    en: { label: 'English', locale: 'en-US', alphaBadge: 'BETA' },
+    es: { label: 'Español', locale: 'es-ES', alphaBadge: 'BETA' },
+    pt: { label: 'Português', locale: 'pt-BR', alphaBadge: 'BETA' },
+    fr: { label: 'Français', locale: 'fr-FR', alphaBadge: 'BÊTA' },
+    de: { label: 'Deutsch', locale: 'de-DE', alphaBadge: 'BETA' },
+    ja: { label: '日本語', locale: 'ja-JP', alphaBadge: 'ベータ' },
   };
 
   // Array order per Spanish source phrase: [en, pt, fr, de, ja]
   const TABLE = {
-    // Brand & Alpha badge
-    'ALFA': ['ALPHA', 'ALFA', 'ALPHA', 'ALPHA', 'アルファ'],
-    'Primera versión Alfa': ['First Alpha Release', 'Primeira versão Alfa', 'Première version Alpha', 'Erste Alpha-Version', '初回アルファ版'],
-    'Versión {v} • Alfa': ['Version {v} • Alpha', 'Versão {v} • Alfa', 'Version {v} • Alpha', 'Version {v} • Alpha', 'バージョン {v} • アルファ'],
-    'Versión v0.1.2-alpha': ['Version v0.1.2-alpha', 'Versão v0.1.2-alpha', 'Version v0.1.2-alpha', 'Version v0.1.2-alpha', 'バージョン v0.1.2-alpha'],
+    // Brand & Beta badge
+    'BETA': ['BETA', 'BETA', 'BÊTA', 'BETA', 'ベータ'],
+    'Versión beta': ['Beta release', 'Versão beta', 'Version bêta', 'Beta-Version', 'ベータ版'],
+    'Versión {v} • Beta': ['Version {v} • Beta', 'Versão {v} • Beta', 'Version {v} • Bêta', 'Version {v} • Beta', 'バージョン {v} • ベータ'],
+    'Versión v0.2.0-beta': ['Version v0.2.0-beta', 'Versão v0.2.0-beta', 'Version v0.2.0-beta', 'Version v0.2.0-beta', 'バージョン v0.2.0-beta'],
 
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],

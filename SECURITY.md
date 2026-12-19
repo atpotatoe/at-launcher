@@ -2,11 +2,12 @@
 
 ## Supported Versions
 
-AT Launcher is currently in early **Alpha** (`v0.1.2-alpha`). Security fixes are applied to the latest `main` branch and published in the newest tagged pre-release.
+AT Launcher is currently in **Beta** (`v0.2.0-beta`). Security fixes are applied to the latest `main` branch and published in the newest tagged pre-release.
 
 | Version | Supported |
 | :--- | :--- |
-| `0.1.x-alpha` | Yes |
+| `0.2.x-beta` | Yes |
+| `0.1.x-alpha` | No |
 
 ## Security Architecture
 
