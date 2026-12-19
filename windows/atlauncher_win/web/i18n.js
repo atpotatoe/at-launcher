@@ -1,5 +1,5 @@
 /**
- * AT Launcher — Multi-Language Internationalization Engine (v0.2.0-beta)
+ * AT Launcher — Multi-Language Internationalization Engine (v0.2.1-beta)
  * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
  * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
  */
@@ -21,7 +21,7 @@
     'BETA': ['BETA', 'BETA', 'BÊTA', 'BETA', 'ベータ'],
     'Versión beta': ['Beta release', 'Versão beta', 'Version bêta', 'Beta-Version', 'ベータ版'],
     'Versión {v} • Beta': ['Version {v} • Beta', 'Versão {v} • Beta', 'Version {v} • Bêta', 'Version {v} • Beta', 'バージョン {v} • ベータ'],
-    'Versión v0.2.0-beta': ['Version v0.2.0-beta', 'Versão v0.2.0-beta', 'Version v0.2.0-beta', 'Version v0.2.0-beta', 'バージョン v0.2.0-beta'],
+    'Versión v0.2.1-beta': ['Version v0.2.1-beta', 'Versão v0.2.1-beta', 'Version v0.2.1-beta', 'Version v0.2.1-beta', 'バージョン v0.2.1-beta'],
 
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],
