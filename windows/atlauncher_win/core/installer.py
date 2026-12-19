@@ -19,6 +19,7 @@ from atlauncher_shared.archives import ARCHIVE_SUFFIXES, zip_view
 from atlauncher_shared.loaders import get_loader
 from atlauncher_shared.loaders.base import METADATA_FILES, is_safe_relpath  # noqa: F401  (METADATA_FILES re-exported)
 from atlauncher_shared.loaders.bepinex import detect_bepinex_pack, resolve_bepinex_destination
+from atlauncher_shared.programs import NotAModError, check_is_mod, is_installer_file
 
 from ..models import GameDef, InstalledMod, PackageVersion, ThunderstorePackage
 from .launcher import configure_bepinex_console
@@ -113,17 +114,21 @@ class ModInstaller:
                 if chosen_dep_ver is None:
                     chosen_dep_ver = dep_pkg.latest
 
-                self.install_package(
-                    game=game,
-                    profile_name=profile_name,
-                    pkg=dep_pkg,
-                    packages_index=packages_index,
-                    version=chosen_dep_ver,
-                    install_dependencies=True,
-                    exact_dep_versions=exact_dep_versions,
-                    progress_cb=progress_cb,
-                    _visited=visited,
-                )
+                try:
+                    self.install_package(
+                        game=game,
+                        profile_name=profile_name,
+                        pkg=dep_pkg,
+                        packages_index=packages_index,
+                        version=chosen_dep_ver,
+                        install_dependencies=True,
+                        exact_dep_versions=exact_dep_versions,
+                        progress_cb=progress_cb,
+                        _visited=visited,
+                    )
+                except NotAModError as exc:  # A program, not a mod: the mod asked for still installs
+                    if progress_cb:
+                        progress_cb(f"Aviso: {exc}")
                 current_mods = {
                     m.full_name.lower(): m
                     for m in self.storage.load_installed_mods(game.slug, profile_name)
@@ -172,6 +177,8 @@ class ModInstaller:
         source_ref: str = "",
     ) -> list[InstalledMod]:
         loader = get_loader(loader_id)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            check_is_mod(name, zf.namelist())  # Before anything changes: a refused update keeps the installed one
         pdir = self.storage.profile_dir(game_slug, profile_name)
         mods = self.storage.load_installed_mods(game_slug, profile_name)
 
@@ -188,7 +195,7 @@ class ModInstaller:
             is_pack, pack_prefix = loader.detect_runtime_archive(full_name, namelist)
 
             for info in zf.infolist():
-                if info.is_dir():
+                if info.is_dir() or is_installer_file(info.filename):  # No game or loader reads an .msi
                     continue
                 dest_rel = loader.map_archive_member(info.filename, full_name, is_pack, pack_prefix)
                 if dest_rel is None:
@@ -346,6 +353,7 @@ class ModInstaller:
         is_local: bool = False,
     ) -> tuple[InstalledMod, list[InstalledMod]]:
         """Install a mod that is a single file (e.g. a .dll) where the game's loader expects it."""
+        check_is_mod(name, [file_name])
         loader = get_loader(loader_id)
         dest_rel = loader.map_local_file(full_name, file_name)
         if dest_rel is None:
