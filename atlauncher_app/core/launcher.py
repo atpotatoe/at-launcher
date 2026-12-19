@@ -21,6 +21,7 @@ from atlauncher_shared.launch_prep import (
     restore_game_dir,
 )
 from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.loaders.bepinex import il2cpp_runtime, is_il2cpp_preloader, with_il2cpp_paths
 
 from ..models import GameDef, SystemInfo
 from .proton_reg import ensure_dll_override
@@ -37,6 +38,19 @@ DOORSTOP_SHIM_FILES = [
     "libdoorstop.so",
     "run_bepinex.sh",
 ]
+
+
+def find_linux_doorstop(game_dir: Path, profile_dir: Path) -> Optional[Path]:
+    """Doorstop's Linux library (preloaded into a native Linux build), from the game folder or the profile."""
+    for p in (
+        game_dir / "doorstop_libs" / "libdoorstop_x64.so",
+        game_dir / "libdoorstop.so",
+        profile_dir / "doorstop_libs" / "libdoorstop_x64.so",
+        profile_dir / "libdoorstop.so",
+    ):
+        if p.is_file():
+            return p
+    return None
 
 
 @dataclass
@@ -168,7 +182,10 @@ def update_doorstop_config_ini(
     enabled: bool,
     target_assembly_path: str,
     doorstop_major: int = 4,
+    il2cpp_paths: Optional[tuple[str, str]] = None,
 ) -> None:
+    """Enable or disable Doorstop in `ini_path` and point it at `target_assembly_path`. `il2cpp_paths`
+    (coreclr library, corlib folder) is the .NET runtime BepInEx IL2CPP needs, written into `[Il2Cpp]`."""
     en_val = "true" if enabled else "false"
     if ini_path.is_file():
         lines = ini_path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -189,6 +206,8 @@ def update_doorstop_config_ini(
                 "redirectOutputLog=false",
                 "",
             ]
+        if il2cpp_paths and doorstop_major >= 4:
+            lines = with_il2cpp_paths(lines, *il2cpp_paths)
         ini_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return
 
@@ -238,6 +257,8 @@ def update_doorstop_config_ini(
         if target_assembly_path and not seen_target:
             new_lines.append(f"{target_key} = {target_assembly_path}")
 
+    if il2cpp_paths and doorstop_major >= 4:
+        new_lines = with_il2cpp_paths(new_lines, *il2cpp_paths)
     ini_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
 
 
@@ -318,8 +339,20 @@ class GameLauncher:
                 except (OSError, json.JSONDecodeError):
                     pass
 
+        native_build = not game.is_windows_game
+        if native_build:
+            # A native Linux build never loads Windows DLLs: remove the ones AT Launcher deployed before.
+            for fname in [f for f in deployed if f in DOORSTOP_SHIM_FILES and f.lower().endswith(".dll")]:
+                try:
+                    (game_dir / fname).unlink(missing_ok=True)
+                except OSError:
+                    continue
+                deployed = [f for f in deployed if f != fname]
+
         if modded:
             for fname in DOORSTOP_SHIM_FILES:
+                if native_build and fname.lower().endswith(".dll"):
+                    continue
                 src = pdir / fname
                 if src.is_file():
                     shutil.copy2(src, game_dir / fname)
@@ -336,16 +369,14 @@ class GameLauncher:
 
         ini_in_game = game_dir / "doorstop_config.ini"
         if modded and preloader:
-            target_str = (
-                linux_to_wine_path(preloader)
-                if game.is_windows_game
-                else str(preloader.resolve())
-            )
+            to_game_path = linux_to_wine_path if game.is_windows_game else (lambda p: str(Path(p).resolve()))
+            runtime = il2cpp_runtime(preloader)
             update_doorstop_config_ini(
                 ini_in_game,
                 enabled=True,
-                target_assembly_path=target_str,
+                target_assembly_path=to_game_path(preloader),
                 doorstop_major=doorstop_major,
+                il2cpp_paths=(to_game_path(runtime[0]), to_game_path(runtime[1])) if runtime else None,
             )
             if "doorstop_config.ini" not in deployed:
                 deployed.append("doorstop_config.ini")
@@ -357,7 +388,7 @@ class GameLauncher:
                 doorstop_major=doorstop_major,
             )
 
-        if deployed:
+        if deployed or manifest_path.is_file():
             try:
                 manifest_path.write_text(
                     json.dumps(sorted(set(deployed)), indent=2), encoding="utf-8"
@@ -400,6 +431,40 @@ class GameLauncher:
                 pass
         return sorted(set(removed))
 
+    def _native_build_problem(
+        self, game: GameDef, game_dir: Path, profile_dir: Path, loader, direct: bool
+    ) -> Optional[str]:
+        """Why a modded launch can't load the game's loader into its native Linux build, or None.
+
+        BepInEx (through Doorstop's winhttp.dll) and MelonLoader (version.dll) are Windows loaders. A native
+        build never loads them, so the game would start without mods and without a word."""
+        if game.is_windows_game:
+            return None
+        if loader.deploys_into_game_dir and not loader.wine_dll_overrides:
+            return None  # Hollow Knight Modding API, mod folders: work with any build
+        if (
+            not loader.deploys_into_game_dir
+            and direct
+            and find_linux_doorstop(game_dir, profile_dir)
+            and not is_il2cpp_preloader(find_bepinex_preloader(profile_dir))
+        ):
+            # A Linux Doorstop the user added, started directly with LD_PRELOAD. Mono BepInEx only: the IL2CPP
+            # pack's .NET runtime (dotnet/coreclr.dll) is the Windows one, which a Linux game can't run.
+            return None
+        mods_name = loader.display_name if loader.deploys_into_game_dir else "BepInEx"
+        if game.steam_appid and not game.is_standalone_local:
+            how = (
+                "Para usarlos, en Steam: Propiedades del juego → Compatibilidad → marca 'Forzar el uso de una "
+                "herramienta de compatibilidad de Steam Play' y elige Proton. Steam descargará la versión de Windows "
+                "y AT Launcher la usará."
+            )
+        else:
+            how = "Para usarlos, elige el .exe de Windows del juego en Ajustes (se ejecutará con Proton)."
+        return (
+            f"{game.name} está instalado en su versión de Linux, y sus mods ({mods_name}) son para la versión de "
+            f"Windows: se iniciaría sin mods. {how} 'Iniciar Vanilla' sigue funcionando."
+        )
+
     def build_doorstop_cli_args(
         self,
         modded: bool,
@@ -409,8 +474,17 @@ class GameLauncher:
     ) -> list[str]:
         if doorstop_major >= 4:
             if modded and preloader:
-                target = linux_to_wine_path(preloader) if is_windows else str(preloader.resolve())
-                return ["--doorstop-enabled", "true", "--doorstop-target-assembly", target]
+                to_game_path = linux_to_wine_path if is_windows else (lambda p: str(Path(p).resolve()))
+                args = ["--doorstop-enabled", "true", "--doorstop-target-assembly", to_game_path(preloader)]
+                runtime = il2cpp_runtime(preloader)  # BepInEx IL2CPP: where its .NET runtime is (in the profile)
+                if runtime:
+                    args += [
+                        "--doorstop-clr-runtime-coreclr-path",
+                        to_game_path(runtime[0]),
+                        "--doorstop-clr-corlib-dir",
+                        to_game_path(runtime[1]),
+                    ]
+                return args
             return ["--doorstop-enabled", "false"]
         else:
             if modded and preloader:
@@ -484,6 +558,11 @@ class GameLauncher:
         loader = get_loader(game.mod_loader)
         in_folder = loader.deploys_into_game_dir
         backup_root = game_dir_backup_root(self.storage.data_dir, game.slug)
+        if modded:
+            direct = mode == "proton_direct" or game.is_standalone_local or not game.steam_appid
+            native_err = self._native_build_problem(game, game_dir, pdir, loader, direct)
+            if native_err:
+                return LaunchResult(ok=False, message=native_err, command=[])
         if in_folder:
             # Doorstop files from when this game used BepInEx (its built-in loader changed, as Schedule I's did):
             # take them out, as switching the loader by hand does. Only files AT Launcher put there are touched.
@@ -528,6 +607,15 @@ class GameLauncher:
                 return LaunchResult(
                     ok=False,
                     message=f"BepInExPack no está instalado en el perfil '{profile_name}'. {hint}",
+                    command=[],
+                )
+            if is_il2cpp_preloader(preloader) and il2cpp_runtime(preloader) is None:
+                return LaunchResult(
+                    ok=False,
+                    message=(
+                        f"Al BepInEx IL2CPP del perfil '{profile_name}' le falta su carpeta 'dotnet' (el entorno .NET "
+                        "con el que carga los mods). Reinstala BepInExPack_IL2CPP o usa 'Iniciar Vanilla'."
+                    ),
                     command=[],
                 )
             mods = self.storage.load_installed_mods(game.slug, profile_name)
@@ -727,13 +815,7 @@ class GameLauncher:
                 except OSError:
                     pass
             if modded and preloader and use_doorstop:
-                lib_candidates = [
-                    game_dir / "doorstop_libs" / "libdoorstop_x64.so",
-                    game_dir / "libdoorstop.so",
-                    profile_dir / "doorstop_libs" / "libdoorstop_x64.so",
-                    profile_dir / "libdoorstop.so",
-                ]
-                lib_so = next((p for p in lib_candidates if p.is_file()), None)
+                lib_so = find_linux_doorstop(game_dir, profile_dir)
                 if lib_so:
                     env["DOORSTOP_ENABLE"] = "TRUE"
                     env["DOORSTOP_ENABLED"] = "1"

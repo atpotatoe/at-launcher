@@ -23,6 +23,7 @@ from atlauncher_shared.launch_prep import (
     restore_game_dir,
 )
 from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.loaders.bepinex import il2cpp_runtime, is_il2cpp_preloader, with_il2cpp_paths
 
 from ..models import GameDef, SystemInfo
 from .storage import StorageManager
@@ -156,7 +157,10 @@ def update_doorstop_config_ini(
     enabled: bool,
     target_assembly_path: str,
     doorstop_major: int = 4,
+    il2cpp_paths: Optional[tuple[str, str]] = None,
 ) -> None:
+    """Enable or disable Doorstop in `ini_path` and point it at `target_assembly_path`. `il2cpp_paths`
+    (coreclr library, corlib folder) is the .NET runtime BepInEx IL2CPP needs, written into `[Il2Cpp]`."""
     en_val = "true" if enabled else "false"
     if ini_path.is_file():
         lines = ini_path.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -177,6 +181,8 @@ def update_doorstop_config_ini(
                 "redirectOutputLog=false",
                 "",
             ]
+        if il2cpp_paths and doorstop_major >= 4:
+            lines = with_il2cpp_paths(lines, *il2cpp_paths)
         ini_path.write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
         return
 
@@ -226,6 +232,8 @@ def update_doorstop_config_ini(
         if target_assembly_path and not seen_target:
             new_lines.append(f"{target_key} = {target_assembly_path}")
 
+    if il2cpp_paths and doorstop_major >= 4:
+        new_lines = with_il2cpp_paths(new_lines, *il2cpp_paths)
     ini_path.write_text("\r\n".join(new_lines) + "\r\n", encoding="utf-8")
 
 
@@ -305,11 +313,13 @@ class GameLauncher:
         if modded and preloader:
             # Native Windows path directly to <profile>\BepInEx\core\BepInEx.Preloader.dll!
             native_target = str(preloader.resolve())
+            runtime = il2cpp_runtime(preloader)
             update_doorstop_config_ini(
                 ini_in_game,
                 enabled=True,
                 target_assembly_path=native_target,
                 doorstop_major=doorstop_major,
+                il2cpp_paths=(str(runtime[0].resolve()), str(runtime[1].resolve())) if runtime else None,
             )
             if "doorstop_config.ini" not in deployed:
                 deployed.append("doorstop_config.ini")
@@ -372,7 +382,16 @@ class GameLauncher:
     ) -> list[str]:
         if doorstop_major >= 4:
             if modded and preloader:
-                return ["--doorstop-enabled", "true", "--doorstop-target-assembly", str(preloader.resolve())]
+                args = ["--doorstop-enabled", "true", "--doorstop-target-assembly", str(preloader.resolve())]
+                runtime = il2cpp_runtime(preloader)  # BepInEx IL2CPP: where its .NET runtime is (in the profile)
+                if runtime:
+                    args += [
+                        "--doorstop-clr-runtime-coreclr-path",
+                        str(runtime[0].resolve()),
+                        "--doorstop-clr-corlib-dir",
+                        str(runtime[1].resolve()),
+                    ]
+                return args
             return ["--doorstop-enabled", "false"]
         else:
             if modded and preloader:
@@ -482,6 +501,15 @@ class GameLauncher:
                 return LaunchResult(
                     ok=False,
                     message=f"BepInExPack no está instalado en el perfil '{profile_name}'. {hint}",
+                    command=[],
+                )
+            if is_il2cpp_preloader(preloader) and il2cpp_runtime(preloader) is None:
+                return LaunchResult(
+                    ok=False,
+                    message=(
+                        f"Al BepInEx IL2CPP del perfil '{profile_name}' le falta su carpeta 'dotnet' (el entorno .NET "
+                        "con el que carga los mods). Reinstala BepInExPack_IL2CPP o usa 'Iniciar Vanilla'."
+                    ),
                     command=[],
                 )
             mods = self.storage.load_installed_mods(game.slug, profile_name)

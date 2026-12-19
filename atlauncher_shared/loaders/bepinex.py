@@ -23,6 +23,65 @@ def find_bepinex_preloader(profile_dir: Path) -> Optional[Path]:
     return None
 
 
+IL2CPP_PRELOADER_NAME = "BepInEx.Unity.IL2CPP.dll"
+
+
+def is_il2cpp_preloader(preloader: Optional[Path]) -> bool:
+    return preloader is not None and preloader.name.lower() == IL2CPP_PRELOADER_NAME.lower()
+
+
+def il2cpp_runtime(preloader: Optional[Path]) -> Optional[tuple[Path, Path]]:
+    """(coreclr.dll, corlib folder) of the .NET runtime BepInEx 6 IL2CPP runs on: the `dotnet` folder next to
+    the profile's `BepInEx` folder. None for Mono BepInEx, or when the pack's `dotnet` folder is missing."""
+    if not is_il2cpp_preloader(preloader):
+        return None
+    dotnet = preloader.parent.parent.parent / "dotnet"  # <profile>/BepInEx/core/<preloader> -> <profile>/dotnet
+    coreclr = dotnet / "coreclr.dll"
+    return (coreclr, dotnet) if coreclr.is_file() else None
+
+
+def with_il2cpp_paths(lines: list[str], coreclr_path: str, corlib_dir: str) -> list[str]:
+    """Doorstop 4 config lines with `[Il2Cpp]` pointing at the given .NET runtime (the section is added if missing).
+
+    BepInEx IL2CPP packs ship `coreclr_path = dotnet\\coreclr.dll`, which Doorstop resolves against the game
+    folder. AT Launcher keeps the runtime in the profile, so without absolute paths Doorstop finds no runtime
+    and quietly starts the game without mods."""
+    values = {"coreclr_path": coreclr_path, "corlib_dir": corlib_dir}
+    out: list[str] = []
+    seen: set[str] = set()
+    in_section = False
+
+    def add_missing() -> None:
+        for key, val in values.items():
+            if key not in seen:
+                out.append(f"{key} = {val}")
+                seen.add(key)
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_section:
+                add_missing()
+            in_section = stripped.lower() == "[il2cpp]"
+            out.append(line)
+            continue
+        if in_section and "=" in stripped and not stripped.startswith(("#", ";")):
+            key = stripped.split("=", 1)[0].strip().lower()
+            if key in values:
+                out.append(f"{key} = {values[key]}")
+                seen.add(key)
+                continue
+        out.append(line)
+    if in_section:
+        add_missing()
+    elif len(seen) < len(values):
+        if out and out[-1].strip():
+            out.append("")
+        out.append("[Il2Cpp]")
+        add_missing()
+    return out
+
+
 def detect_bepinex_pack(full_name: str, namelist: list[str]) -> tuple[bool, str]:
     lower_full = full_name.lower()
     top_dirs: set[str] = set()
