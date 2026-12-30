@@ -6,6 +6,7 @@
   'use strict';
 
   const state = {
+    tsSelected: '',  // The mod shown in the store's details pane
     system: null,
     settings: null,
     games: [],
@@ -418,6 +419,7 @@
     state.selectedSlug = game.slug;
 
     if (changedGame) {
+      closeModPane();
       state.tsPage = 1;
       state.tsCategory = 'all';
       state.tsSearch = '';
@@ -1796,70 +1798,58 @@
     if (state.tsPackages.length === 0) {
       listEl.innerHTML = `
         <div class="p-gutter-xl text-center font-body text-body-md text-dark-on-surface-variant">
-          No hay paquetes que coincidan con la búsqueda actual.
+          ${escapeHtml(t('No hay paquetes que coincidan con la búsqueda actual.'))}
         </div>`;
+      closeModPane();
       return;
     }
 
     listEl.innerHTML = state.tsPackages.map((p) => {
       const iconHtml = p.icon_url
-        ? `<img src="/api/mod-icon?url=${encodeURIComponent(p.icon_url)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined text-headline-md\\'>deployed_code</span>'">`
-        : `<span class="material-symbols-outlined text-headline-md">deployed_code</span>`;
+        ? `<img src="/api/mod-icon?url=${encodeURIComponent(p.icon_url)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined\\'>deployed_code</span>'">`
+        : `<span class="material-symbols-outlined">deployed_code</span>`;
 
-      const statusChip = p.installed
+      const status = p.installed
         ? (p.has_update
-          ? `<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm">Actualización v${escapeHtml(p.version)}</span>`
-          : `<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">Instalado</span>`)
+          ? `<span class="font-label text-[12px] font-medium text-warning">${escapeHtml(t('Actualización'))} v${escapeHtml(p.version)}</span>`
+          : `<span class="inline-flex items-center gap-1 font-label text-[12px] text-dark-on-surface-variant"><span class="w-1.5 h-1.5 rounded-full bg-success" aria-hidden="true"></span>${escapeHtml(t('Instalado'))}</span>`)
         : '';
 
-      const actionBtnClass = p.installed && !p.has_update
-        ? 'bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest'
-        : 'bg-dark-primary-container text-dark-on-primary-container hover:opacity-90';
       const viaSite = Boolean(state.onlineExtras && state.onlineExtras.download_via_site && p.source === 'nexus');
       const actionLabel = viaSite ? t('Abrir en Nexus') : t(p.has_update ? 'Actualizar' : (p.installed ? 'Reinstalar' : 'Instalar'));
       const siteUrl = viaSite && p.package_url ? `${p.package_url}?tab=files` : '';
-
-      const catChips = (p.categories || []).slice(0, 4).map((c) =>
-        `<span class="px-gutter-sm py-0.5 rounded-sm bg-dark-surface-container-high text-label-sm font-label text-dark-on-surface-variant">${escapeHtml(c)}</span>`
-      ).join('');
+      const quiet = p.installed && !p.has_update;
+      const selected = p.full_name === state.tsSelected;
 
       return `
-        <div class="flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-md">
-          <div class="flex items-start gap-gutter-md min-w-0">
-            <div class="w-12 h-12 rounded bg-dark-surface-container-high border border-dark-outline-variant overflow-hidden flex items-center justify-center text-accent shrink-0">
-              ${iconHtml}
+        <div role="button" tabindex="0" data-select-pkg="${escapeHtml(p.full_name)}" aria-pressed="${selected}"
+          class="ts-row flex items-center gap-3.5 px-4 py-3 cursor-pointer transition-colors duration-state-change ${selected ? 'bg-dark-surface-container-high' : 'hover:bg-dark-surface-container'}">
+          <div class="w-11 h-11 rounded-md bg-dark-surface-container-high overflow-hidden flex items-center justify-center text-dark-on-surface-variant shrink-0">
+            ${iconHtml}
+          </div>
+          <div class="flex flex-col gap-0.5 min-w-0 flex-1">
+            <div class="flex items-baseline gap-2 min-w-0">
+              <span class="font-title text-[14.5px] font-semibold text-dark-on-surface truncate">${escapeHtml(p.name)}</span>
+              <span class="font-label text-[12px] text-dark-on-surface-variant tabular-nums shrink-0">v${escapeHtml(p.version)}</span>
+              ${p.is_pinned ? `<span class="material-symbols-outlined !text-[15px] text-dark-on-surface-variant shrink-0" title="${escapeHtml(t('Fijado'))}" aria-label="${escapeHtml(t('Fijado'))}">push_pin</span>` : ''}
             </div>
-            <div class="flex flex-col gap-gutter-xs min-w-0">
-              <div class="flex flex-wrap items-center gap-gutter-sm">
-                <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(p.name)}</span>
-                <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">v${escapeHtml(p.version)}</span>
-                ${p.owner ? `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: p.owner }))}</span>` : ''}
-                ${p.is_pinned ? `<span class="px-gutter-sm py-0.5 rounded-full bg-accent/20 text-dark-primary font-label text-label-sm">${escapeHtml(t('Fijado'))}</span>` : ''}
-                ${statusChip}
-              </div>
-              <p class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(p.description)}</p>
-              <div class="flex flex-wrap items-center gap-gutter-sm">
-                ${(p.downloads || p.rating) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">↓ ${formatNumber(p.downloads)} • ★ ${formatNumber(p.rating)} • ${escapeHtml(p.date_updated)}</span>` : (p.date_updated ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">${escapeHtml(p.date_updated)}</span>` : '')}
-                ${catChips}
-              </div>
+            <p class="font-body text-[13px] text-dark-on-surface-variant truncate">${escapeHtml(p.description)}</p>
+            <div class="flex items-center gap-3 font-label text-[12px] text-dark-on-surface-variant tabular-nums">
+              ${p.owner ? `<span class="truncate">${escapeHtml(p.owner)}</span>` : ''}
+              ${p.downloads ? `<span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined !text-[14px]" aria-hidden="true">download</span>${formatNumber(p.downloads)}</span>` : ''}
+              ${status}
             </div>
           </div>
-
-          <div class="flex items-center gap-gutter-sm shrink-0">
-            <button type="button" data-info-pkg="${escapeHtml(p.full_name)}"
-              class="ts-info-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest transition-colors duration-state-change">
-              <span class="font-label text-label-lg">${escapeHtml(t('Versiones / Info'))}</span>
-            </button>
-            <button type="button" data-install-pkg="${escapeHtml(p.full_name)}" data-site-url="${escapeHtml(siteUrl)}"
-              class="ts-install-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded ${actionBtnClass} transition-opacity duration-state-change">
-              <span class="font-label text-label-lg">${actionLabel}</span>
-            </button>
-          </div>
+          <button type="button" data-install-pkg="${escapeHtml(p.full_name)}" data-site-url="${escapeHtml(siteUrl)}"
+            class="ts-install-btn shrink-0 ${quiet ? 'at-btn-ghost' : 'at-btn-secondary'} !h-8">
+            ${escapeHtml(actionLabel)}
+          </button>
         </div>`;
     }).join('');
 
     listEl.querySelectorAll('.ts-install-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
         const siteUrl = btn.getAttribute('data-site-url');
         if (siteUrl) {
           apiPost('/api/open-path', { target: siteUrl }).catch(() => {});
@@ -1876,10 +1866,48 @@
       }
     });
 
-    listEl.querySelectorAll('.ts-info-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openModDetailModal(btn.getAttribute('data-info-pkg'));
+    listEl.querySelectorAll('.ts-row').forEach((row) => {
+      const open = () => showModInPane(row.getAttribute('data-select-pkg'));
+      row.addEventListener('click', open);
+      row.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === row) {
+          e.preventDefault();
+          open();
+        }
       });
+    });
+
+    // Keep the open details only while its mod is still in the list
+    if (state.tsSelected && !state.tsPackages.some((p) => p.full_name === state.tsSelected)) closeModPane();
+  }
+
+  // Details of one mod in the store's right-hand pane (split view, like Modrinth)
+  function showModInPane(fullName) {
+    state.tsSelected = fullName;
+    const pane = $('ts-detail-pane');
+    if (!pane) {
+      openModDetailModal(fullName);
+      return;
+    }
+    pane.removeAttribute('hidden');
+    $('ts-split')?.classList.add('has-detail');
+    document.querySelectorAll('#thunderstore-mods-list .ts-row').forEach((row) => {
+      const sel = row.getAttribute('data-select-pkg') === fullName;
+      row.setAttribute('aria-pressed', String(sel));
+      row.classList.toggle('bg-dark-surface-container-high', sel);
+      row.classList.toggle('hover:bg-dark-surface-container', !sel);
+    });
+    renderModDetail(fullName, $('ts-detail-body'), $('ts-detail-title'), () => {});
+  }
+
+  function closeModPane() {
+    state.tsSelected = '';
+    $('ts-detail-pane')?.setAttribute('hidden', '');
+    $('ts-split')?.classList.remove('has-detail');
+    document.querySelectorAll('#thunderstore-mods-list .ts-row').forEach((row) => {
+      row.setAttribute('aria-pressed', 'false');
+      row.classList.remove('bg-dark-surface-container-high');
+      row.classList.add('hover:bg-dark-surface-container');
     });
   }
 
@@ -1914,63 +1942,75 @@
   }
 
   async function openModDetailModal(fullName) {
-    const game = getSelectedGame();
-    if (!game) return;
     const modal = $('mod-detail-modal');
-    const body = $('mod-detail-body');
-    const title = $('mod-detail-title');
-    if (!modal || !body) return;
-    title.textContent = fullName;
-    body.innerHTML = `<p class="font-mono text-mono-sm text-dark-on-surface-variant">Cargando versiones...</p>`;
+    if (!modal) return;
     modal.removeAttribute('hidden');
+    await renderModDetail(fullName, $('mod-detail-body'), $('mod-detail-title'), () => modal.setAttribute('hidden', ''));
+  }
+
+  // Fills a details area (the store's pane or the dialog) with a mod's description, dependencies and versions
+  async function renderModDetail(fullName, body, title, beforeInstall) {
+    const game = getSelectedGame();
+    if (!game || !body) return;
+    if (title) title.textContent = fullName;
+    body.innerHTML = `<p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Cargando versiones...'))}</p>`;
 
     try {
       const source = currentOnlineSource(game);
       const d = await apiGet(`/api/mods/online/detail?game=${encodeURIComponent(game.slug)}&source=${encodeURIComponent(source)}&full_name=${encodeURIComponent(fullName)}`);
-      title.textContent = d.owner ? `${d.name} — por ${d.owner}` : d.name;
+      if (body.closest('#ts-detail-pane') && state.tsSelected !== fullName) return;  // Another mod was picked meanwhile
+      if (title) title.textContent = d.name;
       const latestDeps = (d.versions[0]?.dependencies || []);
       const viaSite = Boolean(source === 'nexus' && state.onlineExtras && state.onlineExtras.download_via_site && d.package_url);
       body.innerHTML = `
-        <div class="flex items-start gap-gutter-md">
-          <div class="w-14 h-14 rounded bg-dark-surface-container-high border border-dark-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
-            ${d.icon_url ? `<img src="/api/mod-icon?url=${encodeURIComponent(d.icon_url)}" class="w-full h-full object-cover">` : `<span class="material-symbols-outlined text-headline-lg text-accent">deployed_code</span>`}
+        <div class="flex items-start gap-3.5">
+          <div class="w-14 h-14 rounded-lg bg-dark-surface-container-high overflow-hidden shrink-0 flex items-center justify-center text-dark-on-surface-variant">
+            ${d.icon_url ? `<img src="/api/mod-icon?url=${encodeURIComponent(d.icon_url)}" alt="" class="w-full h-full object-cover">` : `<span class="material-symbols-outlined">deployed_code</span>`}
           </div>
-          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
-            <p class="font-body text-body-md text-dark-on-surface">${escapeHtml(d.versions[0]?.description || '')}</p>
-            ${(d.total_downloads || d.rating) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant">↓ ${formatNumber(d.total_downloads)} descargas • ★ ${formatNumber(d.rating)} valoraciones</span>` : ''}
-            ${d.package_url ? `<button type="button" id="mod-detail-open-web" class="self-start inline-flex items-center gap-1 text-dark-primary font-label text-label-sm hover:underline"><span class="material-symbols-outlined text-body-md">open_in_new</span><span>${escapeHtml(source === 'thunderstore' ? t('Ver en Thunderstore') : t('Abrir página del mod'))}</span></button>` : ''}
+          <div class="flex flex-col gap-1 min-w-0 flex-1">
+            ${d.owner ? `<span class="font-label text-[13px] text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: d.owner }))}</span>` : ''}
+            ${(d.total_downloads || d.rating) ? `<span class="font-label text-[12.5px] text-dark-on-surface-variant tabular-nums">${formatNumber(d.total_downloads)} ${escapeHtml(t('descargas'))} · ★ ${formatNumber(d.rating)}</span>` : ''}
+            ${d.package_url ? `<button type="button" data-open-web class="self-start inline-flex items-center gap-1 text-dark-on-surface font-label text-[13px] hover:underline cursor-pointer"><span>${escapeHtml(source === 'thunderstore' ? t('Ver en Thunderstore') : t('Abrir página del mod'))}</span><span class="material-symbols-outlined !text-[15px]" aria-hidden="true">open_in_new</span></button>` : ''}
           </div>
         </div>
+        <p class="font-body text-body-md text-dark-on-surface">${escapeHtml(d.versions[0]?.description || '')}</p>
         ${latestDeps.length ? `
-          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-sm">
-            <span class="font-label text-label-sm text-dark-on-surface-variant">Dependencias incluidas automáticamente (${latestDeps.length}):</span>
-            <p class="font-mono text-mono-sm text-dark-on-surface mt-1 break-words">${escapeHtml(latestDeps.join(', '))}</p>
+          <div class="flex flex-col gap-1.5">
+            <span class="font-title text-[13.5px] font-semibold text-dark-on-surface">${escapeHtml(t('Dependencias'))} <span class="font-normal text-dark-on-surface-variant tabular-nums">${latestDeps.length}</span></span>
+            <p class="font-body text-[12.5px] text-dark-on-surface-variant">${escapeHtml(t('Se instalan automáticamente.'))}</p>
+            <ul class="flex flex-col gap-1">
+              ${latestDeps.map((dep) => `<li class="font-code text-[12px] text-dark-on-surface truncate">${escapeHtml(dep)}</li>`).join('')}
+            </ul>
           </div>` : ''}
-        <div class="flex flex-col gap-gutter-xs">
-          <span class="font-label text-label-lg text-dark-on-surface">Versiones disponibles</span>
-          <div class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant divide-y divide-dark-outline-variant">
-            ${d.versions.map((v) => `
-              <div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-md">
-                <div class="flex flex-col">
-                  ${v.file_title ? `<span class="font-body text-body-md text-dark-on-surface">${escapeHtml(v.file_title)}</span>` : ''}
-                  <span class="font-mono text-mono-sm text-dark-on-surface">v${escapeHtml(v.version_number)} <span class="text-dark-on-surface-variant">(${escapeHtml(v.file_size_label)})</span></span>
-                  ${(v.date_created || v.downloads) ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant">${escapeHtml(v.date_created)}${v.downloads ? ` • ↓ ${formatNumber(v.downloads)}` : ''}</span>` : ''}
+        <div class="flex flex-col gap-1.5">
+          <span class="font-title text-[13.5px] font-semibold text-dark-on-surface">${escapeHtml(t('Versiones disponibles'))}</span>
+          <div class="flex flex-col divide-y divide-dark-outline-variant border-y border-dark-outline-variant">
+            ${d.versions.map((v, i) => `
+              <div class="py-2.5 flex items-center justify-between gap-3">
+                <div class="flex flex-col min-w-0">
+                  ${v.file_title ? `<span class="font-body text-[13px] text-dark-on-surface truncate">${escapeHtml(v.file_title)}</span>` : ''}
+                  <span class="flex items-center gap-2 font-label text-[13px] text-dark-on-surface tabular-nums">
+                    <span class="px-1.5 py-px rounded-md bg-dark-surface-container-high">v${escapeHtml(v.version_number)}</span>
+                    <span class="text-dark-on-surface-variant">${escapeHtml(v.file_size_label)}</span>
+                  </span>
+                  ${(v.date_created || v.downloads) ? `<span class="font-label text-[12px] text-dark-on-surface-variant tabular-nums">${escapeHtml(v.date_created)}${v.downloads ? ` · ${formatNumber(v.downloads)} ${escapeHtml(t('descargas'))}` : ''}</span>` : ''}
                 </div>
                 <button type="button" data-ver-install="${escapeHtml(v.version_number)}" data-ver-id="${escapeHtml(v.install_id || '')}"
-                  class="mod-ver-install-btn px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">
+                  class="mod-ver-install-btn shrink-0 ${i === 0 ? 'at-btn-primary' : 'at-btn-secondary'} !h-8">
                   ${escapeHtml(viaSite ? t('Abrir en Nexus') : t('Instalar'))}
                 </button>
               </div>`).join('')}
           </div>
         </div>`;
 
-      const webBtn = $('mod-detail-open-web');
-      if (webBtn) {
-        webBtn.addEventListener('click', () => apiPost('/api/open-path', { target: d.package_url }).catch(() => {}));
-      }
+      body.querySelector('[data-open-web]')?.addEventListener('click', () => apiPost('/api/open-path', { target: d.package_url }).catch(() => {}));
       body.querySelectorAll('.mod-ver-install-btn').forEach((b) => {
+        if (networkOffline() && !viaSite) {
+          b.disabled = true;
+          b.title = t('Para instalar hace falta internet');
+        }
         b.addEventListener('click', async () => {
-          modal.setAttribute('hidden', '');
+          beforeInstall();
           if (viaSite) {
             apiPost('/api/open-path', { target: `${d.package_url}?tab=files` }).catch(() => {});
             showToast(t('Pulsa "Mod Manager Download" en Nexus Mods; AT Launcher instalará el mod.'));
@@ -2836,7 +2876,10 @@
 
   function bindEvents() {
     // Left rail navigation
-    $('nav-biblioteca')?.addEventListener('click', () => setActiveView('biblioteca'));
+    $('nav-biblioteca')?.addEventListener('click', () => {  // Library always opens on the covers
+      setActiveView('biblioteca');
+      if (state.libraryMode === 'details') setLibraryViewMode('grid');
+    });
     $('nav-guide')?.addEventListener('click', () => setActiveView('guide'));
     $('nav-mods-instalados')?.addEventListener('click', () => setActiveView('mods'));
     $('nav-thunderstore')?.addEventListener('click', () => setActiveView('thunderstore'));
@@ -2911,6 +2954,7 @@
     document.fonts?.ready?.then(positionNavIndicator);
 
     $('detail-back-btn')?.addEventListener('click', () => setLibraryViewMode('grid'));
+    $('ts-detail-close')?.addEventListener('click', closeModPane);
     document.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-game-tab]');
       if (tab) openGameTab(tab.getAttribute('data-game-tab'));

@@ -1346,10 +1346,6 @@ button:focus-visible,
   margin-top: 0.125rem;
 }
 
-.mt-1 {
-  margin-top: 0.25rem;
-}
-
 .mt-1\.5 {
   margin-top: 0.375rem;
 }
@@ -1488,6 +1484,10 @@ button:focus-visible,
 
 .max-h-\[80vh\] {
   max-height: 80vh;
+}
+
+.max-h-\[calc\(100vh-2rem\)\] {
+  max-height: calc(100vh - 2rem);
 }
 
 .min-h-0 {
@@ -1743,6 +1743,10 @@ button:focus-visible,
 
 .items-center {
   align-items: center;
+}
+
+.items-baseline {
+  align-items: baseline;
 }
 
 .items-stretch {
@@ -2023,10 +2027,6 @@ button:focus-visible,
   background-color: rgb(59 130 246 / var(--tw-bg-opacity, 1));
 }
 
-.bg-accent\/20 {
-  background-color: rgb(59 130 246 / 0.2);
-}
-
 .bg-black\/40 {
   background-color: rgb(0 0 0 / 0.4);
 }
@@ -2245,10 +2245,6 @@ button:focus-visible,
   padding: 16px;
 }
 
-.p-gutter-sm {
-  padding: 8px;
-}
-
 .p-gutter-xl {
   padding: 32px;
 }
@@ -2408,6 +2404,11 @@ button:focus-visible,
   padding-bottom: 4px;
 }
 
+.py-px {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
 .pb-0 {
   padding-bottom: 0px;
 }
@@ -2496,6 +2497,10 @@ button:focus-visible,
   font-family: "Inter", system-ui, sans-serif;
 }
 
+.font-code {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
 .font-display {
   font-family: "Inter", system-ui, sans-serif;
 }
@@ -2514,6 +2519,10 @@ button:focus-visible,
 
 .font-title {
   font-family: "Inter", system-ui, sans-serif;
+}
+
+.\!text-\[14px\] {
+  font-size: 14px !important;
 }
 
 .\!text-\[15px\] {
@@ -2558,6 +2567,10 @@ button:focus-visible,
 
 .text-\[13px\] {
   font-size: 13px;
+}
+
+.text-\[14\.5px\] {
+  font-size: 14.5px;
 }
 
 .text-\[14px\] {
@@ -2644,6 +2657,10 @@ button:focus-visible,
 
 .font-medium {
   font-weight: 500;
+}
+
+.font-normal {
+  font-weight: 400;
 }
 
 .font-semibold {
@@ -3062,6 +3079,14 @@ button:focus-visible,
 
 .game-hero-logo {
   filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
+}
+
+/* Mod store: the list takes the whole width until a mod is opened, then shares it with the details pane */
+
+@media (min-width: 1024px) {
+  .ts-split.has-detail {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
 }
 
 .selection\:bg-accent\/30 *::-moz-selection {

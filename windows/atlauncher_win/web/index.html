@@ -396,7 +396,7 @@
         <!-- Update Banner -->
         <div id="mods-update-banner" hidden class="px-gutter-xl py-2.5 bg-dark-surface-container border-b border-accent/40 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-accent" aria-hidden="true">system_update_alt</span>
+            <span class="material-symbols-outlined" aria-hidden="true">system_update_alt</span>
             <span id="mods-update-banner-text" class="font-label text-label-lg text-dark-on-surface">Hay actualizaciones disponibles en Thunderstore</span>
           </div>
           <button id="mods-update-all-btn" type="button" class="at-btn-primary !h-8">
@@ -414,7 +414,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button id="mods-add-local-btn" type="button" class="at-btn-secondary" title="Importa un archivo .zip, .7z, .rar o .dll desde tu PC">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">upload_file</span>
+                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
                 <span>Importar mod local (.zip / .dll)</span>
               </button>
               <input id="mods-local-file-fallback" type="file" accept=".zip,.7z,.rar,.dll" hidden>
@@ -429,7 +429,7 @@
           <!-- Dynamic Per-Game Loader Instructions Banner -->
           <div id="mods-loader-guide-bar" class="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-start gap-2.5 min-w-0 flex-1">
-              <span class="material-symbols-outlined text-accent mt-0.5 shrink-0" aria-hidden="true">lightbulb</span>
+              <span class="material-symbols-outlined mt-0.5 shrink-0" aria-hidden="true">lightbulb</span>
               <p id="mods-loader-guide-text" class="font-body text-body-md text-dark-on-surface-variant">Los mods instalados en este perfil están aislados: puedes activarlos o desactivarlos sin ensuciar la carpeta original del juego.</p>
             </div>
             <button id="mods-open-full-guide-btn" type="button" class="at-btn-ghost shrink-0 text-dark-primary">
@@ -453,19 +453,19 @@
               <div id="mods-filter-menu" role="menu" hidden class="at-pop absolute left-0 mt-1.5 w-48 z-30 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1 flex flex-col gap-0.5 shadow-2xl">
                 <button type="button" data-value="all" class="mods-filter-option w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Todos</span>
-                  <span class="mods-filter-check material-symbols-outlined text-accent" aria-hidden="true">check</span>
+                  <span class="mods-filter-check material-symbols-outlined" aria-hidden="true">check</span>
                 </button>
                 <button type="button" data-value="active" class="mods-filter-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Activos</span>
-                  <span class="mods-filter-check material-symbols-outlined text-accent" hidden aria-hidden="true">check</span>
+                  <span class="mods-filter-check material-symbols-outlined" hidden aria-hidden="true">check</span>
                 </button>
                 <button type="button" data-value="inactive" class="mods-filter-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Desactivados</span>
-                  <span class="mods-filter-check material-symbols-outlined text-accent" hidden aria-hidden="true">check</span>
+                  <span class="mods-filter-check material-symbols-outlined" hidden aria-hidden="true">check</span>
                 </button>
                 <button type="button" data-value="updates" class="mods-filter-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Con actualización</span>
-                  <span class="mods-filter-check material-symbols-outlined text-accent" hidden aria-hidden="true">check</span>
+                  <span class="mods-filter-check material-symbols-outlined" hidden aria-hidden="true">check</span>
                 </button>
               </div>
             </div>
@@ -494,11 +494,11 @@
         <header class="px-gutter-xl pt-6 pb-4 border-b border-dark-outline-variant flex flex-col gap-3.5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
-              <h1 class="font-headline text-headline-lg text-dark-on-surface">Explorar mods online</h1>
-              <span id="thunderstore-view-game-subtitle" class="at-badge bg-dark-surface-container-lowest border-dark-outline-variant text-dark-on-surface-variant">Juego • Perfil: Default</span>
+              <h1 class="font-headline text-headline-lg text-dark-on-surface">Tienda de mods</h1>
+              <span id="thunderstore-view-game-subtitle" class="font-label text-[13px] text-dark-on-surface-variant">Juego • Perfil: Default</span>
             </div>
             <button id="ts-open-guide-btn" type="button" class="at-btn-secondary">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">help</span>
+              <span class="material-symbols-outlined" aria-hidden="true">help</span>
               <span>Cómo funcionan Thunderstore y Nexus</span>
             </button>
           </div>
@@ -507,7 +507,7 @@
           <p id="online-source-hint" hidden class="rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3.5 py-2 font-body text-body-md text-dark-on-surface-variant"></p>
 
           <div id="nexus-suggestion" hidden class="flex flex-wrap items-center gap-3 rounded-md border border-accent/40 bg-dark-surface-container px-4 py-2.5">
-            <span class="material-symbols-outlined text-accent shrink-0" aria-hidden="true">hub</span>
+            <span class="material-symbols-outlined shrink-0" aria-hidden="true">hub</span>
             <p id="nexus-suggestion-text" class="flex-1 min-w-[12rem] font-body text-body-md text-dark-on-surface"></p>
             <button id="nexus-suggestion-link-btn" type="button" class="at-btn-primary !h-8">Vincular Nexus Mods</button>
             <button id="nexus-suggestion-dismiss-btn" type="button" class="at-btn-secondary !h-8">No vincular</button>
@@ -528,19 +528,19 @@
               <div id="thunderstore-sort-menu" role="menu" hidden class="at-pop absolute right-0 mt-1.5 w-48 z-30 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1 flex flex-col gap-0.5 shadow-2xl">
                 <button type="button" data-value="downloads" class="ts-sort-option w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Más descargados</span>
-                  <span class="ts-sort-check material-symbols-outlined text-accent">check</span>
+                  <span class="ts-sort-check material-symbols-outlined">check</span>
                 </button>
                 <button type="button" data-value="rating" class="ts-sort-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Más valorados</span>
-                  <span class="ts-sort-check material-symbols-outlined text-accent" hidden>check</span>
+                  <span class="ts-sort-check material-symbols-outlined" hidden>check</span>
                 </button>
                 <button type="button" data-value="updated" class="ts-sort-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Recientes</span>
-                  <span class="ts-sort-check material-symbols-outlined text-accent" hidden>check</span>
+                  <span class="ts-sort-check material-symbols-outlined" hidden>check</span>
                 </button>
                 <button type="button" data-value="name" class="ts-sort-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Nombre A-Z</span>
-                  <span class="ts-sort-check material-symbols-outlined text-accent" hidden>check</span>
+                  <span class="ts-sort-check material-symbols-outlined" hidden>check</span>
                 </button>
               </div>
             </div>
@@ -560,7 +560,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <p id="thunderstore-count-summary" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Cargando catálogo de mods...</p>
+            <p id="thunderstore-count-summary" class="font-label text-[13px] text-dark-on-surface-variant tabular-nums">Cargando catálogo de mods...</p>
             <div class="flex flex-wrap items-center gap-4">
               <label class="inline-flex items-center gap-1.5 cursor-pointer text-body-md text-dark-on-surface-variant hover:text-dark-on-surface">
                 <input type="checkbox" id="ts-deprecated-cb" class="rounded-sm bg-dark-surface-container-lowest border-dark-outline-variant text-accent focus:ring-0">
@@ -583,8 +583,18 @@
           </div>
         </header>
 
-        <section aria-label="Catálogo de mods online" class="px-gutter-xl py-5 flex-1">
-          <div id="thunderstore-mods-list" class="at-panel divide-y divide-dark-outline-variant overflow-hidden"></div>
+        <section id="ts-split" aria-label="Catálogo de mods online" class="ts-split px-gutter-xl py-5 flex-1 grid grid-cols-1 gap-5 items-start">
+          <div id="thunderstore-mods-list" class="at-panel divide-y divide-dark-outline-variant overflow-hidden min-w-0"></div>
+
+          <aside id="ts-detail-pane" hidden aria-label="Detalles del mod" class="at-pop at-panel sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto flex flex-col">
+            <div class="flex items-center justify-between gap-3 px-4 pt-4 pb-3 border-b border-dark-outline-variant">
+              <h2 id="ts-detail-title" class="font-title text-headline-md text-dark-on-surface truncate">Mod</h2>
+              <button id="ts-detail-close" type="button" aria-label="Cerrar detalles" title="Cerrar detalles" class="at-btn-ghost !w-8 !px-0 shrink-0">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+              </button>
+            </div>
+            <div id="ts-detail-body" class="p-4 flex flex-col gap-5"></div>
+          </aside>
         </section>
       </div>
 
@@ -626,7 +636,7 @@
           <div class="flex-1 min-w-0 flex flex-col">
             <div class="px-6 py-3 border-b border-dark-outline-variant bg-dark-surface-container-low/50 flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2 min-w-0">
-                <span class="material-symbols-outlined text-accent shrink-0" aria-hidden="true">description</span>
+                <span class="material-symbols-outlined shrink-0" aria-hidden="true">description</span>
                 <span id="config-active-filename" class="font-mono text-mono-sm text-dark-on-surface truncate">Selecciona un archivo de configuración</span>
               </div>
               <div class="flex items-center gap-2">
@@ -649,7 +659,7 @@
                 <p class="font-body text-body-md text-dark-on-surface-variant">Los mods de BepInEx generan sus archivos <code class="font-mono text-dark-primary">.cfg</code> al ejecutar el juego con mods por primera vez. Elige un archivo en la columna izquierda o inicia el juego una vez para que se creen.</p>
               </div>
               <button id="config-empty-launch-btn" type="button" class="at-btn-secondary">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">play_arrow</span>
+                <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
                 <span>Iniciar con Mods para generar archivos .cfg</span>
               </button>
             </div>
@@ -676,7 +686,7 @@
           <div class="flex flex-wrap items-center gap-3 min-w-0">
             <div class="relative" id="logs-source-wrapper">
               <button id="logs-source-btn" type="button" aria-haspopup="menu" aria-expanded="false" class="at-btn-secondary">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">terminal</span>
+                <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
                 <span id="logs-source-label">BepInEx LogOutput.log (en vivo)</span>
                 <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
               </button>
@@ -684,15 +694,15 @@
               <div id="logs-source-menu" role="menu" hidden class="at-pop absolute left-0 mt-1.5 w-64 z-30 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1 flex flex-col gap-0.5 shadow-2xl">
                 <button id="logs-source-loader" type="button" data-value="logoutput" class="logs-source-option w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface text-left cursor-pointer">
                   <span id="logs-source-loader-name" class="font-label text-label-lg">BepInEx LogOutput.log (en vivo)</span>
-                  <span class="logs-source-check material-symbols-outlined text-accent">check</span>
+                  <span class="logs-source-check material-symbols-outlined">check</span>
                 </button>
                 <button id="logs-source-preloader" type="button" data-value="preloader" class="logs-source-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">BepInEx Preloader.log</span>
-                  <span class="logs-source-check material-symbols-outlined text-accent" hidden>check</span>
+                  <span class="logs-source-check material-symbols-outlined" hidden>check</span>
                 </button>
                 <button type="button" data-value="proton" class="logs-source-option w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                   <span class="font-label text-label-lg">Consola del proceso (.exe)</span>
-                  <span class="logs-source-check material-symbols-outlined text-accent" hidden>check</span>
+                  <span class="logs-source-check material-symbols-outlined" hidden>check</span>
                 </button>
               </div>
             </div>
@@ -741,7 +751,7 @@
               <span>Ejecutar diagnóstico profundo</span>
             </button>
             <button id="proton-goto-mcp-btn" hidden data-linux-only type="button" class="at-btn-secondary">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">hub</span>
+              <span class="material-symbols-outlined" aria-hidden="true">hub</span>
               <span>Diagnóstico con IA (MCP)</span>
             </button>
           </div>
@@ -820,7 +830,7 @@
                   <span class="font-body text-body-md text-dark-on-surface-variant">Registra el acceso directo de escritorio, instala <code class="font-mono text-dark-primary">~/.local/bin/at-launcher-mcp</code> y activa el botón "Install with Mod Manager" de thunderstore.io.</span>
                 </div>
                 <button id="proton-install-integration-btn" type="button" class="at-btn-secondary shrink-0">
-                  <span class="material-symbols-outlined text-accent" aria-hidden="true">install_desktop</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">install_desktop</span>
                   <span>Instalar integración</span>
                 </button>
               </div>
@@ -877,7 +887,7 @@
 
             <div class="flex items-center gap-2">
               <button id="settings-goto-mcp-btn" hidden data-linux-only type="button" class="at-btn-secondary">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">hub</span>
+                <span class="material-symbols-outlined" aria-hidden="true">hub</span>
                 <span>Servidor MCP e IA</span>
               </button>
               <button id="settings-remove-game-btn" hidden type="button" class="inline-flex items-center gap-1.5 h-9 px-3 rounded bg-dark-error-container border border-dark-error/40 text-dark-on-error-container font-label text-label-lg hover:brightness-110 transition-all duration-state-change cursor-pointer">
@@ -890,7 +900,7 @@
           <!-- Clear Scope Sub-Tabs -->
           <div role="tablist" aria-label="Secciones de configuración" class="flex flex-wrap items-center gap-1 -mb-px">
             <button type="button" role="tab" data-settings-tab="game" aria-selected="true" class="settings-scope-tab inline-flex items-center gap-2 px-4 py-2.5 border-b-2 border-accent text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">sports_esports</span>
+              <span class="material-symbols-outlined" aria-hidden="true">sports_esports</span>
               <span>Juego actual</span>
             </button>
             <button type="button" role="tab" data-settings-tab="profiles" aria-selected="false" class="settings-scope-tab inline-flex items-center gap-2 px-4 py-2.5 border-b-2 border-transparent text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
@@ -950,15 +960,15 @@
                     <div id="settings-launch-mode-menu" role="menu" hidden class="at-pop absolute right-0 mt-1.5 w-64 z-30 rounded-md bg-dark-surface-container border border-dark-outline-variant p-1 flex flex-col gap-0.5 shadow-2xl">
                       <button type="button" data-value="steam_hybrid" class="settings-launch-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded bg-dark-surface-container-high text-dark-on-surface text-left cursor-pointer">
                         <span class="font-label text-label-lg">Steam Híbrido (Recomendado)</span>
-                        <span class="settings-launch-check material-symbols-outlined text-accent">check</span>
+                        <span class="settings-launch-check material-symbols-outlined">check</span>
                       </button>
                       <button type="button" data-value="steam_cli" class="settings-launch-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                         <span class="font-label text-label-lg">Steam Directo</span>
-                        <span class="settings-launch-check material-symbols-outlined text-accent" hidden>check</span>
+                        <span class="settings-launch-check material-symbols-outlined" hidden>check</span>
                       </button>
                       <button type="button" data-value="exe_direct" class="settings-launch-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface text-left cursor-pointer">
                         <span class="font-label text-label-lg">Ejecutable .exe Directo</span>
-                        <span class="settings-launch-check material-symbols-outlined text-accent" hidden>check</span>
+                        <span class="settings-launch-check material-symbols-outlined" hidden>check</span>
                       </button>
                     </div>
                   </div>
@@ -1322,7 +1332,7 @@
               <span>Diagnosticar todos mis juegos</span>
             </button>
             <button id="mcp-install-cmd-btn" type="button" class="at-btn-secondary" title="Crea o actualiza el enlace ~/.local/bin/at-launcher-mcp">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">terminal</span>
+              <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
               <span>Instalar comando MCP</span>
             </button>
           </div>
@@ -1337,7 +1347,7 @@
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
                 <span class="at-section-eyebrow text-dark-primary">01 • PRIVACIDAD</span>
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">lock</span>
+                <span class="material-symbols-outlined" aria-hidden="true">lock</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">100% local por stdio</h2>
               <p class="font-body text-body-md text-dark-on-surface-variant">No abre puertos en red ni requiere claves externas. Tu cliente MCP arranca <code class="font-mono text-dark-on-surface">at-launcher-mcp</code> bajo demanda en tu propio usuario.</p>
@@ -1346,7 +1356,7 @@
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
                 <span class="at-section-eyebrow text-dark-primary">02 • INSPECCIÓN</span>
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">plumbing</span>
+                <span class="material-symbols-outlined" aria-hidden="true">plumbing</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">Detección real de fallos</h2>
               <p class="font-body text-body-md text-dark-on-surface-variant">Analiza motores Unity Mono vs IL2CPP, ejecutables en subcarpetas anidadas, binarios PE64/ELF64, <code class="font-mono text-dark-on-surface">user.reg</code> de Proton y errores en logs.</p>
@@ -1355,7 +1365,7 @@
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
                 <span class="at-section-eyebrow text-dark-primary">03 • REPARACIÓN</span>
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">build_circle</span>
+                <span class="material-symbols-outlined" aria-hidden="true">build_circle</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">15 herramientas integradas</h2>
               <p class="font-body text-body-md text-dark-on-surface-variant">Tu IA puede corregir overrides DLL, re-sincronizar Doorstop, limpiar archivos huérfanos, preparar el hook Linux nativo y editar archivos <code class="font-mono text-dark-on-surface">.cfg</code>.</p>
@@ -1470,7 +1480,7 @@
               <span>Añadir un juego</span>
             </button>
             <button id="guide-browse-mods-btn" type="button" class="at-btn-secondary">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">travel_explore</span>
+              <span class="material-symbols-outlined" aria-hidden="true">travel_explore</span>
               <span>Ir a Mods online</span>
             </button>
           </div>
@@ -1559,11 +1569,11 @@
               </ul>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button id="guide-open-diag-btn" type="button" class="at-btn-secondary !h-8">
-                  <span class="material-symbols-outlined text-accent" aria-hidden="true">troubleshoot</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">troubleshoot</span>
                   <span>Ir a Diagnóstico</span>
                 </button>
                 <button id="guide-open-mcp-btn" hidden data-linux-only type="button" class="at-btn-secondary !h-8">
-                  <span class="material-symbols-outlined text-accent" aria-hidden="true">hub</span>
+                  <span class="material-symbols-outlined" aria-hidden="true">hub</span>
                   <span>Configurar MCP</span>
                 </button>
               </div>
@@ -1662,7 +1672,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <input id="add-local-path-input" type="text" placeholder="/ruta/al/Juego/Game.exe o carpeta del juego" class="at-input-mono flex-1 min-w-[14rem]">
             <button id="add-pick-exe-btn" type="button" class="at-btn-secondary shrink-0">
-              <span class="material-symbols-outlined text-accent" aria-hidden="true">upload_file</span>
+              <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
               <span>Elegir binario</span>
             </button>
             <button id="add-pick-folder-btn" type="button" class="at-btn-secondary shrink-0">
@@ -1908,7 +1918,7 @@
 
   <!-- ==================== PROGRESS BAR & TOAST POPUP ==================== -->
   <div id="update-progress-bar" hidden role="status" aria-live="polite" class="fixed bottom-0 left-64 right-0 z-40 px-4 py-2.5 bg-dark-surface-container-low/95 backdrop-blur-md border-t border-dark-outline-variant flex items-center gap-2.5">
-    <span class="material-symbols-outlined text-accent animate-spin" aria-hidden="true">progress_activity</span>
+    <span class="material-symbols-outlined animate-spin" aria-hidden="true">progress_activity</span>
     <span id="update-progress-text" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">Procesando...</span>
   </div>
 

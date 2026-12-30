@@ -276,3 +276,10 @@
 .game-hero-logo {
   filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
 }
+
+/* Mod store: the list takes the whole width until a mod is opened, then shares it with the details pane */
+@media (min-width: 1024px) {
+  .ts-split.has-detail {
+    grid-template-columns: minmax(0, 1fr) 380px;
+  }
+}
