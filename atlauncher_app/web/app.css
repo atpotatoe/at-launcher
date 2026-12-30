@@ -1321,6 +1321,10 @@ button:focus-visible,
   z-index: 50;
 }
 
+.z-\[70\] {
+  z-index: 70;
+}
+
 .mx-gutter-xl {
   margin-left: 32px;
   margin-right: 32px;
@@ -1376,6 +1380,10 @@ button:focus-visible,
 
 .grid {
   display: grid;
+}
+
+.contents {
+  display: contents;
 }
 
 .hidden {
@@ -1912,6 +1920,10 @@ button:focus-visible,
   border-radius: 4px;
 }
 
+.rounded-xl {
+  border-radius: 16px;
+}
+
 .rounded-r-full {
   border-top-right-radius: 9999px;
   border-bottom-right-radius: 9999px;
@@ -1956,6 +1968,10 @@ button:focus-visible,
 
 .border-t {
   border-top-width: 1px;
+}
+
+.border-dashed {
+  border-style: dashed;
 }
 
 .border-accent {
@@ -2009,6 +2025,10 @@ button:focus-visible,
   border-color: rgb(245 158 11 / 0.5);
 }
 
+.border-white\/25 {
+  border-color: rgb(255 255 255 / 0.25);
+}
+
 .border-l-accent {
   --tw-border-opacity: 1;
   border-left-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
@@ -2020,6 +2040,10 @@ button:focus-visible,
 
 .\!bg-transparent {
   background-color: transparent !important;
+}
+
+.bg-\[\#0F1114\]\/80 {
+  background-color: rgb(15 17 20 / 0.8);
 }
 
 .bg-accent {
@@ -2539,6 +2563,10 @@ button:focus-visible,
 
 .\!text-\[18px\] {
   font-size: 18px !important;
+}
+
+.\!text-\[44px\] {
+  font-size: 44px !important;
 }
 
 .text-\[10\.5px\] {

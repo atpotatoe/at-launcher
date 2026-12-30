@@ -1,6 +1,6 @@
 /**
  * AT Launcher — Frontend Controller (Windows Edition)
- * Connects the desktop UI, dynamic 3:4 & 16:9 cover extraction slots, and Steam / local executable management to the Python backend.
+ * Connects the desktop UI, dynamic & cover extraction slots, and Steam / local executable management to the Python backend.
  */
 (function () {
   'use strict';
@@ -2664,13 +2664,13 @@
       $('add-runner-row').removeAttribute('hidden');
       $('add-loader-row')?.removeAttribute('hidden');
       $('add-preview-origin-tag').textContent = t('Local • Proton');
-      $('add-game-helper-note').textContent = t('✓ Prefijo Proton aislado automático • Ejecución directa • Portada 3:4 y Banner 16:9 automáticos');
+      $('add-game-helper-note').textContent = t('✓ Prefijo Proton aislado automático • Ejecución directa • Portada y Banner automáticos');
     } else {
       $('add-local-section').setAttribute('hidden', '');
       $('add-catalog-section').removeAttribute('hidden');
       $('add-loader-row')?.setAttribute('hidden', '');
       $('add-preview-origin-tag').textContent = 'Thunderstore';
-      $('add-game-helper-note').textContent = t('✓ Conecta cualquier comunidad de Thunderstore con su portada oficial 3:4 y banner 16:9');
+      $('add-game-helper-note').textContent = t('✓ Conecta cualquier comunidad de Thunderstore con su portada oficial y banner');
       renderCatalogQuickChips('');
     }
     scheduleAddCoverPreview();
@@ -2747,6 +2747,106 @@
     populateAddGameRunners();
     setAddGameMode(defaultMode);
     $('add-game-modal').removeAttribute('hidden');
+  }
+
+  // ---- Local mod files and drag and drop ----
+
+  const MOD_FILE_EXTS = ['.zip', '.7z', '.rar', '.dll'];
+  const GAME_FILE_EXTS = ['.exe', '.x86_64', '.x86', '.sh', '.appimage'];
+
+  function fileExt(name) {
+    const m = /\.[^.]+$/.exec(String(name || '').toLowerCase());
+    return m ? m[0] : '';
+  }
+
+  function readFileBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(reader.error || new Error(t('No se pudo leer el archivo')));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Installs a .zip / .7z / .rar / .dll into the selected game's active profile
+  async function importLocalModFile(file) {
+    const g = getSelectedGame();
+    if (!g) {
+      showToast(t('Elige un juego antes de instalar mods.'), true);
+      return;
+    }
+    try {
+      const b64 = await readFileBase64(file);
+      const res = await withProgress(t('Importando {name}...', { name: file.name }), () =>
+        apiPost('/api/mods/install-local', { game: g.slug, file_name: file.name, file_base64: b64 })
+      );
+      localImportToast(g, res);
+      if (state.activeView === 'mods') await loadInstalledMods();
+      const st = await apiGet('/api/state');
+      ingestState(st, true);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // Files dropped anywhere on the window: mods go to the selected game, game executables open "Add game".
+  // The browser gives the file's contents but not its path, so a dropped game still needs its path confirmed.
+  function setupDropZone() {
+    const overlay = $('drop-overlay');
+    if (!overlay) return;
+    let depth = 0;
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+    const hide = () => {
+      depth = 0;
+      overlay.setAttribute('hidden', '');
+    };
+
+    window.addEventListener('dragenter', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth += 1;
+      const g = getSelectedGame();
+      const sub = $('drop-overlay-sub');
+      if (sub) {
+        sub.textContent = g
+          ? t('Los mods (.zip, .7z, .rar, .dll) se instalan en {game}. Un ejecutable añade un juego.', { game: g.name })
+          : t('Un ejecutable añade un juego.');
+      }
+      overlay.removeAttribute('hidden');
+    });
+    window.addEventListener('dragover', (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();  // Without this the page would open the file instead
+      e.dataTransfer.dropEffect = 'copy';
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) hide();
+    });
+    window.addEventListener('drop', async (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      hide();
+      const files = Array.from(e.dataTransfer.files || []);
+      const mods = files.filter((f) => MOD_FILE_EXTS.includes(fileExt(f.name)));
+      const game = files.find((f) => GAME_FILE_EXTS.includes(fileExt(f.name)));
+      const other = files.filter((f) => !mods.includes(f) && f !== game);
+
+      for (const f of mods) {
+        // One at a time: each install reads the profile the previous one wrote
+        await importLocalModFile(f);
+      }
+      if (game && !mods.length) {
+        openAddGameModal('local');
+        const nameInput = $('add-game-name-input');
+        if (nameInput) nameInput.value = game.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+        showToast(t('Elige el ejecutable de {name} con "Elegir binario" para confirmar su ruta.', { name: game.name }));
+      }
+      if (other.length && !mods.length && !game) {
+        showToast(t('No se puede instalar {name}: usa .zip, .7z, .rar o .dll para mods, o un ejecutable para añadir un juego.', { name: other[0].name }), true);
+      }
+    });
   }
 
   // ---- Profiles Modal ----
@@ -2845,7 +2945,7 @@
     if (!game) return;
     const chosen = await pickNativePath({
       mode: 'file',
-      title: kind === 'cover' ? `Elegir Portada 3:4 para ${game.name}` : `Elegir Banner 16:9 para ${game.name}`,
+      title: kind === 'cover' ? `Elegir Portada para ${game.name}` : `Elegir Banner para ${game.name}`,
       filter: 'Imágenes (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp',
     });
     if (!chosen) return;
@@ -2854,7 +2954,7 @@
     else payload.custom_banner_path = chosen;
     const res = await apiPost('/api/games/update', payload);
     ingestState(res.state, true);
-    showToast(kind === 'cover' ? 'Portada 3:4 actualizada' : 'Banner 16:9 actualizado');
+    showToast(kind === 'cover' ? 'Portada actualizada' : 'Banner actualizado');
   }
 
   async function autoRefreshArtwork() {
@@ -2869,7 +2969,7 @@
       })
     );
     ingestState(res.state, true);
-    showToast('Portada 3:4 y Banner 16:9 actualizados automáticamente');
+    showToast('Portada y Banner actualizados automáticamente');
   }
 
   // ---- Event Bindings ----
@@ -3094,7 +3194,7 @@
     $('add-pick-custom-cover-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'file',
-        title: 'Seleccionar imagen de portada 3:4',
+        title: 'Seleccionar imagen de portada',
         filter: 'Imágenes (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp',
       });
       if (p) {
@@ -3264,26 +3364,11 @@
 
     $('mods-local-file-fallback')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
-      const g = getSelectedGame();
-      if (!file || !g) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const b64 = String(reader.result).split(',')[1] || '';
-        try {
-          const res = await withProgress(`Importando ${file.name}...`, () =>
-            apiPost('/api/mods/install-local', { game: g.slug, file_name: file.name, file_base64: b64 })
-          );
-          localImportToast(g, res);
-          await loadInstalledMods();
-          const st = await apiGet('/api/state');
-          ingestState(st, true);
-        } catch (err) {
-          showToast(err.message, true);
-        }
-      };
-      reader.readAsDataURL(file);
       e.target.value = '';
+      if (file) await importLocalModFile(file);
     });
+
+    setupDropZone();
 
     // Thunderstore toolbar
     $('thunderstore-search-input')?.addEventListener('input', (e) => {

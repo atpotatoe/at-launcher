@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import re
 import shutil
 import subprocess
@@ -12,6 +11,8 @@ from typing import Optional
 from urllib.parse import quote
 
 import requests
+
+from atlauncher_shared.placeholder_art import placeholder_svg
 
 from ..models import GameDef, GameOverrideSettings, SystemInfo
 from .storage import StorageManager
@@ -299,74 +300,6 @@ class ArtworkManager:
 
     @staticmethod
     def _generate_placeholder_svg(game: GameDef, kind: str) -> str:
-        title = html.escape(game.name or "Juego")
-        words = [w for w in re.split(r"\s+", (game.name or "AT").strip()) if w]
-        initials = html.escape(
-            ("".join(w[0] for w in words[:2]) if len(words) >= 2 else (game.name[:2] if game.name else "AT")).upper()
-        )
-        accent = html.escape(game.accent_color or "#965fd4")
-        badge = "LOCAL • WIN64" if game.origin == "local" else "AT LAUNCHER"
-
-        if kind == "hero":
-            return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 560" width="1280" height="560">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#131313"/>
-      <stop offset="60%" stop-color="#1C1B1B"/>
-      <stop offset="100%" stop-color="#2A2A2A"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="82%" cy="30%" r="52%">
-      <stop offset="0%" stop-color="{accent}" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#131313" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="1280" height="560" fill="url(#bg)"/>
-  <rect width="1280" height="560" fill="url(#glow)"/>
-  <g stroke="#353534" stroke-width="1" opacity="0.55">
-    <line x1="0" y1="140" x2="1280" y2="140"/>
-    <line x1="0" y1="280" x2="1280" y2="280"/>
-    <line x1="0" y1="420" x2="1280" y2="420"/>
-    <line x1="320" y1="0" x2="320" y2="560"/>
-    <line x1="640" y1="0" x2="640" y2="560"/>
-    <line x1="960" y1="0" x2="960" y2="560"/>
-  </g>
-  <rect x="48" y="48" width="6" height="40" rx="2" fill="{accent}" opacity="0.85"/>
-  <text x="1020" y="348" text-anchor="middle" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="184" font-weight="700" fill="#F0F2F7" opacity="0.06">{initials}</text>
-</svg>"""
-
-        if kind == "icon":
-            return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <rect width="128" height="128" rx="16" fill="#1C1B1B"/>
-  <rect x="3" y="3" width="122" height="122" rx="13" fill="none" stroke="#353534" stroke-width="3"/>
-  <rect x="14" y="14" width="24" height="4" rx="2" fill="{accent}"/>
-  <text x="64" y="80" text-anchor="middle" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="42" font-weight="700" fill="#F0F2F7">{initials}</text>
-</svg>"""
-
-        return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800">
-  <defs>
-    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#131313"/>
-      <stop offset="65%" stop-color="#1C1B1B"/>
-      <stop offset="100%" stop-color="#2A2A2A"/>
-    </linearGradient>
-    <radialGradient id="pglow" cx="75%" cy="22%" r="55%">
-      <stop offset="0%" stop-color="{accent}" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#131313" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="600" height="800" fill="url(#pbg)"/>
-  <rect width="600" height="800" fill="url(#pglow)"/>
-  <g stroke="#353534" stroke-width="1" opacity="0.45">
-    <line x1="0" y1="200" x2="600" y2="200"/>
-    <line x1="0" y1="400" x2="600" y2="400"/>
-    <line x1="0" y1="600" x2="600" y2="600"/>
-    <line x1="200" y1="0" x2="200" y2="800"/>
-    <line x1="400" y1="0" x2="400" y2="800"/>
-  </g>
-  <rect x="24" y="24" width="552" height="752" rx="12" fill="none" stroke="#353534" stroke-width="2"/>
-  <rect x="52" y="56" width="56" height="6" rx="3" fill="{accent}"/>
-  <rect x="52" y="236" width="144" height="144" rx="14" fill="#1C1B1B" stroke="#353534" stroke-width="2"/>
-  <text x="124" y="328" text-anchor="middle" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="60" font-weight="700" fill="#F0F2F7">{initials}</text>
-  <text x="52" y="510" text-anchor="start" font-family="Space Grotesk, Segoe UI, sans-serif" font-size="34" font-weight="700" fill="#F0F2F7">{title[:22]}</text>
-  <text x="52" y="552" text-anchor="start" font-family="Space Mono, Consolas, monospace" font-size="17" fill="#ADABAA" letter-spacing="2">{badge}</text>
-</svg>"""
+        """Typographic cover, banner or icon for a game without artwork (see atlauncher_shared.placeholder_art)."""
+        type_label = "Standalone" if game.origin == "local" else "Steam"
+        return placeholder_svg(game.name or "Game", kind, "Windows", type_label, font="Inter, Segoe UI, sans-serif")

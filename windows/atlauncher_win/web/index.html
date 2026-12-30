@@ -227,7 +227,7 @@
           </div>
         </header>
 
-        <!-- A) Game Cover Grid (3:4 Poster Cards) -->
+        <!-- A) Game Cover Grid (Poster Cards) -->
         <section id="library-grid-section" aria-label="Juegos en biblioteca" class="px-gutter-xl py-6 flex-1">
           <div id="game-grid" class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-6 items-start"></div>
         </section>
@@ -249,13 +249,13 @@
               </button>
 
               <div class="absolute top-4 right-6 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
-                <button id="detail-change-cover-btn" type="button" title="Cambiar portada 3:4" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
+                <button id="detail-change-cover-btn" type="button" title="Cambiar portada" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
                   <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">photo_library</span>
-                  <span>Portada 3:4</span>
+                  <span>Portada</span>
                 </button>
-                <button id="detail-change-banner-btn" type="button" title="Cambiar banner 16:9" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
+                <button id="detail-change-banner-btn" type="button" title="Cambiar banner" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
                   <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">panorama</span>
-                  <span>Banner 16:9</span>
+                  <span>Banner</span>
                 </button>
                 <button id="detail-refresh-art-btn" type="button" aria-label="Re-extraer portadas automáticamente" title="Re-extraer portadas automáticamente" class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white cursor-pointer">
                   <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">refresh</span>
@@ -1119,15 +1119,15 @@
 
                 <div class="p-4 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
-                    <span class="font-label text-label-lg text-dark-on-surface">Portada 3:4 y Banner 16:9</span>
+                    <span class="font-label text-label-lg text-dark-on-surface">Portada y Banner</span>
                     <span class="font-body text-body-md text-dark-on-surface-variant">Personaliza las imágenes en biblioteca o vuelve a extraerlas de Steam.</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <button id="settings-pick-cover-btn" type="button" class="at-btn-secondary !h-8">
-                      <span>Portada 3:4</span>
+                      <span>Portada</span>
                     </button>
                     <button id="settings-pick-banner-btn" type="button" class="at-btn-secondary !h-8">
-                      <span>Banner 16:9</span>
+                      <span>Banner</span>
                     </button>
                     <button id="settings-auto-art-btn" type="button" class="at-btn-secondary !h-8">
                       <span>Auto-extraer</span>
@@ -1534,7 +1534,7 @@
                 <span class="at-badge bg-dark-surface-container-high border-dark-outline-variant text-dark-on-surface shrink-0 mt-0.5">EJECUTABLE LOCAL</span>
                 <div class="flex flex-col gap-1">
                   <span class="font-title text-title-md text-dark-on-surface">Juegos portables, DRM-free o carpetas fuera de Steam</span>
-                  <p class="font-body text-body-md text-dark-on-surface-variant">Añádelos con <strong>+ Añadir juego → Juego Local / Ejecutable</strong>. AT Launcher crea un prefijo Proton independiente para ese juego, detecta su comunidad de mods y descarga su portada 3:4 y banner 16:9 automáticamente.</p>
+                  <p class="font-body text-body-md text-dark-on-surface-variant">Añádelos con <strong>+ Añadir juego → Juego Local / Ejecutable</strong>. AT Launcher crea un prefijo Proton independiente para ese juego, detecta su comunidad de mods y descarga su portada y banner automáticamente.</p>
                 </div>
               </div>
             </div>
@@ -1699,10 +1699,10 @@
 
         <div class="border-t border-dark-outline-variant"></div>
 
-        <!-- Metadata + 3:4 Cover Preview -->
+        <!-- Metadata + Cover Preview -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
           <div class="sm:col-span-4 flex flex-col gap-2">
-            <span class="at-section-eyebrow">Portada 3:4</span>
+            <span class="at-section-eyebrow">Portada</span>
             <div class="relative aspect-[3/4] w-full rounded-md overflow-hidden bg-dark-surface-container-lowest border border-dark-outline-variant">
               <img id="add-cover-preview-img" src="/api/artwork-preview?title=Nuevo+Juego" alt="Vista previa portada" class="w-full h-full object-cover">
               <span id="add-preview-origin-tag" class="absolute top-2 left-2 at-badge bg-dark-surface-container-lowest/90 border-dark-outline-variant text-dark-primary">Local • Proton</span>
@@ -1753,7 +1753,7 @@
               <input id="add-game-loader-folder-input" type="text" placeholder="Carpeta dentro del juego donde van los mods (ej. Mods)" aria-label="Carpeta de mods dentro del juego" class="at-input-mono w-full">
             </div>
 
-            <p id="add-game-helper-note" class="font-mono text-[11px] text-dark-on-surface-variant">Prefijo Proton aislado automático • Ejecución directa • Portada 3:4 y Banner 16:9 automáticos</p>
+            <p id="add-game-helper-note" class="font-mono text-[11px] text-dark-on-surface-variant">Prefijo Proton aislado automático • Ejecución directa • Portada y Banner automáticos</p>
           </div>
         </div>
 
@@ -1934,5 +1934,14 @@
 
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
+
+  <!-- Drop files anywhere to install them -->
+  <div id="drop-overlay" hidden aria-hidden="true" class="at-pop fixed inset-0 z-[70] p-6 bg-[#0F1114]/80 backdrop-blur-sm pointer-events-none">
+    <div class="w-full h-full rounded-xl border-2 border-dashed border-white/25 flex flex-col items-center justify-center gap-3 text-center">
+      <span class="material-symbols-outlined !text-[44px] text-dark-on-surface" aria-hidden="true">download</span>
+      <p class="font-title text-headline-md text-dark-on-surface">Suelta para instalar</p>
+      <p id="drop-overlay-sub" class="max-w-md font-body text-body-md text-dark-on-surface-variant"></p>
+    </div>
+  </div>
 </body>
 </html>
