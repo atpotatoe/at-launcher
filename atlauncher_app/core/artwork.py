@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 import requests
 
+from atlauncher_shared.pe_icon import cached_exe_icon
 from atlauncher_shared.placeholder_art import placeholder_svg
 
 from ..models import GameDef, GameOverrideSettings, SystemInfo
@@ -272,8 +273,14 @@ class ArtworkManager:
         if kind == "logo":
             return b"", "image/png"
 
-        # 7. Sleek generated SVG poster / banner / icon matching AT Launcher dark palette
-        svg = self._generate_placeholder_svg(game, kind)
+        # 7. The game's own .exe icon (local games): the icon itself, and drawn on the generated cover and banner
+        icon_png, icon_px, tint = cached_exe_icon(ov.exe_path or game.exe_path, art_dir)
+        raw_icon = art_dir / "exe-icon.png"
+        if kind == "icon" and raw_icon.is_file():
+            return raw_icon.read_bytes(), "image/png"
+
+        # 8. Sleek generated SVG poster / banner / icon matching AT Launcher dark palette
+        svg = self._generate_placeholder_svg(game, kind, icon_png, icon_px, tint)
         return svg.encode("utf-8"), "image/svg+xml"
 
     @staticmethod
@@ -290,7 +297,9 @@ class ArtworkManager:
         return "application/octet-stream"
 
     @staticmethod
-    def _generate_placeholder_svg(game: GameDef, kind: str) -> str:
+    def _generate_placeholder_svg(
+        game: GameDef, kind: str, icon_png: Optional[bytes] = None, icon_px: int = 0, tint: Optional[str] = None
+    ) -> str:
         """Typographic cover, banner or icon for a game without artwork (see atlauncher_shared.placeholder_art)."""
         runner = (game.runner or "auto").lower()
         if runner == "native" or (runner == "auto" and not game.is_windows_game):
@@ -300,4 +309,6 @@ class ArtworkManager:
         else:
             runner_label = "Proton"
         type_label = "Standalone" if game.origin == "local" else "Steam"
-        return placeholder_svg(game.name or "Game", kind, runner_label, type_label)
+        return placeholder_svg(
+            game.name or "Game", kind, runner_label, type_label, icon_png=icon_png, icon_px=icon_px, tint=tint
+        )

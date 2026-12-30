@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess
-import sys
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
 
 import requests
 
+from atlauncher_shared.pe_icon import cached_exe_icon
 from atlauncher_shared.placeholder_art import placeholder_svg
 
 from ..models import GameDef, GameOverrideSettings, SystemInfo
@@ -30,7 +29,7 @@ class ArtworkManager:
     Extracts and caches game artwork for all AT Launcher design slots on Windows:
     - `cover`: 3:4 portrait poster (600x900) for Biblioteca (Cuadrícula)
     - `hero`: 16:9 / 16:7 wide banner for Biblioteca (Detalles)
-    - `icon`: 1:1 mini thumbnail for Biblioteca (Detalles) left list (supports extracting embedded .exe icon on Windows!)
+    - `icon`: 1:1 mini thumbnail for Biblioteca (Detalles) left list (the .exe's own icon for local games)
     - `logo`: transparent PNG game title logo if available
     """
 
@@ -131,32 +130,6 @@ class ArtworkManager:
                 if up.is_file() and up.stat().st_size > 0:
                     return up
 
-        return None
-
-    def _extract_windows_exe_icon(self, exe_path: Optional[str], dest_png: Path) -> Optional[Path]:
-        """On Windows, extract the high-res icon embedded inside a local .exe using System.Drawing.Icon."""
-        if sys.platform != "win32" or not exe_path:
-            return None
-        ep = Path(exe_path)
-        if not ep.is_file() or ep.suffix.lower() != ".exe":
-            return None
-        ps_cmd = (
-            "Add-Type -AssemblyName System.Drawing; "
-            f"$ico = [System.Drawing.Icon]::ExtractAssociatedIcon('{str(ep).replace(chr(39), chr(39)*2)}'); "
-            f"if ($ico) {{ $ico.ToBitmap().Save('{str(dest_png).replace(chr(39), chr(39)*2)}', [System.Drawing.Imaging.ImageFormat]::Png) }}"
-        )
-        try:
-            creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            subprocess.run(
-                ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_cmd],
-                capture_output=True,
-                timeout=6,
-                creationflags=creationflags,
-            )
-            if dest_png.is_file() and dest_png.stat().st_size > 0:
-                return dest_png
-        except Exception:
-            pass
         return None
 
     def search_steam_appid_by_title(self, title: str) -> Optional[str]:
@@ -274,15 +247,17 @@ class ArtworkManager:
                 if downloaded and downloaded.is_file():
                     return downloaded.read_bytes(), self._guess_mime(downloaded)
 
-        if kind == "icon":
-            exe_icon = self._extract_windows_exe_icon(ov.exe_path or game.exe_path, art_dir / "icon.png")
-            if exe_icon:
-                return exe_icon.read_bytes(), "image/png"
-
         if kind == "logo":
             return b"", "image/png"
 
-        svg = self._generate_placeholder_svg(game, kind)
+        # The game's own .exe icon (local games): the icon itself, and drawn on the generated cover and banner.
+        # Read from the PE resources (full size, no PowerShell).
+        icon_png, icon_px, tint = cached_exe_icon(ov.exe_path or game.exe_path, art_dir)
+        raw_icon = art_dir / "exe-icon.png"
+        if kind == "icon" and raw_icon.is_file():
+            return raw_icon.read_bytes(), "image/png"
+
+        svg = self._generate_placeholder_svg(game, kind, icon_png, icon_px, tint)
         return svg.encode("utf-8"), "image/svg+xml"
 
     @staticmethod
@@ -299,7 +274,12 @@ class ArtworkManager:
         return "application/octet-stream"
 
     @staticmethod
-    def _generate_placeholder_svg(game: GameDef, kind: str) -> str:
+    def _generate_placeholder_svg(
+        game: GameDef, kind: str, icon_png: Optional[bytes] = None, icon_px: int = 0, tint: Optional[str] = None
+    ) -> str:
         """Typographic cover, banner or icon for a game without artwork (see atlauncher_shared.placeholder_art)."""
         type_label = "Standalone" if game.origin == "local" else "Steam"
-        return placeholder_svg(game.name or "Game", kind, "Windows", type_label, font="Inter, Segoe UI, sans-serif")
+        return placeholder_svg(
+            game.name or "Game", kind, "Windows", type_label, font="Inter, Segoe UI, sans-serif",
+            icon_png=icon_png, icon_px=icon_px, tint=tint,
+        )

@@ -7,9 +7,11 @@ from a hash of its name, so a library of local games doesn't look like a row of 
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import re
+from typing import Optional
 
 # Muted tints for the pattern and its glow: they stay quiet next to real cover art
 _TINTS = ("#3B4A63", "#4A3F5E", "#3D5A54", "#5E4B3A", "#4F4F5E", "#5A3F48", "#3F5560")
@@ -76,10 +78,34 @@ def _badge(x: int, y: int, label: str, font: str) -> tuple[str, int]:
     return svg, width
 
 
-def placeholder_svg(name: str, kind: str, runner: str = "", kind_label: str = "", font: str = "Inter, sans-serif") -> str:
-    """SVG artwork for `kind` "cover" (600x900), "hero" (1920x620) or "icon" (128x128)."""
+def _icon_image(icon_png: Optional[bytes], x: int, y: int, size: int, icon_px: int, opacity: float = 1.0) -> str:
+    """The game's own icon, drawn big: smooth when it's detailed enough, crisp pixels when it's small."""
+    if not icon_png:
+        return ""
+    rendering = "pixelated" if 0 < icon_px < 96 else "auto"
+    data = base64.b64encode(icon_png).decode("ascii")
+    return (
+        f'<image x="{x}" y="{y}" width="{size}" height="{size}" opacity="{opacity}" preserveAspectRatio="xMidYMid meet" '
+        f'style="image-rendering:{rendering}" href="data:image/png;base64,{data}"/>'
+    )
+
+
+def placeholder_svg(
+    name: str,
+    kind: str,
+    runner: str = "",
+    kind_label: str = "",
+    font: str = "Inter, sans-serif",
+    icon_png: Optional[bytes] = None,
+    icon_px: int = 0,
+    tint: Optional[str] = None,
+) -> str:
+    """SVG artwork for `kind` "cover" (600x900), "hero" (1920x620) or "icon" (128x128).
+
+    `icon_png` (the game's .exe icon, `icon_px` its size) is drawn on the cover and the banner, and `tint` (a color
+    taken from that icon) replaces the tint picked from the name."""
     seed = _seed(name)
-    tint = _TINTS[seed % len(_TINTS)]
+    tint = tint if tint and re.fullmatch(r"#[0-9A-Fa-f]{6}", tint) else _TINTS[seed % len(_TINTS)]
     font_attr = html.escape(font, quote=True)
 
     if kind == "icon":
@@ -102,6 +128,7 @@ def placeholder_svg(name: str, kind: str, runner: str = "", kind_label: str = ""
   <rect width="1920" height="620" fill="{_BASE}"/>
   <rect width="1920" height="620" fill="url(#hp)"/>
   <rect width="1920" height="620" fill="url(#hg)"/>
+  {_icon_image(icon_png, 1340, 110, 400, icon_px, 0.9)}
 </svg>"""
 
     lines = wrap_title(name)
@@ -123,7 +150,7 @@ def placeholder_svg(name: str, kind: str, runner: str = "", kind_label: str = ""
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900">
   <defs>
     {_pattern(tint, seed, "cp")}
-    <radialGradient id="cg" cx="80%" cy="15%" r="75%">
+    <radialGradient id="cg" cx="{'50%' if icon_png else '80%'}" cy="{'32%' if icon_png else '15%'}" r="75%">
       <stop offset="0%" stop-color="{tint}" stop-opacity="0.6"/>
       <stop offset="100%" stop-color="{_BASE}" stop-opacity="0"/>
     </radialGradient>
@@ -136,6 +163,7 @@ def placeholder_svg(name: str, kind: str, runner: str = "", kind_label: str = ""
   <rect width="600" height="900" fill="url(#cp)"/>
   <rect width="600" height="900" fill="url(#cg)"/>
   <rect width="600" height="900" fill="url(#cs)"/>
+  {_icon_image(icon_png, 160, 150, 280, icon_px)}
   {title}
   {badges}
 </svg>"""
