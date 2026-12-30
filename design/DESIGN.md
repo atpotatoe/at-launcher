@@ -9,11 +9,14 @@ AT Launcher is a desktop-first, dark-mode interface system built for Linux PC ga
 
 ## Colors
 
-Violet on neutral graphite, as in v0.3.0: near-black gray surfaces (`#131313` to `#353534`), violet `#965fd4` for primary actions and the selected item, light violet `#DBB8FF` for focus and highlights, green `#3f6d4e` for the Vanilla button, green `#22C55E` for installed/active status, amber `#F59E0B` for warnings and soft red `#FFB4AB` for errors. Rounded 4–14px corners; Space Grotesk headings, Geist body, Space Mono data.
+Flat graphite, modeled on real launchers (Heroic, Modrinth, Bottles) rather than a generic dashboard: base `#0F1114`, sidebar and panels `#16191E`, cards and hover `#1E2229` / `#252A32`, hairline borders (`rgba(255,255,255,.06)`), text `#F0F2F5`, muted `#8B93A1`. **One accent, blue `#3B82F6`, only for Play, the active nav indicator, switches and progress bars.** Main actions use a light neutral button (`#E6E9ED`). Installed status is a small green dot (`#22C55E`); errors `#F87171`, warnings `#F59E0B`. No gradients, no glows, no uppercase mono labels.
+
+- **Type:** Inter everywhere, `tabular-nums` for playtime, sizes and versions; JetBrains Mono only for logs, code and file paths (`font-code`).
+- **Motion:** `cubic-bezier(0.22,1,0.36,1)`; 120–180 ms for hovers and presses (buttons press to 0.98); views fade and rise 6 px in 200 ms; menus and dialogs pop in from 98%; toasts slide up; all off under `prefers-reduced-motion`.
 
 ```yaml
 colors:
-  accent: "#965fd4"
+  accent: "#3B82F6"
   vanilla: "#222936"
   on-vanilla: "#FFFFFF"
   success: "#22C55E"
@@ -25,7 +28,7 @@ colors:
   light:
     primary: "#763FB3"
     on-primary: "#FFFFFF"
-    primary-container: "#965fd4"
+    primary-container: "#3B82F6"
     on-primary-container: "#0E0D0E"
     secondary: "#6B5583"
     on-secondary: "#FFFFFF"
@@ -38,21 +41,21 @@ colors:
     error-container: "#FFDAD6"
     on-error-container: "#93000A"
     background: "#FCF9F8"
-    on-background: "#1C1B1B"
+    on-background: "#16191E"
     surface: "#FCF9F8"
     surface-container-lowest: "#FFFFFF"
     surface-container-low: "#F6F3F2"
     surface-container: "#F0EDEC"
     surface-container-high: "#EBE7E7"
-    surface-container-highest: "#E5E2E1"
-    on-surface: "#1C1B1B"
+    surface-container-highest: "#F0F2F5"
+    on-surface: "#16191E"
     on-surface-variant: "#4B4452"
     outline: "#7D7483"
     outline-variant: "#CEC3D4"
   dark:
-    primary: "#DBB8FF"
+    primary: "#DCE1E8"
     on-primary: "#470083"
-    primary-container: "#965fd4"
+    primary-container: "#3B82F6"
     on-primary-container: "#0D0D0D"
     secondary: "#D7BCF1"
     on-secondary: "#3B2752"
@@ -60,86 +63,86 @@ colors:
     on-secondary-container: "#C8AEE2"
     tertiary: "#E6C453"
     on-tertiary: "#3C2F00"
-    error: "#FFB4AB"
+    error: "#F87171"
     on-error: "#690005"
     error-container: "#93000A"
     on-error-container: "#FFDAD6"
-    background: "#131313"
-    on-background: "#E5E2E1"
-    surface: "#131313"
-    surface-container-lowest: "#0E0E0E"
-    surface-container-low: "#1C1B1B"
-    surface-container: "#201F1F"
-    surface-container-high: "#2A2A2A"
-    surface-container-highest: "#353534"
-    on-surface: "#E5E2E1"
-    on-surface-variant: "#ADABAA"
-    outline: "#929090"
-    outline-variant: "#353534"
+    background: "#0F1114"
+    on-background: "#F0F2F5"
+    surface: "#0F1114"
+    surface-container-lowest: "#0B0D10"
+    surface-container-low: "#16191E"
+    surface-container: "#1E2229"
+    surface-container-high: "#252A32"
+    surface-container-highest: "#24282E"
+    on-surface: "#F0F2F5"
+    on-surface-variant: "#8B93A1"
+    outline: "#3A414D"
+    outline-variant: "#24282E"
 ```
 
 ## Typography
 
-A technical geometric pairing balances launcher polish with Linux utility clarity. **Space Grotesk** gives section titles, game titles, and navigation tabs crisp geometric authority. **Geist** handles body copy, filter controls, and metadata with high legibility at small sizes. **Space Mono** is used for Steam App IDs, version numbers, Wayland/Proton environment strings, and Thunderstore slugs.
+A technical geometric pairing balances launcher polish with Linux utility clarity. **Inter** gives section titles, game titles, and navigation tabs crisp geometric authority. **Inter** handles body copy, filter controls, and metadata with high legibility at small sizes. **Inter** is used for Steam App IDs, version numbers, Wayland/Proton environment strings, and Thunderstore slugs.
 
 ```yaml
 typography:
   display-lg:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
     fontSize: 36px
     fontWeight: 700
     lineHeight: 42px
     letterSpacing: -0.5px
   display-lg-mobile:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
     fontSize: 28px
     fontWeight: 700
     lineHeight: 34px
     letterSpacing: -0.25px
   headline-lg:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
     fontSize: 24px
     fontWeight: 700
     lineHeight: 30px
     letterSpacing: -0.25px
   headline-md:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
     fontSize: 18px
     fontWeight: 600
     lineHeight: 24px
     letterSpacing: 0px
   title-md:
-    fontFamily: "Space Grotesk"
+    fontFamily: "Inter"
     fontSize: 15px
     fontWeight: 600
     lineHeight: 20px
     letterSpacing: 0px
   body-lg:
-    fontFamily: "Geist"
+    fontFamily: "Inter"
     fontSize: 15px
     fontWeight: 400
     lineHeight: 22px
     letterSpacing: 0px
   body-md:
-    fontFamily: "Geist"
+    fontFamily: "Inter"
     fontSize: 13px
     fontWeight: 400
     lineHeight: 18px
     letterSpacing: 0px
   label-lg:
-    fontFamily: "Geist"
+    fontFamily: "Inter"
     fontSize: 13px
     fontWeight: 600
     lineHeight: 18px
     letterSpacing: 0.1px
   label-sm:
-    fontFamily: "Geist"
+    fontFamily: "Inter"
     fontSize: 11px
     fontWeight: 500
     lineHeight: 14px
     letterSpacing: 0.2px
   mono-sm:
-    fontFamily: "Space Mono"
+    fontFamily: "Inter"
     fontSize: 11px
     fontWeight: 400
     lineHeight: 16px
@@ -163,7 +166,7 @@ spacing:
 
 ## Elevation & Depth
 
-Tonal layering replaces heavy drop shadows. The app shell sits on `surface` (`#131313`), the sidebar and elevated toolbars sit on `surface-container-low` (`#1C1B1B`), and interactive cards/inputs sit on `surface-container` (`#201F1F`) with subtle `1px` `outline-variant` borders only where separation is needed (e.g., search pills or status banners). Hovering a game cover card subtly brightens the surface and lifts the cover image slightly (`scale-[1.02]`) with a clean focus/hover ring.
+Tonal layering replaces heavy drop shadows. The app shell sits on `surface` (`#0F1114`), the sidebar and elevated toolbars sit on `surface-container-low` (`#16191E`), and interactive cards/inputs sit on `surface-container` (`#1E2229`) with subtle `1px` `outline-variant` borders only where separation is needed (e.g., search pills or status banners). Hovering a game cover card subtly brightens the surface and lifts the cover image slightly (`scale-[1.02]`) with a clean focus/hover ring.
 
 ## Shapes
 

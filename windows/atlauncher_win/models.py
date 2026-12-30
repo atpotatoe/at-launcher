@@ -38,7 +38,7 @@ class GameDef:
     mod_loader: str = "bepinex"  # "bepinex", "bepinex_il2cpp"
     bepinex_pack_name: str = "BepInEx-BepInExPack"
     package_url: str = ""
-    accent_color: str = "#965fd4"
+    accent_color: str = "#3B82F6"
     origin: str = "steam"  # "steam" or "local" (Standalone / Portable / Custom executable)
     is_custom: bool = False
     is_local_only: bool = False

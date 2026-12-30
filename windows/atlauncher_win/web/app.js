@@ -546,10 +546,10 @@
       const statusBadge = g.is_installed
         ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-outline-variant text-dark-on-surface shadow-sm">
              <span class="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
-             <span class="font-mono text-[10.5px] uppercase tracking-wider">${g.is_local_only ? 'Local' : escapeHtml(t('Instalado'))}</span>
+             <span class="font-mono text-[10.5px] font-medium">${g.is_local_only ? 'Local' : escapeHtml(t('Instalado'))}</span>
            </span>`
         : `<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm text-dark-on-surface-variant border border-dark-outline-variant">
-             <span class="font-mono text-[10.5px] uppercase tracking-wider">${escapeHtml(t('Catálogo'))}</span>
+             <span class="font-mono text-[10.5px] font-medium">${escapeHtml(t('Catálogo'))}</span>
            </span>`;
 
       const modsBadge = (g.mods_count || 0) > 0
@@ -563,7 +563,7 @@
       return `
         <article data-slug="${escapeHtml(g.slug)}" tabindex="0"
           class="game-card group flex flex-col gap-2 rounded-md cursor-pointer">
-          <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-dark-surface-container border ${isSelected ? 'border-accent ring-1 ring-accent/50' : 'border-dark-outline-variant group-hover:border-dark-outline'} shadow-tactile transition-all duration-state-change">
+          <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-dark-surface-container border ${isSelected ? 'border-accent ring-1 ring-accent/50' : 'border-dark-outline-variant group-hover:border-dark-outline'}  transition-all duration-state-change">
             <img src="${escapeHtml(g.cover_url)}" alt="Portada de ${escapeHtml(g.name)}" loading="lazy"
               class="w-full h-full object-cover transition-transform duration-state-change ease-state-change group-hover:scale-[1.02]">
             <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-dark-surface-container-lowest/95 via-dark-surface-container-lowest/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-state-change"></div>
@@ -583,7 +583,7 @@
             <!-- Hover Quick Actions -->
             <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
               <button type="button" data-play-slug="${escapeHtml(g.slug)}"
-                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm shadow-md hover:brightness-105 cursor-pointer">
+                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-md bg-accent text-white font-label text-label-sm font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change cursor-pointer">
                 <span class="material-symbols-outlined !text-[15px] icon-filled" aria-hidden="true">play_arrow</span>
                 <span>${escapeHtml(g.mods_count > 0 ? t('Con Mods') : t('Jugar'))}</span>
               </button>
@@ -2216,7 +2216,7 @@
         : issues.map((iss) => `
             <div class="rounded bg-dark-surface-container border ${iss.severity === 'error' ? 'border-dark-error/50' : 'border-warning/40'} p-3 flex flex-col gap-1">
               <div class="flex items-center gap-2">
-                <span class="font-mono text-[10.5px] uppercase font-bold ${iss.severity === 'error' ? 'text-dark-error' : 'text-warning'}">${escapeHtml(iss.severity)} • ${escapeHtml(iss.code)}</span>
+                <span class="font-label text-[11.5px] font-semibold ${iss.severity === 'error' ? 'text-dark-error' : 'text-warning'}">${escapeHtml(iss.severity)} • ${escapeHtml(iss.code)}</span>
               </div>
               <p class="font-body text-body-md text-dark-on-surface">${escapeHtml(iss.message)}</p>
               ${iss.suggested_fix ? `<p class="font-mono text-mono-sm text-dark-primary">→ ${escapeHtml(iss.suggested_fix)}</p>` : ''}

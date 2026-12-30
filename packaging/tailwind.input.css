@@ -2,82 +2,134 @@
 @tailwind components;
 @tailwind utilities;
 
+/* AT Launcher: flat graphite surfaces, one blue accent (Play, active indicator, switches, progress),
+   Inter everywhere and JetBrains Mono only for logs and paths. Motion: quick decelerating curves. */
+
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-strong: rgba(255, 255, 255, 0.18);
+}
+
 @layer base {
   html {
     color-scheme: dark;
   }
 
   body {
-    background-color: #131313;
-    color: #E5E2E1;
+    background-color: #0F1114;
+    color: #F0F2F5;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11" 1, "ss01" 1;
   }
 
-  /* Consistent keyboard focus ring across all operable desktop controls */
+  /* Monospace only where it carries meaning: logs, code, file paths */
+  pre, code, kbd, samp {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  /* Numbers line up: playtime, sizes, versions, counters */
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
   button:focus-visible,
   a:focus-visible,
   select:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #DBB8FF;
+    outline: 2px solid #3B82F6;
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Tactile hardware-grade surfaces & inputs */
+  /* One flat surface with a hairline border; no shadows, no nested frames */
   .at-panel {
-    @apply rounded-md bg-dark-surface-container-low border border-dark-outline-variant shadow-tactile;
+    @apply rounded-lg bg-dark-surface-container-low border border-dark-outline-variant;
   }
 
   .at-card {
-    @apply rounded-md bg-dark-surface-container border border-dark-outline-variant shadow-tactile;
+    @apply rounded-lg bg-dark-surface-container border border-dark-outline-variant;
   }
 
   .at-input {
-    @apply h-9 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant/75 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change;
+    @apply h-9 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant/80 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change ease-state-change;
   }
 
   .at-input-mono {
-    @apply h-9 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant/75 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change;
+    @apply h-9 rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-code text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant/80 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change ease-state-change;
   }
 
   .at-select {
-    @apply h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant pl-3 pr-8 font-label text-label-lg text-dark-on-surface focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change cursor-pointer;
+    @apply h-9 rounded-md bg-dark-surface-container-high border border-dark-outline-variant pl-3 pr-8 font-label text-label-lg text-dark-on-surface focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change ease-state-change cursor-pointer;
   }
 
+  /* Buttons press in slightly; the light one is for main actions, blue is reserved for Play */
   .at-btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded bg-dark-primary-container text-white font-label text-label-lg shadow-tactile hover:brightness-110 active:brightness-95 disabled:opacity-45 disabled:pointer-events-none transition-all duration-state-change cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:bg-white active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition duration-state-change ease-state-change cursor-pointer;
+  }
+
+  .at-btn-play {
+    @apply inline-flex items-center justify-center gap-2 h-10 px-5 rounded-md bg-accent text-white font-label text-[14.5px] font-semibold hover:bg-[#2F74E8] active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition duration-state-change ease-state-change cursor-pointer;
   }
 
   .at-btn-secondary {
-    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg shadow-tactile hover:bg-dark-surface-container-highest hover:border-dark-outline active:bg-dark-surface-container disabled:opacity-45 disabled:pointer-events-none transition-colors duration-state-change cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg hover:bg-dark-surface-container-highest hover:border-dark-outline active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition duration-state-change ease-state-change cursor-pointer;
   }
 
   .at-btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded text-dark-on-surface-variant font-label text-label-lg hover:bg-dark-surface-container-high hover:text-dark-on-surface disabled:opacity-45 disabled:pointer-events-none transition-colors duration-state-change cursor-pointer;
+    @apply inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-md text-dark-on-surface-variant font-label text-label-lg hover:bg-dark-surface-container-high hover:text-dark-on-surface active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none transition duration-state-change ease-state-change cursor-pointer;
   }
 
+  /* Section titles: quiet sentence case, no mono capitals */
   .at-section-eyebrow {
-    @apply font-mono text-[10.5px] uppercase tracking-[0.1em] text-dark-on-surface-variant font-bold select-none;
+    @apply font-label text-[12.5px] font-medium text-dark-on-surface-variant select-none;
   }
 
   .at-code-well {
-    @apply rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 py-2 font-mono text-mono-sm text-dark-on-surface overflow-x-auto;
+    @apply rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant px-3 py-2 font-code text-mono-sm text-dark-on-surface overflow-x-auto;
   }
 
   .at-badge {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border font-mono text-[11px] leading-4 tabular-nums;
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-label text-[11.5px] font-medium leading-4 tabular-nums;
+  }
+
+  .at-progress {
+    @apply h-1.5 w-full rounded-full bg-dark-surface-container-high overflow-hidden;
+  }
+  .at-progress > span {
+    @apply block h-full rounded-full bg-accent;
+    transition: width 240ms var(--ease-out);
   }
 }
 
-/* Subtle architectural blueprint grid for headers & diagnostic panels */
-.tech-grid-surface {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
-  background-size: 24px 24px;
+/* View changes: a short fade and rise each time a view is shown */
+@keyframes at-view-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.at-view:not([hidden]) {
+  animation: at-view-in 200ms var(--ease-out) both;
+}
+
+/* Popovers, menus and dialogs scale in from 98% */
+@keyframes at-pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.at-pop:not([hidden]) {
+  animation: at-pop-in 160ms var(--ease-out) both;
+}
+
+/* Toasts slide in from the bottom */
+@keyframes at-toast-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.at-toast:not([hidden]) {
+  animation: at-toast-in 200ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
