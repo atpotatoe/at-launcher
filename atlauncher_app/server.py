@@ -8,6 +8,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -25,7 +26,10 @@ from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepin
 from .core.diagnostics import diagnose_all_games, diagnose_game
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
-from atlauncher_shared.game_import import games_dir_for
+from atlauncher_shared.drop_detect import clean_game_name
+from atlauncher_shared.drop_files import UploadStore, handle_upload, inspect_dropped, resolve_dropped_file
+from atlauncher_shared.sources.base import SourceUserError
+from atlauncher_shared.game_import import extract_game, games_dir_for, managed_folder_to_delete
 from atlauncher_shared.theme import normalize_accent, normalize_tone, tone_table
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
@@ -160,6 +164,9 @@ class BackendContext:
         self._disk_size_cache: dict[str, tuple[float, int]] = {}
         self._art_version: dict[str, int] = {}
         self._progress_lock = threading.Lock()
+        # Files dropped on the window and streamed here (POST /api/upload); leftovers from a crash are cleared
+        self.uploads = UploadStore(self.storage.cache_dir / "uploads")
+        self.uploads.clear()
         self._progress_active = False
         self._progress_text = ""
 
@@ -380,6 +387,10 @@ class BackendContext:
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
             "card_subtitle": card_subtitle,
+            # Unzipped by AT Launcher from a dropped archive: removing it can delete its folder too
+            "managed_install": any(
+                c.get("slug") == game.slug and c.get("managed_install") for c in self.storage.settings.custom_games
+            ),
             "install_dir": install_dir or "",
             "exe_path": str(exe_file) if exe_file else (ov.exe_path or game.exe_path or ""),
             "compatdata_dir": game.detected_compatdata_dir or "",
@@ -1089,6 +1100,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         path = unquote(parsed.path)
 
         try:
+            if path == "/api/upload":  # The body is the dropped file itself, streamed to disk (never JSON)
+                status, payload = handle_upload(self.headers, self.rfile, self.ctx.uploads)
+                self._send_json(payload, status)
+                return
             body = self._read_json_body()
             path = thunderstore_route_alias(path, str(body.get("source") or ""))
             nexus_res = handle_nexus_post(self.ctx.nexus, path, body)
@@ -1154,6 +1169,60 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             info["name"] = comm["name"]
                 self._send_json(info)
                 return
+
+            if path == "/api/drop/inspect":
+                try:
+                    info = inspect_dropped(resolve_dropped_file(body, self.ctx.uploads))
+                except SourceUserError as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                    return
+                self._send_json({"ok": True, **info})
+                return
+
+            if path == "/api/drop/discard":
+                self.ctx.uploads.discard(str(body.get("upload_id") or ""))
+                self._send_json({"ok": True})
+                return
+
+            if path == "/api/games/import-archive":
+                try:
+                    src = resolve_dropped_file(body, self.ctx.uploads)
+                except SourceUserError as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                    return
+                name = str(body.get("name") or "").strip() or clean_game_name(src.name)
+                last_pct = [-1]
+
+                def _unzip_progress(done: int, total: int) -> None:
+                    pct = int(done * 100 / total) if total else 0
+                    if pct != last_pct[0]:
+                        last_pct[0] = pct
+                        self.ctx.set_progress(True, f"Descomprimiendo {name}… {pct}%")
+
+                self.ctx.set_progress(True, f"Descomprimiendo {name}…")
+                try:
+                    dest = extract_game(
+                        src, games_dir_for(self.ctx.storage.settings.games_dir), name,
+                        self.ctx.storage.cache_dir / "archives", _unzip_progress,
+                    )
+                except SourceUserError as exc:
+                    self._send_json({"error": str(exc)}, 400)
+                    return
+                finally:
+                    self.ctx.set_progress(False, "")
+                    self.ctx.uploads.discard(str(body.get("upload_id") or ""))
+                exe = find_game_executable(dest)
+                # Continue as the add-game route below, as if the user had picked the unzipped game
+                body = {
+                    "mode": "local",
+                    "name": name,
+                    "exe_path": str(exe) if exe else str(dest),
+                    "install_dir": str(dest),
+                    "mod_loader": str(body.get("mod_loader") or ""),
+                    "runner": "auto",
+                    "managed_install": True,
+                }
+                path = "/api/games/add"
 
             if path == "/api/games/add":
                 with self.ctx.lock:
@@ -1259,6 +1328,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         if chosen_loader:
                             entry["mod_loader"] = chosen_loader
                             entry["mod_loader_custom"] = True
+                        if body.get("managed_install"):
+                            entry["managed_install"] = True
                         self.ctx.storage.settings.custom_games = [
                             c for c in self.ctx.storage.settings.custom_games if c.get("slug") != final_slug
                         ] + [entry]
@@ -1472,6 +1543,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
             if path == "/api/games/remove":
                 with self.ctx.lock:
                     slug = str(body.get("slug") or "").strip().lower()
+                    entry = next((c for c in self.ctx.storage.settings.custom_games if c.get("slug") == slug), None)
+                    doomed = (
+                        managed_folder_to_delete(entry, games_dir_for(self.ctx.storage.settings.games_dir))
+                        if entry and body.get("delete_files") else None
+                    )
                     self.ctx.storage.settings.custom_games = [
                         c for c in self.ctx.storage.settings.custom_games if c.get("slug") != slug
                     ]
@@ -1483,7 +1559,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         if g and not g.is_custom:
                             self.ctx.storage.settings.hidden_games.append(slug)
                     self.ctx.storage.save_settings()
-                    self._send_json({"ok": True, "state": self.ctx.build_full_state()})
+                    if doomed:
+                        shutil.rmtree(doomed, ignore_errors=True)
+                    self._send_json({"ok": True, "deleted_files": bool(doomed), "state": self.ctx.build_full_state()})
                     return
 
             if path == "/api/games/favorite":
@@ -1544,6 +1622,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 file_path = str(body.get("file_path") or "").strip()
                 file_name = str(body.get("file_name") or "").strip()
                 file_b64 = str(body.get("file_base64") or "").strip()
+                if body.get("upload_id") or body.get("path"):  # Dropped on the window
+                    try:
+                        file_path = str(resolve_dropped_file(body, self.ctx.uploads))
+                    except SourceUserError as exc:
+                        self._send_json({"error": str(exc)}, 400)
+                        return
 
                 if file_b64 and file_name:
                     suffix = Path(file_name).suffix.lower()
@@ -1552,7 +1636,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         tmp_file.write_bytes(base64.b64decode(file_b64))
                         installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, tmp_file, loader_id=game.mod_loader)
                 elif file_path:
-                    installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, file_path, loader_id=game.mod_loader)
+                    try:
+                        installed, _ = self.ctx.installer.install_local_mod(game.slug, prof, file_path, loader_id=game.mod_loader)
+                    finally:
+                        self.ctx.uploads.discard(str(body.get("upload_id") or ""))
                 else:
                     self._send_json({"error": "No se proporcionó ningún archivo .zip, .7z, .rar o .dll."}, 400)
                     return

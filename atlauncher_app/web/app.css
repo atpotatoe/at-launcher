@@ -1337,6 +1337,10 @@ button:focus-visible,
   z-index: 50;
 }
 
+.z-\[60\] {
+  z-index: 60;
+}
+
 .z-\[70\] {
   z-index: 70;
 }
@@ -2631,6 +2635,10 @@ button:focus-visible,
 
 .text-\[15px\] {
   font-size: 15px;
+}
+
+.text-\[18px\] {
+  font-size: 18px;
 }
 
 .text-body-lg {

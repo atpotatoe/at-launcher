@@ -11,6 +11,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,10 @@ from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepin
 from .core.doorstop_win import install_windows_integration, is_doorstop_deployed
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
-from atlauncher_shared.game_import import games_dir_for
+from atlauncher_shared.drop_detect import clean_game_name
+from atlauncher_shared.drop_files import UploadStore, handle_upload, inspect_dropped, resolve_dropped_file
+from atlauncher_shared.sources.base import SourceUserError
+from atlauncher_shared.game_import import extract_game, games_dir_for, managed_folder_to_delete
 from atlauncher_shared.theme import normalize_accent, normalize_tone, tone_table
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
@@ -201,6 +205,9 @@ class BackendContext:
         self._disk_size_cache: dict[str, tuple[float, int]] = {}
         self._art_version: dict[str, int] = {}
         self._progress_lock = threading.Lock()
+        # Files dropped on the window and streamed here (POST /api/upload); leftovers from a crash are cleared
+        self.uploads = UploadStore(self.storage.cache_dir / "uploads")
+        self.uploads.clear()
         self._progress_active = False
         self._progress_text = ""
         self.games: list[GameDef] = []
@@ -377,6 +384,10 @@ class BackendContext:
             "mod_loader_choices": loader_choices(get_loader(game.mod_loader).id, _builtin_loader(game.slug)),
             "online_sources": describe_sources(self.online.available_sources(game)),
             "nexus_domain": game.nexus_domain,
+            # Unzipped by AT Launcher from a dropped archive: removing it can delete its folder too
+            "managed_install": any(
+                c.get("slug") == game.slug and c.get("managed_install") for c in self.storage.settings.custom_games
+            ),
             "card_subtitle": " • ".join(parts),
             "install_dir": install_dir or "",
             "exe_path": str(exe_file) if exe_file else (ov.exe_path or game.exe_path or ""),
@@ -828,6 +839,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
         path = unquote(urlparse(self.path).path)
         ctx = self.ctx
         try:
+            if path == "/api/upload":  # The body is the dropped file itself, streamed to disk (never JSON)
+                status, payload = handle_upload(self.headers, self.rfile, ctx.uploads)
+                return self._json(payload, status)
             body = self._body()
             s = lambda k, d="": str(body.get(k) or d).strip()  # noqa: E731
             path = thunderstore_route_alias(path, s("source"))
@@ -864,6 +878,47 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             info["name"] = comm["name"]
                 info.update({"is_windows": True, "runner": "native"})
                 return self._json(info)
+
+            if path == "/api/drop/inspect":
+                try:
+                    info = inspect_dropped(resolve_dropped_file(body, ctx.uploads))
+                except SourceUserError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                return self._json({"ok": True, **info})
+
+            if path == "/api/drop/discard":
+                ctx.uploads.discard(s("upload_id"))
+                return self._json({"ok": True})
+
+            if path == "/api/games/import-archive":
+                try:
+                    src = resolve_dropped_file(body, ctx.uploads)
+                except SourceUserError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                name = s("name") or clean_game_name(src.name)
+                last_pct = [-1]
+
+                def _unzip_progress(done: int, total: int) -> None:
+                    pct = int(done * 100 / total) if total else 0
+                    if pct != last_pct[0]:
+                        last_pct[0] = pct
+                        ctx.set_progress(True, f"Descomprimiendo {name}… {pct}%")
+
+                ctx.set_progress(True, f"Descomprimiendo {name}…")
+                try:
+                    dest = extract_game(src, games_dir_for(ctx.storage.settings.games_dir), name,
+                                        ctx.storage.cache_dir / "archives", _unzip_progress)
+                except SourceUserError as exc:
+                    return self._json({"error": str(exc)}, 400)
+                finally:
+                    ctx.set_progress(False, "")
+                    ctx.uploads.discard(s("upload_id"))
+                exe = find_game_executable(dest)
+                with ctx.lock:
+                    return self._add_game({
+                        "mode": "local", "name": name, "exe_path": str(exe) if exe else str(dest),
+                        "install_dir": str(dest), "mod_loader": s("mod_loader"), "managed_install": True,
+                    })
 
             if path == "/api/games/add":
                 with ctx.lock:
@@ -968,13 +1023,20 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 with ctx.lock:
                     slug = s("slug").lower()
                     g = ctx.get_game(slug)
+                    entry = next((c for c in ctx.storage.settings.custom_games if c.get("slug") == slug), None)
+                    doomed = (
+                        managed_folder_to_delete(entry, games_dir_for(ctx.storage.settings.games_dir))
+                        if entry and body.get("delete_files") else None
+                    )
                     ctx.storage.settings.custom_games = [c for c in ctx.storage.settings.custom_games if c.get("slug") != slug]
                     if slug in ctx.storage.settings.added_catalog_slugs:
                         ctx.storage.settings.added_catalog_slugs.remove(slug)
                     if g and not g.is_custom and slug not in ctx.storage.settings.hidden_games:
                         ctx.storage.settings.hidden_games.append(slug)
                     ctx.storage.save_settings()
-                    return self._json({"ok": True, "state": ctx.build_full_state()})
+                    if doomed:
+                        shutil.rmtree(doomed, ignore_errors=True)
+                    return self._json({"ok": True, "deleted_files": bool(doomed), "state": ctx.build_full_state()})
 
             if path == "/api/games/favorite":
                 with ctx.lock:
@@ -1018,7 +1080,16 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 if not game:
                     return
                 prof = ctx.storage.get_active_profile(game.slug)
-                if s("file_base64") and s("file_name"):
+                if body.get("upload_id") or body.get("path"):  # Dropped on the window
+                    try:
+                        dropped = resolve_dropped_file(body, ctx.uploads)
+                    except SourceUserError as exc:
+                        return self._json({"error": str(exc)}, 400)
+                    try:
+                        installed, _ = ctx.installer.install_local_mod(game.slug, prof, dropped, loader_id=game.mod_loader)
+                    finally:
+                        ctx.uploads.discard(s("upload_id"))
+                elif s("file_base64") and s("file_name"):
                     with tempfile.TemporaryDirectory() as tmpd:
                         tmp_file = Path(tmpd) / Path(s("file_name")).name
                         tmp_file.write_bytes(base64.b64decode(s("file_base64")))
@@ -1391,6 +1462,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
             if chosen_loader:
                 entry["mod_loader"] = chosen_loader
                 entry["mod_loader_custom"] = True
+            if body.get("managed_install"):
+                entry["managed_install"] = True
             ctx.storage.settings.custom_games = [c for c in ctx.storage.settings.custom_games if c.get("slug") != final_slug] + [entry]
 
         if final_slug in ctx.storage.settings.hidden_games:

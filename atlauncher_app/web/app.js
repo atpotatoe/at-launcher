@@ -327,6 +327,15 @@
     });
   }
 
+  function syncGamesDir() {
+    const el = $('settings-games-dir');
+    const dir = state.settings?.games_dir || '';
+    if (el && el.textContent !== dir) {
+      el.textContent = dir;
+      el.title = dir;
+    }
+  }
+
   function syncThemePicker() {
     buildThemePicker();
     const s = state.settings || {};
@@ -354,6 +363,7 @@
     pendingTheme = { ...pendingTheme, ...partial };
     applyTheme();
     syncThemePicker();
+    syncGamesDir();
     if (themeSaveTimer) clearTimeout(themeSaveTimer);
     themeSaveTimer = setTimeout(async () => {
       const body = pendingTheme;
@@ -390,6 +400,7 @@
 
     applyTheme();
     syncThemePicker();
+    syncGamesDir();
     renderShellAndRail();
     renderBiblioteca();
     if (state.activeView === 'proton') renderProtonView();
@@ -2925,16 +2936,7 @@
     return m ? m[0] : '';
   }
 
-  function readFileBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-      reader.onerror = () => reject(reader.error || new Error(t('No se pudo leer el archivo')));
-      reader.readAsDataURL(file);
-    });
-  }
-
-  // Installs a .zip / .7z / .rar / .dll into the selected game's active profile
+  // Installs a .zip / .7z / .rar / .dll picked with the file chooser into the selected game's active profile
   async function importLocalModFile(file) {
     const g = getSelectedGame();
     if (!g) {
@@ -2942,21 +2944,226 @@
       return;
     }
     try {
-      const b64 = await readFileBase64(file);
-      const res = await withProgress(t('Importando {name}...', { name: file.name }), () =>
-        apiPost('/api/mods/install-local', { game: g.slug, file_name: file.name, file_base64: b64 })
-      );
-      localImportToast(g, res);
-      if (state.activeView === 'mods') await loadInstalledMods();
-      const st = await apiGet('/api/state');
-      ingestState(st, true);
+      const src = await uploadFile(file);
+      await installModFrom(src, file.name, g);
     } catch (err) {
       showToast(err.message, true);
     }
   }
 
-  // Files dropped anywhere on the window: mods go to the selected game, game executables open "Add game".
-  // The browser gives the file's contents but not its path, so a dropped game still needs its path confirmed.
+  // ---- Dropped files: the real path when the page can see it, a streamed upload otherwise ----
+
+  // WebKitGTK (the Linux app) lists files dropped from a file manager as file:// URIs; WebView2 and browsers don't
+  function droppedPaths(dt) {
+    const out = {};
+    try {
+      (dt.getData('text/uri-list') || '').split(/\r?\n/).forEach((line) => {
+        const u = line.trim();
+        if (!u.startsWith('file://')) return;
+        const p = decodeURIComponent(new URL(u).pathname);
+        out[p.split('/').pop()] = p;
+      });
+    } catch {
+      /* No paths: the files are uploaded instead */
+    }
+    return out;
+  }
+
+  // Streams the file to the server (no base64, nothing held in memory) with real upload progress
+  function uploadFile(file) {
+    const token = document.querySelector('meta[name="at-api-token"]')?.getAttribute('content') || '';
+    const bar = $('update-progress-bar');
+    const txt = $('update-progress-text');
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/upload');
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+      xhr.setRequestHeader('X-AT-Token', token);
+      xhr.setRequestHeader('X-AT-File-Name', encodeURIComponent(file.name));
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        if (txt) txt.textContent = t('Subiendo {name}… {pct}%', { name: file.name, pct: Math.round((e.loaded * 100) / e.total) });
+        bar?.removeAttribute('hidden');
+      };
+      const fail = (msg) => {
+        bar?.setAttribute('hidden', '');
+        reject(new Error(msg || t('No se pudo subir {name}', { name: file.name })));
+      };
+      xhr.onload = () => {
+        bar?.setAttribute('hidden', '');
+        let data = {};
+        try {
+          data = JSON.parse(xhr.responseText || '{}');
+        } catch {
+          /* Not JSON: reported below */
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && data.upload_id) resolve({ upload_id: data.upload_id });
+        else fail(data.error);
+      };
+      xhr.onerror = () => fail();
+      xhr.send(file);
+    });
+  }
+
+  function discardStaged(src) {
+    if (src && src.upload_id) apiPost('/api/drop/discard', { upload_id: src.upload_id }).catch(() => {});
+  }
+
+  async function installModFrom(src, fileName, g) {
+    const res = await withProgress(t('Importando {name}...', { name: fileName }), () =>
+      apiPost('/api/mods/install-local', { game: g.slug, ...src })
+    );
+    localImportToast(g, res);
+    if (state.activeView === 'mods') await loadInstalledMods();
+    ingestState(await apiGet('/api/state'), true);
+  }
+
+  // A small dialog with a message and buttons; resolves with the chosen id, or null when cancelled
+  function askChoice({ title, message, choices }) {
+    return new Promise((resolve) => {
+      const modal = $('choice-modal');
+      if (!modal) {
+        resolve(null);
+        return;
+      }
+      $('choice-modal-title').textContent = title;
+      $('choice-modal-text').textContent = message;
+      const actions = $('choice-modal-actions');
+      actions.innerHTML =
+        `<button type="button" class="at-btn-ghost" data-choice="">${escapeHtml(t('Cancelar'))}</button>` +
+        choices
+          .map(
+            (c) =>
+              `<button type="button" class="${c.primary ? 'at-btn-primary' : 'at-btn-secondary'}" data-choice="${escapeHtml(c.id)}">${escapeHtml(c.label)}</button>`
+          )
+          .join('');
+      const done = (value) => {
+        modal.setAttribute('hidden', '');
+        modal.removeEventListener('click', onClick);
+        document.removeEventListener('keydown', onKey, true);
+        resolve(value);
+      };
+      const onClick = (e) => {
+        const btn = e.target.closest('[data-choice]');
+        if (btn) done(btn.dataset.choice || null);
+        else if (e.target === modal) done(null);
+      };
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          done(null);
+        }
+      };
+      modal.addEventListener('click', onClick);
+      document.addEventListener('keydown', onKey, true);
+      modal.removeAttribute('hidden');
+      actions.querySelector('.at-btn-primary')?.focus();
+    });
+  }
+
+  function cleanDroppedName(fileName) {
+    return fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+  }
+
+  // One dropped file: a game executable opens Add game; archives are inspected and become a mod, a loader or a game
+  async function handleDroppedFile(file, paths) {
+    const name = file.name;
+    const ext = fileExt(name);
+    const g = getSelectedGame();
+
+    if (GAME_FILE_EXTS.includes(ext)) {
+      // Never uploaded: a game must stay where it is, so Add game needs its real path
+      openAddGameModal('local');
+      const nameInput = $('add-game-name-input');
+      if (nameInput) nameInput.value = cleanDroppedName(name);
+      if (paths[name]) {
+        const pathInput = $('add-local-path-input');
+        pathInput.value = paths[name];
+        pathInput.dispatchEvent(new Event('change'));
+      } else {
+        showToast(t('Elige el ejecutable de {name} con "Elegir binario" para confirmar su ruta.', { name }));
+      }
+      return;
+    }
+    if (!MOD_FILE_EXTS.includes(ext)) {
+      showToast(t('No se puede instalar {name}: usa .zip, .7z, .rar o .dll para mods, o un ejecutable para añadir un juego.', { name }), true);
+      return;
+    }
+
+    let src = null;
+    let handedOver = false;  // Once a request uses the upload, the server removes it
+    try {
+      src = paths[name] ? { path: paths[name] } : await uploadFile(file);
+      const info =
+        ext === '.dll'
+          ? { kind: 'mod' }
+          : await withProgress(t('Analizando {name}...', { name }), () => apiPost('/api/drop/inspect', src));
+
+      if (info.kind === 'game') {
+        const label = info.engine ? `${info.game_name} (${info.engine})` : info.game_name;
+        const choice = await askChoice({
+          title: t('Juego detectado'),
+          message: t('{file} contiene un juego: {game}. Se descomprime en tu carpeta de juegos y se añade a la biblioteca.', { file: name, game: label }),
+          choices: [
+            ...(g ? [{ id: 'mod', label: t('Instalar como mod en {game}', { game: g.name }) }] : []),
+            { id: 'game', label: t('Añadir a la biblioteca'), primary: true },
+          ],
+        });
+        if (choice === 'game') {
+          handedOver = true;
+          const res = await withProgress(t('Descomprimiendo {name}...', { name }), () =>
+            apiPost('/api/games/import-archive', { ...src, name: info.game_name, mod_loader: info.mod_loader || '' })
+          );
+          ingestState(res.state, false);
+          if (res.added_slug) selectGame(res.added_slug);
+          setActiveView('biblioteca');
+          setLibraryViewMode('details');
+          showToast(t('{name} añadido a la biblioteca', { name: info.game_name }));
+        } else if (choice === 'mod' && g) {
+          handedOver = true;
+          await installModFrom(src, name, g);
+        } else {
+          discardStaged(src);
+        }
+        return;
+      }
+
+      if (!g) {
+        discardStaged(src);
+        showToast(t('Elige un juego antes de instalar mods.'), true);
+        return;
+      }
+
+      if (info.kind === 'loader' && info.loader_id !== g.mod_loader) {
+        const current = t(g.mod_loader_label || g.mod_loader || '—');
+        const choice = await askChoice({
+          title: t('Cambiar cargador de mods'),
+          message: t('{file} es {loader}. {game} usa ahora {current}: los mods instalados para {current} se guardan, pero no se cargan mientras uses {loader}.', {
+            file: name, loader: info.loader_name, game: g.name, current,
+          }),
+          choices: [{ id: 'switch', label: t('Cambiar a {loader}', { loader: info.loader_name }), primary: true }],
+        });
+        if (choice !== 'switch') {
+          discardStaged(src);
+          return;
+        }
+        const upd = await apiPost('/api/games/update', { slug: g.slug, mod_loader: info.loader_id });
+        if (upd.state) ingestState(upd.state, true);
+        handedOver = true;
+        await installModFrom(src, name, getSelectedGame() || g);
+        showToast(t('{game} ahora usa {loader}', { game: g.name, loader: info.loader_name }));
+        return;
+      }
+
+      handedOver = true;
+      await installModFrom(src, name, g);
+    } catch (err) {
+      if (!handedOver) discardStaged(src);
+      showToast(err.message, true);
+    }
+  }
+
+  // Files dropped anywhere on the window: mods and loaders go to the selected game, games join the library
   function setupDropZone() {
     const overlay = $('drop-overlay');
     if (!overlay) return;
@@ -2975,8 +3182,8 @@
       const sub = $('drop-overlay-sub');
       if (sub) {
         sub.textContent = g
-          ? t('Los mods (.zip, .7z, .rar, .dll) se instalan en {game}. Un ejecutable añade un juego.', { game: g.name })
-          : t('Un ejecutable añade un juego.');
+          ? t('Mods y cargadores (.zip, .7z, .rar, .dll) van a {game}. Un juego comprimido o un ejecutable se añade a la biblioteca.', { game: g.name })
+          : t('Un juego comprimido o un ejecutable se añade a la biblioteca.');
       }
       overlay.removeAttribute('hidden');
     });
@@ -2994,23 +3201,11 @@
       if (!hasFiles(e)) return;
       e.preventDefault();
       hide();
+      const paths = droppedPaths(e.dataTransfer);
       const files = Array.from(e.dataTransfer.files || []);
-      const mods = files.filter((f) => MOD_FILE_EXTS.includes(fileExt(f.name)));
-      const game = files.find((f) => GAME_FILE_EXTS.includes(fileExt(f.name)));
-      const other = files.filter((f) => !mods.includes(f) && f !== game);
-
-      for (const f of mods) {
+      for (const f of files) {
         // One at a time: each install reads the profile the previous one wrote
-        await importLocalModFile(f);
-      }
-      if (game && !mods.length) {
-        openAddGameModal('local');
-        const nameInput = $('add-game-name-input');
-        if (nameInput) nameInput.value = game.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
-        showToast(t('Elige el ejecutable de {name} con "Elegir binario" para confirmar su ruta.', { name: game.name }));
-      }
-      if (other.length && !mods.length && !game) {
-        showToast(t('No se puede instalar {name}: usa .zip, .7z, .rar o .dll para mods, o un ejecutable para añadir un juego.', { name: other[0].name }), true);
+        await handleDroppedFile(f, paths);
       }
     });
   }
@@ -4066,13 +4261,43 @@
       }
     });
 
+    $('settings-games-dir-btn')?.addEventListener('click', async () => {
+      try {
+        const p = await pickNativePath({ mode: 'folder', title: t('Carpeta de juegos') });
+        if (!p) return;
+        const res = await apiPost('/api/settings/update', { games_dir: p });
+        if (res.state) ingestState(res.state, false);
+        showToast(t('Carpeta de juegos: {path}', { path: p }));
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
     $('settings-remove-game-btn')?.addEventListener('click', async () => {
       const g = getSelectedGame();
       if (!g) return;
-      const res = await apiPost('/api/games/remove', { slug: g.slug });
+      let deleteFiles = false;
+      if (g.managed_install) {
+        // AT Launcher unzipped this game into the games folder, so it can take the files away too
+        const choice = await askChoice({
+          title: t('Quitar {name}', { name: g.name }),
+          message: t('AT Launcher descomprimió este juego en {path}. ¿Borrar también esa carpeta?', { path: g.install_dir }),
+          choices: [
+            { id: 'delete', label: t('Quitar y borrar archivos') },
+            { id: 'keep', label: t('Solo quitar de la biblioteca'), primary: true },  // Enter keeps the files
+          ],
+        });
+        if (!choice) return;
+        deleteFiles = choice === 'delete';
+      }
+      const res = await apiPost('/api/games/remove', { slug: g.slug, delete_files: deleteFiles });
       ingestState(res.state, false);
       setActiveView('biblioteca');
-      showToast(t('{name} quitado de la biblioteca (archivos intactos)', { name: g.name }));
+      showToast(
+        res.deleted_files
+          ? t('{name} quitado y sus archivos borrados', { name: g.name })
+          : t('{name} quitado de la biblioteca (archivos intactos)', { name: g.name })
+      );
     });
 
     // Profiles Modal

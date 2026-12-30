@@ -1261,6 +1261,18 @@
 
                 <div class="p-4 flex items-center justify-between gap-4">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <span class="font-label text-label-lg text-dark-on-surface">Carpeta de juegos</span>
+                    <span class="font-body text-body-md text-dark-on-surface-variant">Los juegos que arrastras en .zip, .7z o .rar se descomprimen aquí.</span>
+                    <span id="settings-games-dir" class="font-code text-mono-sm text-dark-on-surface-variant truncate" title=""></span>
+                  </div>
+                  <button id="settings-games-dir-btn" type="button" class="at-btn-secondary shrink-0">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                    <span>Cambiar</span>
+                  </button>
+                </div>
+
+                <div class="p-4 flex items-center justify-between gap-4">
+                  <div class="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span class="font-label text-label-lg text-dark-on-surface">Modo sin conexión</span>
                     <span class="font-body text-body-md text-dark-on-surface-variant">Bloquea toda petición de red en AT Launcher. Puedes seguir jugando y cambiando mods instalados.</span>
                   </div>
@@ -1959,6 +1971,15 @@
 
   <script src="/i18n.js"></script>
   <script src="/app.js"></script>
+
+  <!-- A question with a few answers (askChoice in app.js) -->
+  <div id="choice-modal" hidden role="dialog" aria-modal="true" aria-labelledby="choice-modal-title" class="at-pop fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-lg bg-dark-surface-container border border-dark-outline-variant shadow-2xl p-5 flex flex-col gap-2">
+      <h2 id="choice-modal-title" class="font-title text-title-md text-dark-on-surface"></h2>
+      <p id="choice-modal-text" class="font-body text-body-md text-dark-on-surface-variant"></p>
+      <div id="choice-modal-actions" class="flex flex-wrap justify-end gap-2 pt-3"></div>
+    </div>
+  </div>
 
   <!-- Drop files anywhere to install them -->
   <div id="drop-overlay" hidden aria-hidden="true" class="at-pop fixed inset-0 z-[70] p-6 bg-dark-surface/80 backdrop-blur-sm pointer-events-none">

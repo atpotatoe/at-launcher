@@ -243,6 +243,70 @@ def zip_view(path: Path, work_dir: Path) -> Iterator[Path]:
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _names_from_cli(path: Path, kind: str) -> Optional[list[str]]:
+    """Member names from a command-line tool's listing, or None when no tool is here."""
+    listers: list[tuple[str, list[str], Callable[[str], list[str]]]] = [
+        ("bsdtar", ["-t", "-f"], lambda out: out.splitlines()),
+    ]
+    if sys.platform == "win32":
+        listers.append(("tar", ["-t", "-f"], lambda out: out.splitlines()))
+    if kind == "rar":
+        listers.append(("unrar", ["lb", "-p-"], lambda out: out.splitlines()))
+    slt = lambda out: [ln[7:] for ln in out.splitlines() if ln.startswith("Path = ")][1:]  # noqa: E731 - first is the archive
+    listers += [(name, ["l", "-slt", "-p"], slt) for name in ("7z", "7zz", "7za")]
+    for program, args, parse in listers:
+        exe = shutil.which(program)
+        if not exe:
+            continue
+        try:
+            res = subprocess.run([exe, *args, str(path.resolve())], stdin=subprocess.DEVNULL, capture_output=True,
+                                 timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if res.returncode == 0:
+            return [n.strip() for n in parse(res.stdout.decode("utf-8", "replace")) if n.strip()]
+    return None
+
+
+def archive_names(path: Path) -> list[str]:
+    """The member paths of a .zip, .7z or .rar, read from its index without unpacking anything (folders left out).
+    Raises ArchiveError when it can't be read."""
+    path = Path(path)
+    kind = archive_kind(path)
+    if kind == "zip":
+        try:
+            with zipfile.ZipFile(path) as zf:
+                return [i.filename for i in zf.infolist() if not i.is_dir()]
+        except (zipfile.BadZipFile, OSError) as exc:
+            raise ArchiveError(f"No se pudo abrir {path.name}: {exc}") from None
+    if kind not in ("7z", "rar"):
+        raise ArchiveError(f"{path.name} no es un .zip, .7z ni .rar.")
+    if kind == "7z":
+        try:
+            import py7zr  # type: ignore[import-not-found]
+
+            with py7zr.SevenZipFile(path, mode="r") as szf:
+                return [f.filename for f in szf.list() if not f.is_directory]
+        except ImportError:
+            pass
+        except Exception:  # noqa: BLE001 - try the other readers
+            pass
+    try:
+        import libarchive  # type: ignore[import-not-found]
+
+        with libarchive.file_reader(str(path)) as archive:
+            return [e.pathname for e in archive if e.isfile]
+    except (ImportError, OSError):
+        pass
+    except Exception as exc:  # noqa: BLE001 - libarchive.ArchiveError
+        if "assphrase" in str(exc) or "ncrypt" in str(exc):
+            raise ArchiveError(_password_message(path.name)) from None
+    names = _names_from_cli(path, kind)
+    if names is None:
+        raise ArchiveError(missing_backend_message(kind))
+    return [n for n in names if not n.endswith(("/", "\\"))]
+
+
 def backends_available() -> dict[str, bool]:
     """Which archive types this install can open (for the UI and diagnostics)."""
     def has(mod: str) -> bool:
