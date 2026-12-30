@@ -134,8 +134,7 @@ BUILTIN_GAMES: list[GameDef] = [
         artwork_appid="2379780",
         exe_names=["Balatro.exe"],
         steam_folder_name="Balatro",
-        mod_loader="bepinex",
-        bepinex_pack_name="BepInEx-BepInExPack",
+        mod_loader="lovely",  # Steamodded and every Balatro mod load through lovely, not BepInEx
         accent_color="#ef4444",
     ),
     GameDef(

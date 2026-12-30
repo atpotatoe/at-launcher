@@ -14,9 +14,10 @@ from typing import Callable, Iterable, Optional
 import yaml
 
 from atlauncher_shared.archives import ARCHIVE_SUFFIXES, zip_view
-from atlauncher_shared.loaders import get_loader
+from atlauncher_shared.loaders import get_loader, other_loader_name
 from atlauncher_shared.loaders.base import METADATA_FILES, is_safe_relpath  # noqa: F401  (METADATA_FILES re-exported)
 from atlauncher_shared.loaders.bepinex import detect_bepinex_pack, resolve_bepinex_destination
+from atlauncher_shared.loaders.lovely import set_mod_ignored as set_lovely_mod_ignored
 from atlauncher_shared.programs import NotAModError, check_is_mod, is_installer_file
 
 from ..models import GameDef, InstalledMod, PackageVersion, ThunderstorePackage
@@ -249,6 +250,60 @@ class ModInstaller:
             mods = self.set_mod_enabled(game_slug, profile_name, full_name, False)
         return mods
 
+    def remap_mods_for_loader(
+        self, game: GameDef, loader_id: str, progress_cb: Optional[Callable[[str], None]] = None
+    ) -> tuple[list[str], list[str]]:
+        """After a game changes loader, reinstall the mods whose files were placed for the old one, so the new loader
+        reads them (lovely needs lovely/Mods/<mod>/, BepInEx BepInEx/plugins/...). Every profile of the game.
+
+        Thunderstore mods come back from the downloaded zip (fetched again when it's no longer cached), keeping
+        their version and enabled state. Returns (names moved, names left as they were: local files or errors)."""
+        moved: list[str] = []
+        left: list[str] = []
+        index: Optional[list[ThunderstorePackage]] = None
+        for profile in self.storage.list_profiles(game.slug):
+            for mod in list(self.storage.load_installed_mods(game.slug, profile)):
+                if not other_loader_name(mod.loader, loader_id):
+                    continue
+                zip_path = self.storage.downloads_cache_dir / f"{mod.full_name}-{mod.version}.zip"
+                try:
+                    if not zip_path.is_file() and mod.effective_source == "thunderstore":
+                        if index is None:
+                            index = self.client.get_packages(game)
+                        pkg = next((p for p in index if p.full_name.lower() == mod.full_name.lower()), None)
+                        ver = pkg and next((v for v in pkg.versions if v.version_number == mod.version), pkg.latest)
+                        if ver is not None:
+                            if progress_cb:
+                                progress_cb(f"Descargando {mod.name} v{ver.version_number}...")
+                            zip_path = self.client.download_package_zip(ver)
+                    if not zip_path.is_file():
+                        left.append(mod.name)
+                        continue
+                    if progress_cb:
+                        progress_cb(f"Reubicando {mod.name} para {get_loader(loader_id).display_name}...")
+                    self._install_zip_into_profile(
+                        game_slug=game.slug,
+                        profile_name=profile,
+                        zip_path=zip_path,
+                        full_name=mod.full_name,
+                        name=mod.name,
+                        author=mod.author,
+                        version=mod.version,
+                        description=mod.description,
+                        website_url=mod.website_url,
+                        icon_url=mod.icon_url,
+                        dependencies=list(mod.dependencies),
+                        is_local=mod.is_local,
+                        loader_id=loader_id,
+                        source=mod.effective_source,
+                        source_ref=mod.source_ref,
+                    )
+                    if mod.name not in moved:
+                        moved.append(mod.name)
+                except Exception:  # Offline, a broken zip...: the mod stays, marked "for <loader>" in the list
+                    left.append(mod.name)
+        return moved, [n for n in dict.fromkeys(left) if n not in moved]
+
     def install_local_mod(
         self, game_slug: str, profile_name: str, file_path: str | Path, loader_id: str = "bepinex"
     ) -> tuple[InstalledMod, list[InstalledMod]]:
@@ -426,6 +481,8 @@ class ModInstaller:
                         else:
                             updated_files.append(rel)
                 mod.installed_files = updated_files
+                # lovely (Balatro) mods are Lua, not DLLs: lovely and Steamodded skip a folder with .lovelyignore
+                set_lovely_mod_ignored(pdir, mod.installed_files, ignored=not enabled)
 
             mod.enabled = enabled
             break

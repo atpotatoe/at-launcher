@@ -1106,6 +1106,10 @@
       el.textContent = t('{game} usa Hollow Knight Modding API: explora su catálogo comunitario integrado en "Mods online" o importa paquetes locales.', {
         game: game.name,
       });
+    } else if (loader === 'lovely') {
+      el.textContent = t('{game} usa lovely: instala Steamodded y mods desde "Buscar mods online" (lovely se instala solo como dependencia) o arrastra .zip aquí. Cada perfil tiene su propia carpeta Mods.', {
+        game: game.name,
+      });
     } else {
       el.textContent = t('{game} usa {loader}: instala mods desde "Buscar mods online" (las dependencias como BepInExPack se instalan solas) o importa .zip / .7z / .rar / .dll.', {
         game: game.name,
@@ -1228,7 +1232,7 @@
       if (m.other_loader) {
         // Installed when the game used another loader (e.g. BepInEx before it moved to MelonLoader): it won't load
         const current = (getSelectedGame() || {}).mod_loader_label || '';
-        const why = t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Desinstálalo y vuelve a instalarlo.', { loader: m.other_loader, current });
+        const why = t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Pulsa "Reubicar" o "Usar como loader".', { loader: m.other_loader, current: t(current) });
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm" title="${escapeHtml(why)}">${escapeHtml(t('Para {loader}: no se carga', { loader: m.other_loader }))}</span>`);
       }
 
@@ -1255,6 +1259,13 @@
           </div>
 
           <div class="flex items-center gap-gutter-sm shrink-0">
+            ${m.as_loader || m.other_loader ? `
+              <button type="button" data-use-loader="${escapeHtml(m.as_loader ? m.as_loader.id : '')}" data-loader-name="${escapeHtml(m.as_loader ? m.as_loader.name : '')}"
+                title="${escapeHtml(m.as_loader ? t('Este juego cargará sus mods con {loader}; los mods instalados se reubican para él.', { loader: m.as_loader.name }) : t('Vuelve a instalar este mod en el formato del cargador actual.'))}"
+                class="mod-row-loader-btn inline-flex items-center justify-center gap-1 px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">${m.as_loader ? 'bolt' : 'drive_file_move'}</span>
+                <span class="font-label text-label-lg">${escapeHtml(m.as_loader ? t('Usar como loader') : t('Reubicar'))}</span>
+              </button>` : ''}
             ${m.has_update ? `
               <button type="button" data-update-mod="${escapeHtml(m.full_name)}" data-update-url="${escapeHtml(m.update_url || '')}"
                 class="mod-row-update-btn inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">
@@ -1288,6 +1299,33 @@
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.mod-row-loader-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const game = getSelectedGame();
+        if (!game) return;
+        // Set the loader (or keep the current one, for "Reubicar"); the server re-installs every mod placed for another loader
+        const loaderId = btn.getAttribute('data-use-loader') || game.mod_loader;
+        const loaderName = btn.getAttribute('data-loader-name') || t(game.mod_loader_label || loaderId);
+        try {
+          const res = await withProgress(t('Reubicando mods para {loader}...', { loader: loaderName }), () =>
+            apiPost('/api/games/update', { slug: game.slug, mod_loader: loaderId })
+          );
+          if (res.state) ingestState(res.state, true);
+          const moved = (res.remapped || []).length;
+          const left = res.remap_left || [];
+          showToast(
+            left.length
+              ? t('{game} usa {loader}. {n} mods reubicados; vuelve a instalar a mano: {list}', { game: game.name, loader: loaderName, n: moved, list: left.join(', ') })
+              : t('{game} usa {loader}. {n} mods reubicados.', { game: game.name, loader: loaderName, n: moved }),
+            left.length > 0
+          );
+          await loadInstalledMods();
         } catch (err) {
           showToast(err.message, true);
         }

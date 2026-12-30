@@ -16,6 +16,7 @@ from dataclasses import asdict, dataclass
 from pathlib import PurePosixPath
 
 from .loaders.bepinex import detect_bepinex_pack
+from .loaders.lovely import runtime_prefix as lovely_runtime_prefix
 from .loaders.melonloader import _is_runtime_namelist as is_melonloader_release
 
 GAME_EXTS = (".exe", ".x86_64", ".x86", ".appimage")
@@ -25,7 +26,12 @@ IGNORED_EXE_WORDS = (
 )
 MOD_FOLDERS = ("bepinex/", "plugins/", "melonloader/", "userlibs/", "usermods/", "mods/")
 
-LOADER_NAMES = {"bepinex": "BepInEx", "melonloader": "MelonLoader", "hk_api": "Hollow Knight Modding API"}
+LOADER_NAMES = {
+    "bepinex": "BepInEx",
+    "melonloader": "MelonLoader",
+    "hk_api": "Hollow Knight Modding API",
+    "lovely": "lovely",
+}
 
 # (word in the executable's name, engine name); checked in order
 FNF_ENGINES = (
@@ -162,6 +168,8 @@ def classify_archive(names: list[str], file_name: str) -> DropInfo:
         return DropInfo(kind="loader", loader_id="bepinex", loader_name=LOADER_NAMES["bepinex"])
     if is_melonloader_release(files)[0]:
         return DropInfo(kind="loader", loader_id="melonloader", loader_name=LOADER_NAMES["melonloader"])
+    if lovely_runtime_prefix(files) is not None:  # After MelonLoader, whose release also has a version.dll
+        return DropInfo(kind="loader", loader_id="lovely", loader_name=LOADER_NAMES["lovely"])
     root_files = {f.lower() for f in files if "/" not in f}
     if "assembly-csharp.dll" in root_files and "mmhook_assembly-csharp.dll" in root_files:
         return DropInfo(kind="loader", loader_id="hk_api", loader_name=LOADER_NAMES["hk_api"])

@@ -34,7 +34,7 @@ from atlauncher_shared.theme import normalize_accent, normalize_tone, tone_table
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
-from atlauncher_shared.loaders import get_loader, loader_choices, normalize_loader_id, other_loader_name
+from atlauncher_shared.loaders import get_loader, loader_choices, loader_for_package, normalize_loader_id, other_loader_name
 from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.logs import log_candidates, read_log
 from atlauncher_shared.programs import NotAModError
@@ -110,6 +110,22 @@ class _NoThunderstore(Exception):
 
 def _uses_bepinex(game: GameDef) -> bool:
     return get_loader(game.mod_loader).id.startswith("bepinex")
+
+
+def remap_after_loader_change(ctx, slug: str, loader_id: str) -> dict:
+    """Move the game's mods to the layout of its new loader (see GameInstaller.remap_mods_for_loader).
+
+    The loader comes from the request: the game objects still carry the old one until the state is rebuilt."""
+    game = ctx.get_game(slug)
+    new_id = normalize_loader_id(loader_id)
+    if game is None or not new_id:
+        return {}
+    ctx.set_progress(True, "Reubicando mods para el nuevo cargador...")
+    try:
+        moved, left = ctx.installer.remap_mods_for_loader(game, new_id, lambda m: ctx.set_progress(True, m))
+    finally:
+        ctx.set_progress(False, "")
+    return {"remapped": moved, "remap_left": left}
 
 
 def _builtin_loader(slug: str) -> str:
@@ -803,6 +819,11 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     d["update_url"] = update_links.get(m.full_name.lower(), "")
                     d["proxied_icon_url"] = f"/api/mod-icon?url={quote(m.icon_url, safe='')}" if m.icon_url else ""
                     d["other_loader"] = other_loader_name(m.loader, game.mod_loader)  # Installed for another loader
+                    # A loader package (lovely, a BepInExPack...) the game doesn't use the way it's installed: "Use as loader"
+                    as_loader = loader_for_package(m.full_name, m.is_bepinex_pack)
+                    game_loader = get_loader(game.mod_loader).id
+                    if as_loader and (as_loader != game_loader or d["other_loader"]):
+                        d["as_loader"] = {"id": as_loader, "name": get_loader(as_loader).display_name}
                     out_mods.append(d)
 
                 self._send_json(
@@ -1537,7 +1558,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             return
 
                     self.ctx.storage.save_settings()
-                    self._send_json({"ok": True, "state": self.ctx.build_full_state()})
+                    remap = remap_after_loader_change(self.ctx, slug, str(body["mod_loader"] or "")) if "mod_loader" in body else {}
+                    self._send_json({"ok": True, **remap, "state": self.ctx.build_full_state()})
                     return
 
             if path == "/api/games/remove":

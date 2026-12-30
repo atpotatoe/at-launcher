@@ -7,13 +7,15 @@ from __future__ import annotations
 from .base import ModLoader
 from .bepinex import BepInExLoader
 from .folder import FOLDER_PREFIX, SRML_ID, ModFolderLoader, SRMLLoader, normalize_target
-from .hk_api import HKModdingApiLoader
-from .melonloader import MelonLoaderLoader
+from .hk_api import HK_API_PACKAGE_ID, HKModdingApiLoader
+from .lovely import LOVELY_PACKAGE_ID, LovelyLoader
+from .melonloader import ML_PACKAGE_ID, MelonLoaderLoader
 
 _LOADERS: dict[str, ModLoader] = {
     "bepinex": BepInExLoader("bepinex"),
     "bepinex_il2cpp": BepInExLoader("bepinex_il2cpp"),
     "hk_api": HKModdingApiLoader(),
+    "lovely": LovelyLoader(),  # Balatro
     "melonloader": MelonLoaderLoader(),
     SRML_ID: SRMLLoader(),
 }
@@ -52,7 +54,7 @@ def available_loaders() -> list[ModLoader]:
 
 
 # Loaders that work for any Unity game, offered in the "Mod loader" pickers. Game-specific ones (the Hollow
-# Knight Modding API) are only offered to their own game.
+# Knight Modding API, lovely for Balatro) are only offered to their own game.
 GENERAL_LOADER_IDS = ("bepinex", "bepinex_il2cpp", "melonloader")
 
 # The pickers' "Mod folder" entry: the folder itself comes from a text field, and the saved id is folder:<path>.
@@ -90,6 +92,22 @@ def other_loader_name(mod_loader: str | None, game_loader: str | None) -> str:
     return get_loader(mod_loader).display_name
 
 
+
+def loader_for_package(full_name: str, is_runtime: bool = False) -> str:
+    """The loader an installed package *is* (lovely, a BepInExPack, MelonLoader, the Modding API), so the mods list can
+    offer "Use as loader" on it; "" for ordinary mods."""
+    low = (full_name or "").strip().lower()
+    name = low.split("-", 1)[-1]
+    if low == LOVELY_PACKAGE_ID.lower() or name == "lovely":
+        return "lovely"
+    if low == ML_PACKAGE_ID.lower():
+        return "melonloader"
+    if low == HK_API_PACKAGE_ID.lower():
+        return "hk_api"
+    if name.startswith("bepinexpack") or (is_runtime and "bepinex" in low):
+        return "bepinex_il2cpp" if "il2cpp" in name else "bepinex"
+    return ""
+
 __all__ = [
     "ModLoader",
     "get_loader",
@@ -99,6 +117,7 @@ __all__ = [
     "loader_choices",
     "is_known_loader",
     "other_loader_name",
+    "loader_for_package",
     "DEFAULT_LOADER_ID",
     "GENERAL_LOADER_IDS",
     "FOLDER_CHOICE_ID",
