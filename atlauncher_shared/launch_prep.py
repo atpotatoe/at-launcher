@@ -73,7 +73,7 @@ def prepare_in_folder_loader(
     if not loader.is_runtime_ready(profile_dir):
         return (
             f"{loader.runtime_display_name} no está instalada en el perfil '{profile_name}'. "
-            "Instala cualquier mod desde 'Mods online' (se instala sola) o usa 'Iniciar Vanilla'."
+            + (loader.runtime_missing_hint or "Instala cualquier mod desde 'Mods online' (se instala sola) o usa 'Iniciar Vanilla'.")
         )
     rt = _runtime_mod(loader, mods)
     if rt is not None and not rt.enabled:

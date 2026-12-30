@@ -76,6 +76,11 @@ class LovelyLoader(ModLoader):
     deploys_into_game_dir = True
     wine_dll_overrides = ("winmm",)  # lovely 0.6+ (every release Thunderstore carries now)
     log_name = "lovely"
+    adopts_other_layouts = True  # Balatro mods installed while it (wrongly) used BepInEx are moved into lovely/Mods
+    runtime_missing_hint = (
+        "Instala Steamodded desde 'Buscar mods online' (lovely llega con él) o arrastra el .zip de lovely a la "
+        "ventana, o usa 'Iniciar Vanilla'."
+    )
     # Installed as a dependency of Steamodded from Thunderstore, or dropped on the window: no automatic source
     runtime_ref = None
 
@@ -137,8 +142,8 @@ class LovelyLoader(ModLoader):
         return Path(PROFILE_ROOT, MODS_DIR, safe_folder_name(mod_id), name) if name not in ("", ".", "..") else None
 
     def is_config_path(self, rel_posix: str) -> bool:
-        low = rel_posix.lower()
-        return low.startswith(f"{PROFILE_ROOT}/mods/lovely/") or low.endswith("/config.lua") or "/config/" in low
+        # lovely's own config.toml; mods keep their settings in the game's save folder, not next to their files
+        return rel_posix.lower().startswith(f"{PROFILE_ROOT}/mods/lovely/")
 
     def mod_owned_dirs(self, mod_id: str) -> list[Path]:
         return [Path(PROFILE_ROOT, MODS_DIR, safe_folder_name(mod_id))]

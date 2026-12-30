@@ -1232,7 +1232,7 @@
       if (m.other_loader) {
         // Installed when the game used another loader (e.g. BepInEx before it moved to MelonLoader): it won't load
         const current = (getSelectedGame() || {}).mod_loader_label || '';
-        const why = t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Pulsa "Reubicar" o "Usar como loader".', { loader: m.other_loader, current: t(current) });
+        const why = (m.can_move ? t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Pulsa "Reubicar" o "Usar como loader".', { loader: m.other_loader, current: t(current) }) : t('Se instaló para {loader}, pero este juego usa {current}: no se cargará. Desinstálalo y vuelve a instalarlo.', { loader: m.other_loader, current: t(current) }));
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm" title="${escapeHtml(why)}">${escapeHtml(t('Para {loader}: no se carga', { loader: m.other_loader }))}</span>`);
       }
 
@@ -1259,7 +1259,7 @@
           </div>
 
           <div class="flex items-center gap-gutter-sm shrink-0">
-            ${m.as_loader || m.other_loader ? `
+            ${m.as_loader || m.can_move ? `
               <button type="button" data-use-loader="${escapeHtml(m.as_loader ? m.as_loader.id : '')}" data-loader-name="${escapeHtml(m.as_loader ? m.as_loader.name : '')}"
                 title="${escapeHtml(m.as_loader ? t('Este juego cargará sus mods con {loader}; los mods instalados se reubican para él.', { loader: m.as_loader.name }) : t('Vuelve a instalar este mod en el formato del cargador actual.'))}"
                 class="mod-row-loader-btn inline-flex items-center justify-center gap-1 px-gutter-md py-gutter-xs rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant hover:bg-dark-surface-container-highest">

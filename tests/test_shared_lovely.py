@@ -140,3 +140,110 @@ class LovelyLaunchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LovelyDeployTest(unittest.TestCase):
+    """The modded launch: winmm.dll goes into the game folder, and Vanilla takes it out again."""
+
+    def test_deploy_and_restore(self) -> None:
+        from atlauncher_shared.launch_prep import game_dir_backup_root, prepare_in_folder_loader, restore_game_dir
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            game, profile = base / "Balatro", base / "profile"
+            game.mkdir()
+            (game / "Balatro.exe").write_bytes(b"MZ")
+            (profile / "lovely").mkdir(parents=True)
+            (profile / "lovely" / "winmm.dll").write_bytes(b"MZ-lovely")
+            backups = game_dir_backup_root(base / "data", "balatro")
+            loader = get_loader("lovely")
+            err = prepare_in_folder_loader(loader, game, profile, "Default", [], backups, is_game_running=lambda _d: [])
+            self.assertIsNone(err)
+            self.assertEqual((game / "winmm.dll").read_bytes(), b"MZ-lovely")
+            self.assertIsNone(restore_game_dir(game, backups, is_game_running=lambda _d: []))
+            self.assertFalse((game / "winmm.dll").exists())
+            self.assertEqual(sorted(p.name for p in game.iterdir()), ["Balatro.exe"])
+
+    def test_missing_lovely_says_how_to_get_it(self) -> None:
+        from atlauncher_shared.launch_prep import prepare_in_folder_loader
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base / "g").mkdir()
+            err = prepare_in_folder_loader(get_loader("lovely"), base / "g", base / "p", "Default", [], base / "b")
+            self.assertIn("Steamodded", err or "")
+
+
+class RemapTest(unittest.TestCase):
+    """Switching loaders moves mods only into lovely; DLL mods of other loaders are never moved."""
+
+    def setUp(self) -> None:
+        import json
+        import zipfile
+
+        from atlauncher_app.core.installer import ModInstaller
+        from atlauncher_app.core.storage import StorageManager
+        from atlauncher_app.core.system_detect import detect_system
+        from atlauncher_app.core.thunderstore import ThunderstoreClient
+        from atlauncher_app.games_catalog import BUILTIN_GAMES
+
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        cfg = self.tmp / "cfg" / "settings.json"
+        cfg.parent.mkdir(parents=True)
+        cfg.write_text(json.dumps({"data_dir": str(self.tmp / "data"), "migrated_tuxmodman": True}), encoding="utf-8")
+        self.storage = StorageManager(detect_system(), config_path=cfg)
+        self.storage.ensure_base_dirs()
+        self.installer = ModInstaller(self.storage, ThunderstoreClient(self.storage))
+        self.game = next(g for g in BUILTIN_GAMES if g.slug == "balatro")
+        self.storage.create_profile("balatro", "Default")
+
+        def cached_zip(full_name: str, version: str, files: dict[str, bytes]) -> Path:
+            z = self.storage.downloads_cache_dir / f"{full_name}-{version}.zip"
+            z.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(z, "w") as zf:
+                for n, d in files.items():
+                    zf.writestr(n, d)
+            return z
+
+        # As the user has them: installed from Thunderstore while Balatro was on BepInEx
+        for full, ver, files in (
+            ("Thunderstore-lovely", "0.10.0", {"winmm.dll": b"MZ", "lovely/config.toml": b"", "manifest.json": b"{}"}),
+            ("Steamopollys-Steamodded", "0.9.8", {"lovely.toml": b"", "core/core.lua": b"--", "manifest.json": b"{}"}),
+        ):
+            self.installer._install_zip_into_profile(
+                game_slug="balatro", profile_name="Default", zip_path=cached_zip(full, ver, files), full_name=full,
+                name=full.split("-", 1)[1], author=full.split("-", 1)[0], version=ver, loader_id="bepinex",
+                source="thunderstore",
+            )
+        self.installer.set_mod_enabled("balatro", "Default", "Steamopollys-Steamodded", False)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def mods(self) -> dict:
+        return {m.full_name: m for m in self.storage.load_installed_mods("balatro", "Default")}
+
+    def test_switching_to_lovely_moves_the_mods(self) -> None:
+        moved, left = self.installer.remap_mods_for_loader(self.game, "lovely")
+        self.assertEqual(sorted(moved), ["Steamodded", "lovely"])
+        self.assertEqual(left, [])
+        mods = self.mods()
+        self.assertTrue(all(m.loader == "lovely" for m in mods.values()))
+        self.assertTrue(mods["Thunderstore-lovely"].is_bepinex_pack)  # Now the profile's runtime
+        smods = mods["Steamopollys-Steamodded"]
+        self.assertFalse(smods.enabled)  # Kept disabled...
+        pdir = self.storage.profile_dir("balatro", "Default")
+        self.assertTrue((pdir / "lovely/Mods/Steamopollys-Steamodded/.lovelyignore").is_file())  # ...the lovely way
+        self.assertTrue((pdir / "lovely/winmm.dll").is_file())
+        self.assertTrue(get_loader("lovely").is_runtime_ready(pdir))
+        # Nothing is left to move the second time
+        self.assertEqual(self.installer.remap_mods_for_loader(self.game, "lovely"), ([], []))
+
+    def test_dll_loaders_never_move_mods(self) -> None:
+        before = {k: (m.loader, list(m.installed_files)) for k, m in self.mods().items()}
+        self.assertEqual(self.installer.remap_mods_for_loader(self.game, "melonloader"), ([], []))
+        self.assertEqual(self.installer.remap_mods_for_loader(self.game, "bepinex"), ([], []))
+        self.assertEqual({k: (m.loader, list(m.installed_files)) for k, m in self.mods().items()}, before)
+        self.assertFalse(get_loader("melonloader").adopts_other_layouts)
+        self.assertTrue(get_loader("lovely").adopts_other_layouts)

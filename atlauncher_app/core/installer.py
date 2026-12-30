@@ -256,16 +256,20 @@ class ModInstaller:
         """After a game changes loader, reinstall the mods whose files were placed for the old one, so the new loader
         reads them (lovely needs lovely/Mods/<mod>/, BepInEx BepInEx/plugins/...). Every profile of the game.
 
-        Thunderstore mods come back from the downloaded zip (fetched again when it's no longer cached), keeping
-        their version and enabled state. Returns (names moved, names left as they were: local files or errors)."""
+        Only when the new loader `adopts_other_layouts` (lovely). Thunderstore mods come back from the downloaded zip
+        (fetched again when it's no longer cached), keeping their version and enabled state. Returns (names moved,
+        names left as they were: local files or errors)."""
         moved: list[str] = []
         left: list[str] = []
+        if not get_loader(loader_id).adopts_other_layouts:
+            return moved, left  # DLL mods built for another loader can't be moved: they keep their "won't load" mark
         index: Optional[list[ThunderstorePackage]] = None
         for profile in self.storage.list_profiles(game.slug):
             for mod in list(self.storage.load_installed_mods(game.slug, profile)):
                 if not other_loader_name(mod.loader, loader_id):
                     continue
                 zip_path = self.storage.downloads_cache_dir / f"{mod.full_name}-{mod.version}.zip"
+                version = mod.version
                 try:
                     if not zip_path.is_file() and mod.effective_source == "thunderstore":
                         if index is None:
@@ -276,6 +280,7 @@ class ModInstaller:
                             if progress_cb:
                                 progress_cb(f"Descargando {mod.name} v{ver.version_number}...")
                             zip_path = self.client.download_package_zip(ver)
+                            version = ver.version_number  # The latest, when that exact version is gone
                     if not zip_path.is_file():
                         left.append(mod.name)
                         continue
@@ -288,7 +293,7 @@ class ModInstaller:
                         full_name=mod.full_name,
                         name=mod.name,
                         author=mod.author,
-                        version=mod.version,
+                        version=version,
                         description=mod.description,
                         website_url=mod.website_url,
                         icon_url=mod.icon_url,

@@ -36,6 +36,11 @@ class ModLoader:
     # The user may keep a BepInEx of their own in the game folder next to this loader's mods
     works_with_own_bepinex: bool = False
     log_name: str = ""  # The loader's own log, as the Logs tab names it ("" when it keeps none AT Launcher knows)
+    # Mods placed for another loader are reinstalled for this one when the game switches to it. Only for loaders
+    # whose mods are plain files any layout can hold (lovely's Lua); BepInEx and MelonLoader DLLs are built for one
+    # loader, so they stay where they are, marked "won't load".
+    adopts_other_layouts: bool = False
+    runtime_missing_hint: str = ""  # What to do when the runtime is missing, when the generic advice doesn't fit
 
     def log_files(self, profile_dir: Path, game_dir: Optional[Path]) -> list[Path]:
         """Where the loader writes its log (the Logs tab shows the newest of these that exists)."""

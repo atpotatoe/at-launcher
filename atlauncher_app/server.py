@@ -118,8 +118,14 @@ def remap_after_loader_change(ctx, slug: str, loader_id: str) -> dict:
     The loader comes from the request: the game objects still carry the old one until the state is rebuilt."""
     game = ctx.get_game(slug)
     new_id = normalize_loader_id(loader_id)
-    if game is None or not new_id:
+    if game is None or not new_id or not get_loader(new_id).adopts_other_layouts:
         return {}
+    if not any(
+        other_loader_name(m.loader, new_id)
+        for prof in ctx.storage.list_profiles(slug)
+        for m in ctx.storage.load_installed_mods(slug, prof)
+    ):
+        return {"remapped": [], "remap_left": []}
     ctx.set_progress(True, "Reubicando mods para el nuevo cargador...")
     try:
         moved, left = ctx.installer.remap_mods_for_loader(game, new_id, lambda m: ctx.set_progress(True, m))
@@ -824,6 +830,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     game_loader = get_loader(game.mod_loader).id
                     if as_loader and (as_loader != game_loader or d["other_loader"]):
                         d["as_loader"] = {"id": as_loader, "name": get_loader(as_loader).display_name}
+                    # Placed for another loader, and the game's loader can take it over (lovely): "Move"
+                    d["can_move"] = bool(d["other_loader"]) and get_loader(game.mod_loader).adopts_other_layouts
                     out_mods.append(d)
 
                 self._send_json(
@@ -2002,6 +2010,8 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     return
                 prof = self.ctx.storage.get_active_profile(game.slug)
                 if modded:
+                    # Balatro mods still in the BepInEx layout of older releases move into lovely/Mods first
+                    remap_after_loader_change(self.ctx, game.slug, game.mod_loader)
                     runtime_err = prepare_modded_launch(self.ctx.online, game)
                     if runtime_err:
                         self._send_json({"ok": False, "message": runtime_err, "command": [], "state": self.ctx.build_full_state()}, 400)
