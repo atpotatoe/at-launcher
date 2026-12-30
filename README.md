@@ -96,6 +96,29 @@ Updating works the same way: run the new installer over the old one and all of y
 - **Automatic Proton & BepInEx fixes** — Configures `winhttp=native,builtin` inside `pfx/user.reg` on Linux, keeps external BepInEx console windows suppressed by default to prevent focus loss or black screens on Wayland/Windows, and includes a built-in visual `.cfg` editor and a live log viewer for BepInEx and MelonLoader.
 - **6 languages live in-app** — Switch instantly between **English**, **Español**, **Português**, **Français**, **Deutsch**, and **日本語** from **About → Language** or **Settings**.
 
+- **Built-in AI Troubleshooting (MCP Server)** — Includes a zero-dependency stdio MCP server (`at-launcher-mcp` / `python3 -m atlauncher_app.mcp_server`) so AI assistants (Antigravity, Claude, Cursor, etc.) can diagnose games, read BepInEx/MelonLoader/Proton logs, check nested folders and DLL overrides, and fix mod setups directly.
+
+---
+
+## AI Assistant Integration (MCP Server)
+
+AT Launcher ships with a local **Model Context Protocol (MCP)** stdio server so an AI can diagnose mod loading issues across all your games and apply targeted fixes (`diagnose_all_games`, `diagnose_game`, `read_logs`, `inspect_game_files`, `fix_dll_override`, `sync_doorstop`, `clean_game_dir`, `toggle_mod`, `uninstall_mod`, `read_config`, `update_config`, `update_game_override`, `prepare_native_linux_hook`).
+
+Add it to your MCP client config (for example `~/.gemini/config/mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "atlauncher": {
+      "command": "~/.local/bin/at-launcher-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+Or invoke directly from the repository: `python3 -m atlauncher_app.mcp_server`.
+
 ---
 
 ## Security & Legal Notice

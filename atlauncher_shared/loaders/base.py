@@ -33,6 +33,8 @@ class ModLoader:
     display_name: str = ""
     runtime_display_name: str = ""  # Shown in "install X first" hints
     deploys_into_game_dir: bool = False  # True for loaders whose files must be copied into the game folder
+    # The user may keep a BepInEx of their own in the game folder next to this loader's mods
+    works_with_own_bepinex: bool = False
     log_name: str = ""  # The loader's own log, as the Logs tab names it ("" when it keeps none AT Launcher knows)
 
     def log_files(self, profile_dir: Path, game_dir: Optional[Path]) -> list[Path]:

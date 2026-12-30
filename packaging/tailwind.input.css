@@ -1,3 +1,173 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* AT Launcher — "unit violet" theme: violet-black surfaces, violet primary, acid-green active state,
+   alert orange for section marks and warnings, emergency red for errors. Sharp corners with corner ticks,
+   a faint hex grid and soft scanlines. */
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #0A0710;
+    background-image:
+      radial-gradient(1200px 600px at 85% -10%, rgba(106, 47, 208, 0.16), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(166, 226, 46, 0.05), transparent 60%);
+    background-attachment: fixed;
+    color: #EEE8F5;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Soft monitor scanlines over the whole window; they never catch clicks */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.018) 0 1px, transparent 1px 3px);
+  }
+
+  h1, h2 {
+    font-feature-settings: "palt" 1;
+  }
+
+  /* Acid-green keyboard focus across all operable controls */
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #A6E22E;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Panels: sharp plates with an orange tick at the top-left corner and a violet one at the bottom-right */
+  .at-panel {
+    @apply relative rounded-md bg-dark-surface-container-low/90 border border-dark-outline-variant shadow-panel;
+  }
+  .at-panel::before,
+  .at-panel::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+  }
+  .at-panel::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid #FF8A1F;
+    border-left: 2px solid #FF8A1F;
+  }
+  .at-panel::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid #6A2FD0;
+    border-right: 2px solid #6A2FD0;
+  }
+
+  .at-card {
+    @apply rounded-md bg-dark-surface-container border border-dark-outline-variant shadow-tactile;
+  }
+
+  .at-input {
+    @apply h-9 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant/75 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change;
+  }
+
+  .at-input-mono {
+    @apply h-9 rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 font-mono text-mono-sm text-accent placeholder:text-dark-on-surface-variant/75 focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change;
+  }
+
+  .at-select {
+    @apply h-9 rounded bg-dark-surface-container-high border border-dark-outline-variant pl-3 pr-8 font-label text-label-lg text-dark-on-surface focus:border-accent focus:ring-1 focus:ring-accent/40 transition-colors duration-state-change cursor-pointer;
+  }
+
+  /* Buttons: condensed capitals; the primary one is a violet plate with a cut corner and a green underline */
+  .at-btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-4 bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg uppercase tracking-[0.08em] shadow-tactile hover:brightness-110 active:brightness-95 disabled:opacity-45 disabled:pointer-events-none transition-all duration-state-change cursor-pointer;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    box-shadow: inset 0 -2px 0 0 #A6E22E;
+  }
+
+  .at-btn-secondary {
+    @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg uppercase tracking-[0.06em] shadow-tactile hover:border-accent/70 hover:text-accent active:bg-dark-surface-container disabled:opacity-45 disabled:pointer-events-none transition-colors duration-state-change cursor-pointer;
+  }
+
+  .at-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded text-dark-on-surface-variant font-label text-label-lg hover:bg-dark-surface-container-high hover:text-accent disabled:opacity-45 disabled:pointer-events-none transition-colors duration-state-change cursor-pointer;
+  }
+
+  /* Section marks: alert-orange terminal capitals behind a solid bar */
+  .at-section-eyebrow {
+    @apply inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.18em] text-warning select-none;
+  }
+  .at-section-eyebrow::before {
+    content: "";
+    width: 3px;
+    height: 0.9em;
+    background: #FF8A1F;
+  }
+
+  .at-code-well {
+    @apply rounded bg-dark-surface-container-lowest border border-dark-outline-variant px-3 py-2 font-mono text-mono-sm text-accent overflow-x-auto;
+  }
+
+  .at-badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-sm border font-mono text-[11px] leading-4 uppercase tracking-wider tabular-nums;
+  }
+
+  /* Warning band: black-and-orange hazard stripes, for notices that need attention */
+  .at-hazard {
+    background-image: repeating-linear-gradient(-45deg, #FF8A1F 0 10px, #0A0710 10px 20px);
+  }
+}
+
+/* Navigation: the selected entry gets a green bar on its left edge */
+.nav-link {
+  position: relative;
+}
+.nav-link.bg-dark-surface-container-high::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  background: #A6E22E;
+  box-shadow: 0 0 8px rgba(166, 226, 46, 0.6);
+}
+
+/* Library tabs: condensed capitals */
+.library-tab {
+  @apply font-label uppercase tracking-[0.08em];
+}
+
+/* Game covers: a thin frame that lights up green on hover */
+.game-card {
+  transition: box-shadow 120ms ease-out, transform 120ms ease-out;
+}
+.game-card:hover {
+  box-shadow: 0 0 0 1px rgba(166, 226, 46, 0.7), 0 0 18px -4px rgba(166, 226, 46, 0.45);
+}
+
+/* Faint hexagon grid for headers and diagnostic panels */
+.tech-grid-surface {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0l14 8v16L14 32 0 24V8zM14 32l14 8v16M14 32L0 40v16' fill='none' stroke='%23B48CFF' stroke-opacity='0.07' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 28px 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

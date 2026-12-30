@@ -328,9 +328,15 @@ class BackendContext:
         mod_folder = loader.target if isinstance(loader, ModFolderLoader) else ""
         # "ready" means BepInEx's preloader for BepInEx, and the loader runtime in the profile for the others
         preloader = find_bepinex_preloader(pdir) if loader.id.startswith("bepinex") else loader.runtime_entry(pdir)
-        install_dir = ov.game_dir or game.detected_install_dir
-        exe_file = find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None)
-        disk_bytes, updated = self._dir_size(install_dir)
+        resolved_dir = self.launcher.resolve_game_dir(game)
+        size_dir = ov.game_dir or game.detected_install_dir or (str(resolved_dir) if resolved_dir else None)
+        install_dir = str(resolved_dir) if resolved_dir else (ov.game_dir or game.detected_install_dir)
+        exe_file = (
+            Path(ov.exe_path)
+            if (ov.exe_path and Path(ov.exe_path).is_file())
+            else (find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None))
+        )
+        disk_bytes, updated = self._dir_size(size_dir)
         total_min = game.steam_playtime_minutes + ov.playtime_seconds // 60
         last_ts = max(game.steam_last_played, ov.last_played_ts)
         is_local = game.is_standalone_local
@@ -427,6 +433,7 @@ class BackendContext:
             "data_dir": str(self.storage.data_dir),
             "is_snap_steam": False,
             "r2modman_data_dir": self.system.r2modman_data_dir,
+            "mcp": None,  # The MCP server and deep diagnostics are Linux-only for now
         }
 
     def build_full_state(self) -> dict[str, Any]:

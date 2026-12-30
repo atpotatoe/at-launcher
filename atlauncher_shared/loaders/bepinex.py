@@ -82,6 +82,12 @@ def with_il2cpp_paths(lines: list[str], coreclr_path: str, corlib_dir: str) -> l
     return out
 
 
+# What proves an archive carries BepInEx itself: 5 (Mono), 6 Mono and 6 IL2CPP, as published on GitHub or Thunderstore
+_PACK_PRELOADERS = tuple(
+    "/".join(parts).lower() for parts in BEPINEX_PRELOADER_CANDIDATES if parts[-1] != "BepInEx.Preloader.Core.dll"
+)
+
+
 def detect_bepinex_pack(full_name: str, namelist: list[str]) -> tuple[bool, str]:
     lower_full = full_name.lower()
     top_dirs: set[str] = set()
@@ -95,18 +101,33 @@ def detect_bepinex_pack(full_name: str, namelist: list[str]) -> tuple[bool, str]
             return True, td + "/"
 
     norm_set = {n.replace("\\", "/").lstrip("/").lower() for n in namelist}
-    has_preloader = any(n.endswith("bepinex/core/bepinex.preloader.dll") for n in norm_set)
+    has_preloader = any(n.endswith(_PACK_PRELOADERS) for n in norm_set)
     has_doorstop = any(
         n.endswith("winhttp.dll") or n.endswith("doorstop_config.ini") or n.endswith("libdoorstop.so")
         for n in norm_set
     )
     if has_preloader and (has_doorstop or "bepinexpack" in lower_full or lower_full.endswith("-bepinex")):
         for td in sorted(top_dirs):
-            if any(n.startswith(td.lower() + "/bepinex/core/bepinex.preloader.dll") for n in norm_set):
+            if any(td.lower() + "/" + preloader in norm_set for preloader in _PACK_PRELOADERS):
                 return True, td + "/"
         return True, ""
 
     return False, ""
+
+
+# Miside Custom Models Loader reads models from these folders of BepInEx/plugins/models, never from a mod's own folder
+MODEL_SUFFIX = ".vrmmod"
+_MODEL_DIRS = {
+    "all", "cappie", "crazy_mita", "kind_mita", "mila", "player", "short_haired_mita", "sleepy_mita",
+}
+
+
+def model_destination(parts: tuple[str, ...]) -> Optional[Path]:
+    """Where a `.vrmmod` model goes: the character folder it is packed in, or `all`. None for any other file."""
+    if not parts[-1].lower().endswith(MODEL_SUFFIX):
+        return None
+    folder = parts[-2].lower() if len(parts) > 1 else ""
+    return Path("BepInEx", "plugins", "models", folder if folder in _MODEL_DIRS else "all", parts[-1])
 
 
 def resolve_bepinex_destination(
@@ -129,6 +150,10 @@ def resolve_bepinex_destination(
         if len(parts) == 1 and parts[0].lower() in METADATA_FILES:
             return None
         return Path(*parts)
+
+    model = model_destination(parts)
+    if model is not None:
+        return model
 
     top_low = parts[0].lower()
     if len(parts) == 1 and top_low in METADATA_FILES:
@@ -247,6 +272,7 @@ class BepInExLoader(ModLoader):
             Path("BepInEx", "plugins"),
             Path("BepInEx", "config"),
             Path("BepInEx", "patchers"),
+            Path("BepInEx", "plugins", "models"),
         ]
 
     def runtime_entry(self, profile_dir: Path) -> Optional[Path]:

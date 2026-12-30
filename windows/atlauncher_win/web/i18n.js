@@ -794,6 +794,37 @@
     'Carpeta de mods del juego: {folder}': ['Game mod folder: {folder}', 'Pasta de mods do jogo: {folder}', 'Dossier de mods du jeu : {folder}', 'Mod-Ordner des Spiels: {folder}', 'ゲームのModフォルダー: {folder}'],
     'Los mods del perfil se copian a {folder} al iniciar con mods y se quitan al iniciar Vanilla.': ['The profile\'s mods are copied to {folder} when you launch modded and removed when you launch vanilla.', 'Os mods do perfil são copiados para {folder} ao iniciar com mods e removidos ao iniciar Vanilla.', 'Les mods du profil sont copiés dans {folder} au lancement avec mods et retirés au lancement Vanilla.', 'Die Mods des Profils werden beim Start mit Mods nach {folder} kopiert und beim Vanilla-Start entfernt.', 'プロファイルのModはMod有効で起動すると {folder} にコピーされ、バニラで起動すると取り除かれます。'],
     'Este cargador no necesita overrides de Proton: inicia el juego desde AT Launcher para que copie tus mods a la carpeta del juego.': ['This loader needs no Proton overrides: launch the game from AT Launcher so it copies your mods into the game folder.', 'Este carregador não precisa de overrides do Proton: inicie o jogo pelo AT Launcher para que ele copie seus mods para a pasta do jogo.', 'Ce chargeur n\'a pas besoin d\'overrides Proton : lancez le jeu depuis AT Launcher pour qu\'il copie vos mods dans le dossier du jeu.', 'Dieser Loader braucht keine Proton-Overrides: Starte das Spiel aus AT Launcher, damit es deine Mods in den Spielordner kopiert.', 'このローダーにProtonのオーバーライドは不要です。AT Launcherからゲームを起動すると、Modがゲームフォルダーにコピーされます。'],
+    // Game version on Linux (native build or Proton) and the Steam launch option for native mods
+    'Versión del juego en Linux': ['Game version on Linux', 'Versão do jogo no Linux', 'Version du jeu sous Linux', 'Spielversion unter Linux', 'Linuxでのゲームのバージョン'],
+    'Automática (la que instaló Steam)': ['Automatic (the one Steam installed)', 'Automática (a que a Steam instalou)', 'Automatique (celle installée par Steam)', 'Automatisch (die von Steam installierte)', '自動 (Steamがインストールしたもの)'],
+    'Linux nativa': ['Native Linux', 'Linux nativo', 'Linux natif', 'Natives Linux', 'Linuxネイティブ'],
+    'Steam tiene instalada la versión de Windows (se juega con Proton).': ['Steam has the Windows version installed (played with Proton).', 'A Steam instalou a versão para Windows (joga-se com Proton).', 'Steam a installé la version Windows (jouée avec Proton).', 'Steam hat die Windows-Version installiert (läuft mit Proton).', 'SteamにはWindows版がインストールされています (Protonでプレイ)。'],
+    'Steam tiene instalada la versión de Linux.': ['Steam has the Linux version installed.', 'A Steam instalou a versão para Linux.', 'Steam a installé la version Linux.', 'Steam hat die Linux-Version installiert.', 'SteamにはLinux版がインストールされています。'],
+    'Versión del juego en Linux: {name}': ['Game version on Linux: {name}', 'Versão do jogo no Linux: {name}', 'Version du jeu sous Linux : {name}', 'Spielversion unter Linux: {name}', 'Linuxでのゲームのバージョン: {name}'],
+    'Para que Steam cargue los mods en la versión de Linux, añade esto una vez en Steam: Propiedades del juego → General → Opciones de lanzamiento. Iniciado desde Steam sin AT Launcher, el juego sigue sin mods.': [
+      'For Steam to load the mods into the Linux version, add this once in Steam: game Properties → General → Launch Options. Started from Steam without AT Launcher, the game still runs without mods.',
+      'Para a Steam carregar os mods na versão para Linux, adicione isto uma vez na Steam: Propriedades do jogo → Geral → Opções de inicialização. Iniciado pela Steam sem o AT Launcher, o jogo continua sem mods.',
+      'Pour que Steam charge les mods dans la version Linux, ajoutez ceci une fois dans Steam : Propriétés du jeu → Général → Options de lancement. Lancé depuis Steam sans AT Launcher, le jeu reste sans mods.',
+      'Damit Steam die Mods in die Linux-Version lädt, füge dies einmal in Steam hinzu: Eigenschaften des Spiels → Allgemein → Startoptionen. Ohne AT Launcher aus Steam gestartet, läuft das Spiel weiter ohne Mods.',
+      'SteamがLinux版にModを読み込むよう、Steamで一度だけこれを追加してください: ゲームのプロパティ → 一般 → 起動オプション。AT Launcherを使わずSteamから起動した場合、ゲームはModなしで動きます。',
+    ],
+    'Opción de lanzamiento copiada': ['Launch option copied', 'Opção de inicialização copiada', 'Option de lancement copiée', 'Startoption kopiert', '起動オプションをコピーしました'],
+    'El último inicio con mods no pasó por esta opción, así que el juego se inició sin mods. Revisa que esté en Steam.': [
+      'The last modded start did not go through this option, so the game started without mods. Check that it is set in Steam.',
+      'O último início com mods não passou por esta opção, então o jogo iniciou sem mods. Verifique se ela está na Steam.',
+      "Le dernier lancement avec mods n'est pas passé par cette option, donc le jeu a démarré sans mods. Vérifiez qu'elle est bien dans Steam.",
+      'Der letzte Start mit Mods lief nicht über diese Option, daher startete das Spiel ohne Mods. Prüfe, ob sie in Steam eingetragen ist.',
+      '前回のMod付き起動はこのオプションを通らなかったため、ゲームはModなしで起動しました。Steamに設定されているか確認してください。',
+    ],
+    'Funciona: Steam usó la opción el {date}.': ['Working: Steam used the option on {date}.', 'Funciona: a Steam usou a opção em {date}.', "Ça marche : Steam a utilisé l'option le {date}.", 'Funktioniert: Steam hat die Option am {date} verwendet.', '動作中: Steamが{date}にこのオプションを使用しました。'],
+    'Steam ya tiene la opción; se comprobará en el próximo inicio con mods.': ['Steam already has the option; it will be checked on the next modded start.', 'A Steam já tem a opção; ela será verificada no próximo início com mods.', "Steam a déjà l'option ; elle sera vérifiée au prochain lancement avec mods.", 'Steam hat die Option bereits; sie wird beim nächsten Start mit Mods geprüft.', 'Steamにはすでにオプションがあります。次回のMod付き起動で確認されます。'],
+    'Aún no está en Steam. (Steam guarda sus opciones al cerrarse, así que puede tardar en verse aquí.)': [
+      'Not in Steam yet. (Steam saves its options when it closes, so it may take a while to show here.)',
+      'Ainda não está na Steam. (A Steam salva suas opções ao fechar, então pode demorar a aparecer aqui.)',
+      "Pas encore dans Steam. (Steam enregistre ses options à sa fermeture, cela peut donc prendre du temps à apparaître ici.)",
+      'Noch nicht in Steam. (Steam speichert seine Optionen beim Beenden, daher kann es dauern, bis es hier erscheint.)',
+      'まだSteamに設定されていません。(Steamは終了時に設定を保存するため、ここに表示されるまで時間がかかることがあります。)',
+    ],
     'Carpeta de mods (sin cargador)': ['Mod folder (no loader)', 'Pasta de mods (sem carregador)', 'Dossier de mods (sans chargeur)', 'Mod-Ordner (ohne Loader)', 'Modフォルダー (ローダーなし)'],
     'Carpeta de mods ({path})': ['Mod folder ({path})', 'Pasta de mods ({path})', 'Dossier de mods ({path})', 'Mod-Ordner ({path})', 'Modフォルダー ({path})'],
     'Carpeta dentro del juego donde van los mods (ej. Mods)': ['Folder inside the game where mods go (e.g. Mods)', 'Pasta dentro do jogo onde ficam os mods (ex. Mods)', 'Dossier du jeu où vont les mods (ex. Mods)', 'Ordner im Spiel, in den die Mods kommen (z. B. Mods)', 'ゲーム内のModを置くフォルダー (例: Mods)'],
@@ -846,6 +877,81 @@
     'Idioma cambiado a {name}': ['Language changed to {name}', 'Idioma alterado para {name}', 'Langue changée en {name}', 'Sprache geändert zu {name}', '言語を {name} に変更しました'],
     'Consola externa de BepInEx activada': ['External BepInEx console enabled', 'Console externo do BepInEx ativado', 'Console externe BepInEx activée', 'Externe BepInEx-Konsole aktiviert', 'BepInEx外部コンソールを有効化しました'],
     'Consola externa de BepInEx ocultada': ['External BepInEx console hidden', 'Console externo do BepInEx ocultado', 'Console externe BepInEx masquée', 'Externe BepInEx-Konsole ausgeblendet', 'BepInEx外部コンソールを非表示にしました'],
+
+    // Workstation Rail, MCP, Scoped Settings & Game/Mod Guides
+    'Explorar': ['Explore', 'Explorar', 'Explorer', 'Entdecken', '探索'],
+    'Guía de juegos y mods': ['Games & Mods Guide', 'Guia de jogos e mods', 'Guide jeux et mods', 'Spiele- & Mod-Guide', 'ゲーム・Modガイド'],
+    'Juego activo': ['Active game', 'Jogo ativo', 'Jeu actif', 'Aktives Spiel', '選択中のゲーム'],
+    'Sistema y Configuración': ['System & Configuration', 'Sistema e Configuração', 'Système et Configuration', 'System & Konfiguration', 'システムと設定'],
+    'Servidor MCP e IA': ['MCP & AI Server', 'Servidor MCP e IA', 'Serveur MCP et IA', 'MCP- & KI-Server', 'MCP・AIサーバー'],
+    'Configuración': ['Configuration', 'Configuração', 'Configuration', 'Konfiguration', '設定'],
+    'Cómo usar mods': ['How to mod', 'Como usar mods', 'Comment modder', 'Modding-Anleitung', 'Modの使い方'],
+    'Buscar mods online': ['Browse online mods', 'Buscar mods online', 'Chercher des mods en ligne', 'Online-Mods suchen', 'オンラインModを探す'],
+    'Explorar mods online': ['Browse online mods', 'Explorar mods online', 'Explorer les mods en ligne', 'Online-Mods durchsuchen', 'オンラインModを探す'],
+    'Mods online': ['Online mods', 'Mods online', 'Mods en ligne', 'Online-Mods', 'オンラインMod'],
+    'Juegos detectados': ['Detected games', 'Jogos detectados', 'Jeux détectés', 'Erkannte Spiele', '検出されたゲーム'],
+    'Estado y actividad': ['Status & activity', 'Estado e atividade', 'État et activité', 'Status & Aktivität', 'ステータスと履歴'],
+    'Ficha técnica': ['Technical specs', 'Ficha técnica', 'Fiche technique', 'Technische Daten', '技術仕様'],
+    'Cargador activo': ['Active loader', 'Carregador ativo', 'Chargeur actif', 'Aktiver Loader', '使用ローダー'],
+    'Estado de instalación': ['Install status', 'Estado da instalação', "État d'installation", 'Installationsstatus', 'インストール状態'],
+    'Perfil y mods configurados': ['Profile & configured mods', 'Perfil e mods configurados', 'Profil et mods configurés', 'Profil & konfigurierte Mods', 'プロファイルと設定済みMod'],
+    'Guía': ['Guide', 'Guia', 'Guide', 'Anleitung', 'ガイド'],
+    'Ver guía completa': ['View full guide', 'Ver guia completo', 'Voir le guide complet', 'Vollständige Anleitung', '完全ガイドを見る'],
+    'Importar mod local (.zip / .dll)': ['Import local mod (.zip / .dll)', 'Importar mod local (.zip / .dll)', 'Importer mod local (.zip / .dll)', 'Lokalen Mod importieren (.zip / .dll)', 'ローカルModを追加 (.zip / .dll)'],
+    'Importar archivo local': ['Import local file', 'Importar arquivo local', 'Importer un fichier local', 'Lokale Datei importieren', 'ローカルファイルを追加'],
+    'Cómo funcionan Thunderstore y Nexus': ['How Thunderstore & Nexus work', 'Como funcionam Thunderstore e Nexus', 'Fonctionnement Thunderstore et Nexus', 'So funktionieren Thunderstore & Nexus', 'ThunderstoreとNexusの使い方'],
+    'Editor de Configuración (.cfg)': ['Configuration Editor (.cfg)', 'Editor de Configuração (.cfg)', 'Éditeur de Configuration (.cfg)', 'Konfigurations-Editor (.cfg)', '設定エディター (.cfg)'],
+    'Archivos en el perfil': ['Files in profile', 'Arquivos no perfil', 'Fichiers du profil', 'Dateien im Profil', 'プロファイル内のファイル'],
+    'Iniciar con Mods para generar archivos .cfg': ['Launch Modded to generate .cfg files', 'Iniciar com Mods para gerar arquivos .cfg', 'Lancer avec Mods pour générer les .cfg', 'Mit Mods starten, um .cfg-Dateien zu erzeugen', 'Mod有効で起動して .cfg を生成'],
+    'Solo errores y avisos': ['Errors & warnings only', 'Apenas erros e avisos', 'Erreurs et alertes uniquement', 'Nur Fehler & Warnungen', 'エラーと警告のみ'],
+    'Sin salida registrada todavía. Inicia el juego con mods para generar registros.': [
+      'No log output yet. Launch the game modded to generate logs.',
+      'Nenhuma saída registrada ainda. Inicie o jogo com mods para gerar logs.',
+      'Aucune sortie enregistrée. Lancez le jeu avec mods pour générer des journaux.',
+      'Noch keine Protokollausgabe. Starte das Spiel mit Mods, um Logs zu erzeugen.',
+      'ログ出力がまだありません。Mod有効でゲームを起動すると生成されます。',
+    ],
+    'No se detectaron líneas de error o advertencia en este registro.': [
+      'No error or warning lines found in this log.',
+      'Nenhuma linha de erro ou aviso encontrada neste registro.',
+      "Aucune ligne d'erreur ou d'avertissement détectée dans ce journal.",
+      'Keine Fehler- oder Warnzeilen in diesem Protokoll gefunden.',
+      'このログにエラーや警告の行は見つかりませんでした。',
+    ],
+    'Diagnóstico, Sistema y Proton': ['Diagnostics, System & Proton', 'Diagnóstico, Sistema e Proton', 'Diagnostic, Système et Proton', 'Diagnose, System & Proton', '診断・システム・Proton'],
+    'Diagnóstico, Sistema y Doorstop': ['Diagnostics, System & Doorstop', 'Diagnóstico, Sistema e Doorstop', 'Diagnostic, Système et Doorstop', 'Diagnose, System & Doorstop', '診断・システム・Doorstop'],
+    'Ejecutar diagnóstico profundo': ['Run deep diagnostic', 'Executar diagnóstico profundo', 'Lancer un diagnostic approfondi', 'Tiefendiagnose ausführen', '詳細診断を実行'],
+    'Diagnóstico con IA (MCP)': ['AI Diagnostics (MCP)', 'Diagnóstico com IA (MCP)', 'Diagnostic IA (MCP)', 'KI-Diagnose (MCP)', 'AI診断 (MCP)'],
+    'Juego actual': ['Current game', 'Jogo atual', 'Jeu actuel', 'Aktuelles Spiel', '現在のゲーム'],
+    'Perfiles y r2modman (.r2z)': ['Profiles & r2modman (.r2z)', 'Perfis e r2modman (.r2z)', 'Profils et r2modman (.r2z)', 'Profile & r2modman (.r2z)', 'プロファイル・r2modman (.r2z)'],
+    'Global, Idioma y Nexus Mods': ['Global, Language & Nexus Mods', 'Global, Idioma e Nexus Mods', 'Global, Langue et Nexus Mods', 'Global, Sprache & Nexus Mods', '全体設定・言語・Nexus Mods'],
+    'Separada claramente entre ajustes del juego activo, perfiles r2modman y preferencias globales de AT Launcher.': [
+      'Clearly organized into current game overrides, r2modman profiles, and global AT Launcher preferences.',
+      'Organizada claramente entre ajustes do jogo ativo, perfis r2modman e preferências globais do AT Launcher.',
+      'Organisée clairement entre paramètres du jeu actif, profils r2modman et préférences globales AT Launcher.',
+      'Klar getrennt nach Einstellungen des aktiven Spiels, r2modman-Profilen und globalen AT Launcher-Optionen.',
+      '選択中のゲーム設定、r2modmanプロファイル、AT Launcher全体設定に整理されています。',
+    ],
+    'Crear o cambiar perfil': ['Create or switch profile', 'Criar ou trocar perfil', 'Créer ou changer de profil', 'Profil erstellen oder wechseln', 'プロファイル作成・切替'],
+    'Servidor MCP y Diagnóstico con IA': ['MCP Server & AI Troubleshooting', 'Servidor MCP e Diagnóstico com IA', 'Serveur MCP et Diagnostic IA', 'MCP-Server & KI-Diagnose', 'MCPサーバーとAI診断'],
+    'Diagnosticar todos mis juegos': ['Diagnose all my games', 'Diagnosticar todos os meus jogos', 'Diagnostiquer tous mes jeux', 'Alle meine Spiele diagnostizieren', 'すべてのゲームを診断'],
+    'Instalar comando MCP': ['Install MCP command', 'Instalar comando MCP', 'Installer la commande MCP', 'MCP-Befehl installieren', 'MCPコマンドをインストール'],
+    'Copiar configuración': ['Copy configuration', 'Copiar configuração', 'Copier la configuration', 'Konfiguration kopieren', '設定をコピー'],
+    'Configuración MCP copiada al portapapeles': ['MCP configuration copied to clipboard', 'Configuração MCP copiada', 'Configuration MCP copiée', 'MCP-Konfiguration kopiert', 'MCP設定をコピーしました'],
+    'Prompt copiado al portapapeles': ['Prompt copied to clipboard', 'Prompt copiado', 'Prompt copié', 'Prompt kopiert', 'プロンプトをコピーしました'],
+    'Guía clara de Juegos, Cargadores y Mods': ['Clear Guide to Games, Loaders & Mods', 'Guia claro de Jogos, Carregadores e Mods', 'Guide clair des Jeux, Chargeurs et Mods', 'Klare Anleitung zu Spielen, Loadern & Mods', 'ゲーム・ローダー・Mod完全ガイド'],
+    'Añadir un juego': ['Add a game', 'Adicionar um jogo', 'Ajouter un jeu', 'Spiel hinzufügen', 'ゲームを追加'],
+    'Ir a Mods online': ['Go to Online Mods', 'Ir para Mods online', 'Aller aux Mods en ligne', 'Zu Online-Mods', 'オンラインModへ'],
+    'Ir a Diagnóstico': ['Go to Diagnostics', 'Ir para Diagnóstico', 'Aller au Diagnostic', 'Zur Diagnose', '診断を開く'],
+    'Configurar MCP': ['Configure MCP', 'Configurar MCP', 'Configurer MCP', 'MCP einrichten', 'MCPを設定'],
+    'Explorar mods': ['Browse mods', 'Explorar mods', 'Parcourir les mods', 'Mods durchsuchen', 'Modを探す'],
+    'Importar local': ['Import local', 'Importar local', 'Importer local', 'Lokal importieren', 'ローカル追加'],
+    'Diagnóstico': ['Diagnostics', 'Diagnóstico', 'Diagnostic', 'Diagnose', '診断'],
+    'SALUDABLE': ['HEALTHY', 'SAUDÁVEL', 'SAIN', 'GESUND', '正常'],
+    'CON AVISOS': ['WARNINGS', 'COM AVISOS', 'AVERTISSEMENTS', 'MIT WARNUNGEN', '警告あり'],
+    'REQUIERE ATENCIÓN': ['NEEDS ATTENTION', 'REQUER ATENÇÃO', 'ATTENTION REQUISE', 'PRÜFUNG NÖTIG', '要確認'],
+    'COMANDO INSTALADO EN ~/.local/bin': ['COMMAND INSTALLED IN ~/.local/bin', 'COMANDO INSTALADO EM ~/.local/bin', 'COMMANDE INSTALLÉE DANS ~/.local/bin', 'BEFEHL IN ~/.local/bin INSTALLIERT', '~/.local/bin に導入済み'],
+    'EJECUTABLE LOCAL DISPONIBLE': ['LOCAL BINARY READY', 'EXECUTÁVEL LOCAL DISPONÍVEL', 'EXÉCUTABLE LOCAL DISPONIBLE', 'LOKALE DATEI BEREIT', 'ローカル実行可能'],
   };
 
   const LANG_INDEX = { en: 0, pt: 1, fr: 2, de: 3, ja: 4 };
@@ -878,7 +984,10 @@
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         const tag = parent.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'TEXTAREA') {
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'TEXTAREA' || tag === 'CODE') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (parent.closest && parent.closest('[data-no-i18n]')) {
           return NodeFilter.FILTER_REJECT;
         }
         if (parent.classList && parent.classList.contains('material-symbols-outlined')) {

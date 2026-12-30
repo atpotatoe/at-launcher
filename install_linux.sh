@@ -40,6 +40,10 @@ else
   cp -a "${SRC_DIR}/assets" "${TARGET_DIR}/"
   cp -f "${SRC_DIR}/at-launcher" "${SRC_DIR}/install_desktop.sh" "${SRC_DIR}/requirements.txt" "${TARGET_DIR}/"
   chmod +x "${TARGET_DIR}/at-launcher" "${TARGET_DIR}/install_desktop.sh"
+  if [ -f "${SRC_DIR}/at-launcher-mcp" ]; then
+    cp -f "${SRC_DIR}/at-launcher-mcp" "${TARGET_DIR}/"
+    chmod +x "${TARGET_DIR}/at-launcher-mcp"
+  fi
 fi
 
 echo "[2/3] Checking Python dependencies (requests, PyYAML, py7zr, libarchive-c)..."

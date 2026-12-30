@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from . import __version__
 from .core.artwork import ArtworkManager
 from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepinex_cfg_entries
+from .core.diagnostics import diagnose_all_games, diagnose_game
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
@@ -309,9 +310,15 @@ class BackendContext:
             rt_label = loader.runtime_display_name or loader.display_name
             bepinex_ver = f"{rt_label} {bep_mod.version}" if bep_mod else (f"{rt_label} listo" if preloader else f"Sin {rt_label}")
 
-        install_dir = ov.game_dir or game.detected_install_dir
-        exe_file = find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None)
-        disk_bytes, updated_label = self._compute_dir_size_fast(install_dir) if include_heavy else (0, "—")
+        resolved_dir = self.launcher.resolve_game_dir(game)
+        size_dir = ov.game_dir or game.detected_install_dir or (str(resolved_dir) if resolved_dir else None)
+        install_dir = str(resolved_dir) if resolved_dir else (ov.game_dir or game.detected_install_dir)
+        exe_file = (
+            Path(ov.exe_path)
+            if (ov.exe_path and Path(ov.exe_path).is_file())
+            else (find_game_executable(install_dir, game) if install_dir else (Path(game.exe_path) if game.exe_path else None))
+        )
+        disk_bytes, updated_label = self._compute_dir_size_fast(size_dir) if include_heavy else (0, "—")
 
         local_minutes = ov.playtime_seconds // 60
         total_playtime_min = game.steam_playtime_minutes + local_minutes
@@ -455,6 +462,25 @@ class BackendContext:
                 if pname not in protons:
                     protons.append(pname)
 
+        import shutil
+
+        local_mcp_bin = Path.home() / ".local" / "bin" / "at-launcher-mcp"
+        usr_mcp_bin = Path("/usr/bin/at-launcher-mcp")
+        repo_mcp_bin = PROJECT_ROOT / "at-launcher-mcp"
+        which_mcp = shutil.which("at-launcher-mcp")
+        if local_mcp_bin.is_file() or os.access(local_mcp_bin, os.X_OK):
+            mcp_installed = True
+            mcp_cmd = str(local_mcp_bin)
+        elif which_mcp:
+            mcp_installed = True
+            mcp_cmd = which_mcp
+        elif usr_mcp_bin.is_file() or os.access(usr_mcp_bin, os.X_OK):
+            mcp_installed = True
+            mcp_cmd = str(usr_mcp_bin)
+        else:
+            mcp_installed = False
+            mcp_cmd = str(repo_mcp_bin if repo_mcp_bin.is_file() else local_mcp_bin)
+
         banner_pill = f"{self.system.os_name} ({self.system.session_type}) • {steam_label}"
         return {
             "version": __version__,
@@ -475,6 +501,13 @@ class BackendContext:
             "wine_executable": self.system.wine_executable or "",
             "data_dir": str(self.storage.data_dir),
             "is_snap_steam": self.system.is_snap_steam,
+            "mcp": {
+                "installed": mcp_installed,
+                "command": mcp_cmd,
+                "module_command": "python3 -m atlauncher_app.mcp_server",
+                "tools_count": 15,
+                "antigravity_config_path": str(Path.home() / ".gemini" / "config" / "mcp_config.json"),
+            },
         }
 
     def build_full_state(self) -> dict[str, Any]:
@@ -698,6 +731,24 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 else:
                     self.send_response(404)
                     self.end_headers()
+                return
+
+            if path == "/api/diagnostics":
+                slug = (qs.get("game") or [""])[0].strip()
+                if slug:
+                    game = self.ctx.get_game(slug)
+                    if not game:
+                        self._send_json({"error": f"Juego no encontrado: {slug}"}, 404)
+                        return
+                    self._send_json(
+                        diagnose_game(self.ctx.system, self.ctx.storage, self.ctx.launcher, game)
+                    )
+                else:
+                    self._send_json(
+                        diagnose_all_games(
+                            self.ctx.system, self.ctx.storage, self.ctx.launcher, self.ctx.games, installed_only=True
+                        )
+                    )
                 return
 
             if path == "/api/mods":

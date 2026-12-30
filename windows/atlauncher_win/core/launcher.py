@@ -15,6 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
 
+from atlauncher_shared.bepinex_folder import (
+    has_own_bepinex,
+    link_profile_folder,
+    occupied_warning,
+    unlink_profile_folder,
+)
 from atlauncher_shared.launch_prep import (
     game_dir_backup_root,
     links_root_for,
@@ -30,6 +36,8 @@ from .storage import StorageManager
 from .system_detect import find_game_executable
 
 DEPLOY_MANIFEST = ".atlauncher_deployed.json"
+# Added to a Doorstop file the user had in the game folder before AT Launcher put its own there
+ORIGINAL_SUFFIX = ".atlauncher-original"
 DOORSTOP_SHIM_FILES = [
     "winhttp.dll",
     "version.dll",
@@ -252,11 +260,20 @@ class GameLauncher:
         override = self.storage.settings.get_game_override(game.slug)
         if override.game_dir and Path(override.game_dir).is_dir():
             return Path(override.game_dir)
+        if override.exe_path and Path(override.exe_path).is_file():
+            return Path(override.exe_path).parent
         if game.detected_install_dir and Path(game.detected_install_dir).is_dir():
-            return Path(game.detected_install_dir)
-        exe_str = override.exe_path or game.exe_path
-        if exe_str and Path(exe_str).is_file():
-            return Path(exe_str).parent
+            root = Path(game.detected_install_dir)
+            exe = find_game_executable(root, game)
+            if exe and exe.is_file() and exe.parent != root:
+                try:
+                    exe.resolve().relative_to(root.resolve())
+                    return exe.parent
+                except ValueError:
+                    pass
+            return root
+        if game.exe_path and Path(game.exe_path).is_file():
+            return Path(game.exe_path).parent
         return None
 
     def resolve_steam_executable(self) -> str:
@@ -282,9 +299,13 @@ class GameLauncher:
         profile_name: str,
         game_dir: Path,
         modded: bool,
+        own_bepinex_on: bool = False,
     ) -> tuple[int, Optional[Path]]:
+        """Point the game folder's Doorstop at the profile (modded), or switch it off.
+
+        `own_bepinex_on` leaves on the Doorstop of a BepInEx the user installed in the game folder themselves."""
         pdir = self.storage.profile_dir(game.slug, profile_name)
-        doorstop_major = detect_doorstop_major_version(pdir)
+        doorstop_major = detect_doorstop_major_version(game_dir if own_bepinex_on else pdir)
         preloader = find_bepinex_preloader(pdir)
 
         manifest_path = game_dir / DEPLOY_MANIFEST
@@ -300,6 +321,8 @@ class GameLauncher:
                 src = pdir / fname
                 if src.is_file():
                     dst = game_dir / fname
+                    if dst.is_file() and fname not in deployed:  # The user's own: put back by clean_game_dir
+                        shutil.copy2(dst, game_dir / (fname + ORIGINAL_SUFFIX))
                     if dst.exists():
                         try:
                             os.chmod(dst, stat.S_IWRITE)
@@ -326,7 +349,7 @@ class GameLauncher:
         elif ini_in_game.is_file():
             update_doorstop_config_ini(
                 ini_in_game,
-                enabled=False,
+                enabled=own_bepinex_on,
                 target_assembly_path="",
                 doorstop_major=doorstop_major,
             )
@@ -341,10 +364,21 @@ class GameLauncher:
 
         return doorstop_major, preloader
 
+    @staticmethod
+    def _put_back_original(target: Path) -> None:
+        original = target.with_name(target.name + ORIGINAL_SUFFIX)
+        if original.is_file() and not target.exists():
+            try:
+                original.replace(target)
+            except OSError:
+                pass
+
     def clean_game_dir(self, game_dir: str | Path, game_slug: str = "") -> list[str]:
         """Remove Doorstop files and, given the game's slug, undo any in-folder loader deploy."""
         gdir = Path(game_dir)
         removed: list[str] = []
+        if unlink_profile_folder(gdir, self.storage.profiles_root):
+            removed.append("BepInEx")
         if game_slug:
             err = restore_game_dir(gdir, game_dir_backup_root(self.storage.data_dir, game_slug), changed=removed)
             if err:
@@ -368,6 +402,7 @@ class GameLauncher:
                     removed.append(rel)
                 except OSError:
                     pass
+            self._put_back_original(target)
         try:
             manifest_path.unlink()
         except OSError:
@@ -451,6 +486,20 @@ class GameLauncher:
                 command=[],
             )
 
+        # Clean stale Doorstop files from an outer Steam folder when the executable lives in a subfolder.
+        if game.detected_install_dir and Path(game.detected_install_dir).is_dir():
+            outer_dir = Path(game.detected_install_dir)
+            try:
+                if outer_dir.resolve() != game_dir.resolve() and (outer_dir / DEPLOY_MANIFEST).is_file():
+                    stale_outer = self.clean_game_dir(outer_dir)
+                    if stale_outer:
+                        emit(
+                            f"[AT Launcher] Limpiados {len(stale_outer)} archivos de Doorstop de la carpeta padre "
+                            f"{outer_dir} (ejecutable en {game_dir})"
+                        )
+            except OSError:
+                pass
+
         pdir = self.storage.profile_dir(game.slug, profile_name)
         override = self.storage.settings.get_game_override(game.slug)
         extra_args = shlex.split(override.extra_launch_args, posix=(sys.platform != "win32")) if override.extra_launch_args.strip() else []
@@ -524,9 +573,26 @@ class GameLauncher:
                 state_lbl = "activada" if override.bepinex_console else "ocultada (logs en disco activos)"
                 emit(f"[BepInEx] Consola externa {state_lbl} en BepInEx.cfg")
 
+        own_bepinex = in_folder and loader.works_with_own_bepinex and has_own_bepinex(game_dir)
         doorstop_major, preloader = self.deploy_doorstop(
-            game=game, profile_name=profile_name, game_dir=game_dir, modded=doorstop_modded
+            game=game,
+            profile_name=profile_name,
+            game_dir=game_dir,
+            modded=doorstop_modded,
+            own_bepinex_on=own_bepinex and modded,
         )
+        if own_bepinex:
+            emit(f"[BepInEx] BepInEx de la carpeta del juego {'activado' if modded else 'desactivado (Vanilla)'}")
+        launch_note = ""
+        if doorstop_modded and is_il2cpp_preloader(preloader):
+            linked = link_profile_folder(game_dir, pdir, self.storage.profiles_root)
+            if linked == "occupied":
+                launch_note = f" Aviso: {occupied_warning(game.name)}"
+                emit(f"[BepInEx]{launch_note}")
+            elif linked == "failed":
+                emit("[BepInEx] No se pudo enlazar la carpeta BepInEx del perfil en la del juego; algunos mods la buscan ahí")
+        else:
+            unlink_profile_folder(game_dir, self.storage.profiles_root)
         if not in_folder:
             emit(f"[AT Launcher] Doorstop v{doorstop_major} {'activado' if modded else 'desactivado (Vanilla)'} en {game_dir}")
 
@@ -566,7 +632,7 @@ class GameLauncher:
             mode_label = "con Mods" if modded else "Vanilla"
             return LaunchResult(
                 ok=True,
-                message=f"Iniciando {game.name} ({mode_label}) mediante Steam...",
+                message=f"Iniciando {game.name} ({mode_label}) mediante Steam...{launch_note}",
                 command=cmd,
                 process=proc,
             )

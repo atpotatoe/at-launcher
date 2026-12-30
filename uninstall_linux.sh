@@ -3,6 +3,7 @@
 set -euo pipefail
 
 rm -f "${HOME}/.local/bin/at-launcher"
+rm -f "${HOME}/.local/bin/at-launcher-mcp"
 rm -f "${HOME}/.local/share/applications/at-launcher.desktop"
 rm -f "${HOME}/.local/share/icons/hicolor/scalable/apps/at-launcher.svg"
 rm -rf "${HOME}/.local/share/ATLauncher-app"

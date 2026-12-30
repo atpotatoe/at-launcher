@@ -4,7 +4,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(PYTHONPATH="${ROOT_DIR}" python3 -c "from atlauncher_app import __version__; print(__version__)")"
-DEB_VERSION="${VERSION/-/\~}-1"
+DEB_REV="${DEB_REV:-3}"
+DEB_VERSION="${VERSION/-/\~}-${DEB_REV}"
 OUT_DIR="${ROOT_DIR}/installers"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -12,7 +13,7 @@ trap 'rm -rf "${WORK_DIR}"' EXIT
 mkdir -p "${OUT_DIR}"
 rm -f "${OUT_DIR}"/*.deb "${OUT_DIR}"/*.tar.gz "${OUT_DIR}"/*.zip "${OUT_DIR}/SHA256SUMS.txt"
 
-chmod +x "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/install_desktop.sh" "${ROOT_DIR}/install_linux.sh" "${ROOT_DIR}/uninstall_linux.sh"
+chmod +x "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/at-launcher-mcp" "${ROOT_DIR}/install_desktop.sh" "${ROOT_DIR}/install_linux.sh" "${ROOT_DIR}/uninstall_linux.sh"
 
 # ==============================================================================
 # 1. Debian / Ubuntu Package (.deb)
@@ -29,10 +30,11 @@ cp -a "${ROOT_DIR}/atlauncher_app" "${ROOT_DIR}/atlauncher_shared" "${DEB_ROOT}/
 find "${DEB_ROOT}/opt/at-launcher" -name "__pycache__" -type d -exec rm -rf {} +
 mkdir -p "${DEB_ROOT}/opt/at-launcher/assets"
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${DEB_ROOT}/opt/at-launcher/assets/"
-cp -f "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/requirements.txt" "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" "${DEB_ROOT}/opt/at-launcher/"
-chmod 0755 "${DEB_ROOT}/opt/at-launcher/at-launcher"
+cp -f "${ROOT_DIR}/at-launcher" "${ROOT_DIR}/at-launcher-mcp" "${ROOT_DIR}/requirements.txt" "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" "${DEB_ROOT}/opt/at-launcher/"
+chmod 0755 "${DEB_ROOT}/opt/at-launcher/at-launcher" "${DEB_ROOT}/opt/at-launcher/at-launcher-mcp"
 
 ln -sf /opt/at-launcher/at-launcher "${DEB_ROOT}/usr/bin/at-launcher"
+ln -sf /opt/at-launcher/at-launcher-mcp "${DEB_ROOT}/usr/bin/at-launcher-mcp"
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${DEB_ROOT}/usr/share/icons/hicolor/scalable/apps/at-launcher.svg"
 
 cat > "${DEB_ROOT}/usr/share/applications/at-launcher.desktop" <<'EOF'
@@ -97,6 +99,7 @@ cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${LIN_STAGE}/assets/"
 find "${LIN_STAGE}" -name "__pycache__" -type d -exec rm -rf {} +
 cp -f \
   "${ROOT_DIR}/at-launcher" \
+  "${ROOT_DIR}/at-launcher-mcp" \
   "${ROOT_DIR}/install_linux.sh" \
   "${ROOT_DIR}/uninstall_linux.sh" \
   "${ROOT_DIR}/install_desktop.sh" \
@@ -105,7 +108,7 @@ cp -f \
   "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" \
   "${ROOT_DIR}/README.md" \
   "${LIN_STAGE}/"
-chmod +x "${LIN_STAGE}/at-launcher" "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh" "${LIN_STAGE}/install_desktop.sh"
+chmod +x "${LIN_STAGE}/at-launcher" "${LIN_STAGE}/at-launcher-mcp" "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh" "${LIN_STAGE}/install_desktop.sh"
 
 tar -C "${WORK_DIR}" -czf "${OUT_DIR}/ATLauncher-v${VERSION}-Linux.tar.gz" "ATLauncher-v${VERSION}-Linux"
 

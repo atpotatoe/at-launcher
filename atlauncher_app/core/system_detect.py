@@ -305,12 +305,30 @@ def find_game_executable(install_dir: str | Path, game: Optional[GameDef] = None
             candidates.sort(key=lambda p: p.stat().st_size, reverse=True)
             return candidates[0]
 
-    # One directory level deep (e.g. Binaries/Win64/*.exe)
+    # One or two directory levels deep: first match nested `<Name>_Data` Unity builds (e.g. How to Fish/How to Fish/)
+    for data_pattern in ("*/*_Data", "*/*/*_Data"):
+        for data_dir in sorted(root.glob(data_pattern)):
+            if data_dir.is_dir():
+                stem = data_dir.name[: -len("_Data")]
+                parent = data_dir.parent
+                for ext in (".exe", ".x86_64", ""):
+                    cand = parent / f"{stem}{ext}"
+                    if cand.is_file() and not _is_ignored_exe(cand):
+                        return cand
+
+    if game:
+        for name in game.exe_names:
+            for cand in sorted(root.glob(f"*/{name}")):
+                if cand.is_file():
+                    return cand
+
+    # Fallback one or two directory levels deep (e.g. Binaries/Win64/*.exe or nested Linux builds)
     sub_exes = [
-        p for p in root.glob("*/*.exe")
-        if p.is_file() and not _is_ignored_exe(p)
-    ] + [
-        p for p in root.glob("*/*/*.exe")
+        p for p in (
+            list(root.glob("*/*.exe"))
+            + list(root.glob("*/*/*.exe"))
+            + list(root.glob("*/*.x86_64"))
+        )
         if p.is_file() and not _is_ignored_exe(p)
     ]
     if sub_exes:

@@ -1,6 +1,6 @@
 /**
  * AT Launcher — Frontend Controller (Windows Edition)
- * Connects the library UI, dynamic 3:4 & 16:9 cover slots, and local executable management to the Python backend.
+ * Connects the desktop UI, dynamic 3:4 & 16:9 cover extraction slots, and Steam / local executable management to the Python backend.
  */
 (function () {
   'use strict';
@@ -51,6 +51,12 @@
     // Logs state
     logsSource: 'logoutput',
     logsPath: '',
+    logsRawContent: '',
+    logsErrorsOnly: false,
+
+    // Settings & MCP tabs
+    settingsTab: 'game', // 'game' | 'profiles' | 'global'
+    mcpClient: 'antigravity', // 'antigravity' | 'claude' | 'cli'
 
     // Add Game modal state
     addMode: 'local', // 'local' | 'catalog'
@@ -146,10 +152,10 @@
     if (!toast || !textEl) return;
     textEl.textContent = message;
     if (iconEl) {
-      iconEl.textContent = isError ? 'error' : 'check_box';
+      iconEl.textContent = isError ? 'error' : 'check_circle';
       iconEl.className = isError
-        ? 'material-symbols-outlined text-title-md text-dark-error icon-filled'
-        : 'material-symbols-outlined text-title-md text-success icon-filled';
+        ? 'material-symbols-outlined text-dark-error icon-filled'
+        : 'material-symbols-outlined text-success icon-filled';
     }
     toast.removeAttribute('hidden');
     if (toastTimer) clearTimeout(toastTimer);
@@ -228,38 +234,42 @@
     renderBiblioteca();
     if (state.activeView === 'proton') renderProtonView();
     if (state.activeView === 'settings') renderSettingsView();
+    if (state.activeView === 'mcp') renderMcpView();
     renderNetworkBanner();
     scheduleNetworkRetry();
   }
 
   // ---- Navigation & Rail ----
 
-  function setActiveView(view) {
-    state.activeView = view;
-    const viewsMap = {
-      biblioteca: 'biblioteca-view',
-      mods: 'mods-installed-view',
-      thunderstore: 'thunderstore-view',
-      config: 'config-editor-view',
-      logs: 'logs-view',
-      proton: 'proton-view',
-      settings: 'settings-view',
-    };
-    Object.entries(viewsMap).forEach(([k, domId]) => {
-      const el = $(domId);
-      if (!el) return;
-      if (k === view) el.removeAttribute('hidden');
-      else el.setAttribute('hidden', '');
+  function setSettingsTab(tab) {
+    const clean = ['game', 'profiles', 'global'].includes(tab) ? tab : 'game';
+    state.settingsTab = clean;
+    ['game', 'profiles', 'global'].forEach((k) => {
+      const panel = $(`settings-panel-${k}`);
+      if (panel) panel.hidden = k !== clean;
     });
+    document.querySelectorAll('.settings-scope-tab').forEach((btn) => {
+      const act = btn.getAttribute('data-settings-tab') === clean;
+      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+      btn.classList.toggle('border-accent', act);
+      btn.classList.toggle('text-dark-on-surface', act);
+      btn.classList.toggle('border-transparent', !act);
+      btn.classList.toggle('text-dark-on-surface-variant', !act);
+    });
+    syncRailNavHighlight();
+  }
 
+  function syncRailNavHighlight() {
+    const view = state.activeView;
     const navMap = {
       biblioteca: 'nav-biblioteca',
+      guide: 'nav-guide',
       mods: 'nav-mods-instalados',
       thunderstore: 'nav-thunderstore',
       config: 'nav-config',
       logs: 'nav-logs',
       proton: 'nav-proton',
-      settings: 'nav-settings',
+      mcp: 'nav-mcp',
     };
     Object.entries(navMap).forEach(([k, navId]) => {
       const btn = $(navId);
@@ -270,12 +280,57 @@
       btn.classList.toggle('text-dark-on-surface-variant', !active);
     });
 
+    const gameSetBtn = $('nav-game-settings');
+    const globalSetBtn = $('nav-settings');
+    const onGameSettings = view === 'settings' && state.settingsTab !== 'global';
+    const onGlobalSettings = view === 'settings' && state.settingsTab === 'global';
+    if (gameSetBtn) {
+      gameSetBtn.classList.toggle('bg-dark-surface-container-high', onGameSettings);
+      gameSetBtn.classList.toggle('text-dark-on-surface', onGameSettings);
+      gameSetBtn.classList.toggle('text-dark-on-surface-variant', !onGameSettings);
+    }
+    if (globalSetBtn) {
+      globalSetBtn.classList.toggle('bg-dark-surface-container-high', onGlobalSettings);
+      globalSetBtn.classList.toggle('text-dark-on-surface', onGlobalSettings);
+      globalSetBtn.classList.toggle('text-dark-on-surface-variant', !onGlobalSettings);
+    }
+  }
+
+  function setActiveView(view, opts = {}) {
+    state.activeView = view;
+    if (view === 'settings' && opts.settingsTab) {
+      setSettingsTab(opts.settingsTab);
+    }
+    const viewsMap = {
+      biblioteca: 'biblioteca-view',
+      guide: 'guide-view',
+      mods: 'mods-installed-view',
+      thunderstore: 'thunderstore-view',
+      config: 'config-editor-view',
+      logs: 'logs-view',
+      proton: 'proton-view',
+      settings: 'settings-view',
+      mcp: 'mcp-view',
+    };
+    Object.entries(viewsMap).forEach(([k, domId]) => {
+      const el = $(domId);
+      if (!el) return;
+      if (k === view) el.removeAttribute('hidden');
+      else el.setAttribute('hidden', '');
+    });
+
+    syncRailNavHighlight();
+
     if (view === 'mods') loadInstalledMods();
     if (view === 'thunderstore') loadThunderstorePackages(false);
     if (view === 'config') loadConfigFiles();
     if (view === 'logs') loadLogs();
     if (view === 'proton') renderProtonView();
-    if (view === 'settings') renderSettingsView();
+    if (view === 'settings') {
+      setSettingsTab(state.settingsTab);
+      renderSettingsView();
+    }
+    if (view === 'mcp') renderMcpView();
   }
 
   function selectGame(slug, options = {}) {
@@ -292,6 +347,7 @@
       if (tsInput) tsInput.value = '';
       const catLabel = $('thunderstore-cat-label');
       if (catLabel) catLabel.textContent = t('Todas las categorías');
+      $('proton-deep-diag-panel')?.setAttribute('hidden', '');
     }
 
     // Expand selected game menu in left rail
@@ -327,6 +383,7 @@
       if (state.activeView === 'logs') loadLogs();
       if (state.activeView === 'proton') renderProtonView();
       if (state.activeView === 'settings') renderSettingsView();
+      if (state.activeView === 'mcp') renderMcpView();
     }
   }
 
@@ -356,6 +413,12 @@
 
     if (game) {
       if (label) label.textContent = game.name;
+      const railIcon = $('rail-game-icon');
+      if (railIcon && game.icon_url) railIcon.src = game.icon_url;
+      const railLoader = $('rail-game-loader-meta');
+      if (railLoader) {
+        railLoader.textContent = `${game.mod_loader_label || 'BepInEx'} • ${game.is_windows_game ? 'Proton' : 'Nativo'}`;
+      }
       if (modsBadge) modsBadge.textContent = String(game.mods_count || 0);
       if (tsCount) {
         if (networkOffline()) {  // Offline the app can't tell whether a game has online mods
@@ -481,54 +544,59 @@
     grid.innerHTML = games.map((g) => {
       const isSelected = g.slug === state.selectedSlug;
       const statusBadge = g.is_installed
-        ? `<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container/95 backdrop-blur-sm text-on-success-container shadow-sm">
-             <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
-             <span class="font-label text-label-sm">${g.is_local_only ? 'Local' : escapeHtml(t('Instalado'))}</span>
+        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-outline-variant text-dark-on-surface shadow-sm">
+             <span class="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+             <span class="font-mono text-[10.5px] uppercase tracking-wider">${g.is_local_only ? 'Local' : escapeHtml(t('Instalado'))}</span>
            </span>`
-        : `<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container/90 backdrop-blur-sm text-dark-on-surface-variant border border-dark-outline-variant">
-             <span class="font-label text-label-sm">${escapeHtml(t('Catálogo'))}</span>
+        : `<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm text-dark-on-surface-variant border border-dark-outline-variant">
+             <span class="font-mono text-[10.5px] uppercase tracking-wider">${escapeHtml(t('Catálogo'))}</span>
            </span>`;
 
+      const modsBadge = (g.mods_count || 0) > 0
+        ? `<span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 border border-accent/40 font-mono text-[10.5px] text-dark-primary tabular-nums">${g.mods_count} mod${g.mods_count === 1 ? '' : 's'}</span>`
+        : '';
+
       const favClasses = g.is_favorite
-        ? 'text-warning opacity-100'
-        : 'text-dark-on-surface-variant opacity-0 group-hover:opacity-100 hover:text-warning';
+        ? 'text-warning opacity-100 border-warning/40'
+        : 'text-dark-on-surface-variant opacity-0 group-hover:opacity-100 hover:text-warning border-dark-outline-variant';
 
       return `
         <article data-slug="${escapeHtml(g.slug)}" tabindex="0"
-          class="game-card group flex flex-col gap-gutter-sm rounded-md cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dark-primary">
-          <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-dark-surface-container border ${isSelected ? 'border-accent ring-1 ring-accent/50' : 'border-dark-outline-variant/60 group-hover:border-dark-outline'} transition-all duration-state-change">
+          class="game-card group flex flex-col gap-2 rounded-md cursor-pointer">
+          <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-dark-surface-container border ${isSelected ? 'border-accent ring-1 ring-accent/50' : 'border-dark-outline-variant group-hover:border-dark-outline'} shadow-tactile transition-all duration-state-change">
             <img src="${escapeHtml(g.cover_url)}" alt="Portada de ${escapeHtml(g.name)}" loading="lazy"
-              class="w-full h-full object-cover transition-transform duration-state-change ease-state-change group-hover:scale-[1.03]">
-            <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-dark-surface-container-lowest/90 via-dark-surface-container-lowest/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-state-change"></div>
+              class="w-full h-full object-cover transition-transform duration-state-change ease-state-change group-hover:scale-[1.02]">
+            <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-dark-surface-container-lowest/95 via-dark-surface-container-lowest/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-state-change"></div>
 
-            <!-- Top-Left Status Badge -->
-            <div class="absolute top-gutter-sm left-gutter-sm flex items-center gap-gutter-xs">
+            <!-- Top-Left Status & Mod Count Badges -->
+            <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
               ${statusBadge}
+              ${modsBadge}
             </div>
 
             <!-- Top-Right Favorite Toggle -->
             <button type="button" data-fav-slug="${escapeHtml(g.slug)}" aria-label="Alternar favorito"
-              class="card-fav-btn absolute top-gutter-sm right-gutter-sm w-7 h-7 rounded-full bg-dark-surface-container/85 backdrop-blur-sm flex items-center justify-center transition-all duration-state-change ${favClasses}">
-              <span class="material-symbols-outlined text-body-lg ${g.is_favorite ? 'icon-filled' : ''}" aria-hidden="true">star</span>
+              class="card-fav-btn absolute top-2 right-2 w-7 h-7 rounded bg-dark-surface-container-lowest/90 backdrop-blur-sm border flex items-center justify-center transition-all duration-state-change cursor-pointer ${favClasses}">
+              <span class="material-symbols-outlined !text-[15px] ${g.is_favorite ? 'icon-filled' : ''}" aria-hidden="true">star</span>
             </button>
 
             <!-- Hover Quick Actions -->
-            <div class="absolute inset-x-gutter-sm bottom-gutter-sm flex items-center gap-gutter-xs opacity-0 group-hover:opacity-100 transition-opacity duration-state-change">
+            <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
               <button type="button" data-play-slug="${escapeHtml(g.slug)}"
-                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1 py-1.5 px-2 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm hover:opacity-95 shadow-md">
-                <span class="material-symbols-outlined text-body-md icon-filled">play_arrow</span>
+                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-sm shadow-md hover:brightness-105 cursor-pointer">
+                <span class="material-symbols-outlined !text-[15px] icon-filled" aria-hidden="true">play_arrow</span>
                 <span>${escapeHtml(g.mods_count > 0 ? t('Con Mods') : t('Jugar'))}</span>
               </button>
-              <button type="button" data-mods-slug="${escapeHtml(g.slug)}" title="Gestionar Mods"
-                class="card-mods-btn inline-flex items-center justify-center w-8 h-7 rounded bg-dark-surface-container-high/95 border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest shadow-md">
-                <span class="material-symbols-outlined text-body-md text-accent">deployed_code</span>
+              <button type="button" data-mods-slug="${escapeHtml(g.slug)}" aria-label="Gestionar Mods" title="Gestionar Mods"
+                class="card-mods-btn inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high/95 border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest shadow-md cursor-pointer">
+                <span class="material-symbols-outlined !text-[16px] text-accent" aria-hidden="true">deployed_code</span>
               </button>
             </div>
           </div>
 
-          <div class="flex flex-col gap-gutter-xs">
+          <div class="flex flex-col gap-0.5 px-0.5">
             <h3 class="font-title text-title-md text-dark-on-surface group-hover:text-dark-primary transition-colors duration-state-change truncate">${escapeHtml(g.name)}</h3>
-            <p class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums truncate">${escapeHtml(g.card_subtitle)}</p>
+            <p class="font-mono text-[11px] text-dark-on-surface-variant tabular-nums truncate">${escapeHtml(g.card_subtitle)}</p>
           </div>
         </article>`;
     }).join('');
@@ -584,20 +652,26 @@
 
     listEl.innerHTML = games.map((g) => {
       const active = g.slug === activeGame.slug;
+      const modsChip = (g.mods_count || 0) > 0
+        ? `<span class="font-mono text-[10.5px] text-dark-primary tabular-nums">${g.mods_count}</span>`
+        : '';
       return `
         <button type="button" data-detail-slug="${escapeHtml(g.slug)}"
-          class="detail-list-item flex items-center justify-between gap-gutter-sm w-full px-gutter-sm py-gutter-sm rounded-md ${
+          class="detail-list-item flex items-center justify-between gap-2 w-full px-2.5 py-2 rounded ${
             active
-              ? 'bg-dark-surface-container-high border border-accent text-dark-on-surface'
-              : 'border border-transparent hover:bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface'
-          } text-left transition-colors duration-state-change">
-          <span class="flex items-center gap-gutter-sm min-w-0">
-            <span class="w-7 h-7 rounded-sm bg-dark-surface-container border border-dark-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
+              ? 'bg-dark-surface-container-high border-l-2 border-l-accent text-dark-on-surface'
+              : 'border-l-2 border-l-transparent hover:bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface'
+          } text-left transition-colors duration-state-change cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant overflow-hidden shrink-0 flex items-center justify-center">
               <img src="${escapeHtml(g.icon_url)}" alt="" class="w-full h-full object-cover" loading="lazy">
             </span>
             <span class="font-label text-label-lg truncate">${escapeHtml(g.name)}</span>
           </span>
-          <span class="w-2 h-2 rounded-full ${g.is_installed ? 'bg-success' : 'bg-dark-outline'} shrink-0" title="${g.is_installed ? 'Instalado' : 'No instalado'}"></span>
+          <span class="flex items-center gap-1.5 shrink-0">
+            ${modsChip}
+            <span class="w-1.5 h-1.5 rounded-full ${g.is_installed ? 'bg-success' : 'bg-dark-outline'}" title="${g.is_installed ? 'Instalado' : 'No instalado'}"></span>
+          </span>
         </button>`;
     }).join('');
 
@@ -645,6 +719,78 @@
     $('detail-origin').textContent = t(activeGame.origin_label);
     $('detail-loader').textContent = activeGame.mod_loader_label;
     $('detail-last-session').textContent = relSession;
+    renderDetailReadinessStrip(activeGame);
+  }
+
+  function renderDetailReadinessStrip(game) {
+    const strip = $('detail-readiness-strip');
+    if (!strip || !game) return;
+    const ns = (!game.is_local_only && game.steam_appid) ? game.native_setup : null;
+    const isBep = String(game.mod_loader || 'bepinex').startsWith('bepinex');
+    const modFolder = game.mod_folder || '';
+
+    if (ns && (!ns.steam_option_set || ns.last_launch_missed)) {
+      strip.className = 'rounded-md bg-dark-surface-container border border-warning/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3';
+      strip.innerHTML = `
+        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+          <span class="material-symbols-outlined text-warning mt-0.5 shrink-0" aria-hidden="true">warning</span>
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="font-label text-label-lg text-dark-on-surface">${escapeHtml(t('Juego Linux nativo en Steam: falta la opción de lanzamiento (%command%)'))}</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Copia la opción para Steam → Propiedades → General → Parámetros de lanzamiento para que BepInEx cargue al iniciar con mods.'))}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="readiness-copy-native-btn" class="at-btn-primary !h-8">${escapeHtml(t('Copiar comando Steam'))}</button>
+          <button type="button" id="readiness-open-settings-btn" class="at-btn-secondary !h-8">${escapeHtml(t('Ver paso en Configuración'))}</button>
+        </div>`;
+      $('readiness-copy-native-btn')?.addEventListener('click', () => {
+        navigator.clipboard?.writeText(ns.launch_option || '').catch(() => {});
+        showToast(t('Opción de lanzamiento copiada'));
+      });
+      $('readiness-open-settings-btn')?.addEventListener('click', () => setActiveView('settings', { settingsTab: 'game' }));
+      return;
+    }
+
+    if ((game.mods_count || 0) > 0 && isBep && !modFolder && !game.preloader_ready) {
+      strip.className = 'rounded-md bg-dark-surface-container border border-warning/50 px-4 py-3 flex flex-wrap items-center justify-between gap-3';
+      strip.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <span class="material-symbols-outlined text-warning shrink-0" aria-hidden="true">deployed_code</span>
+          <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Tienes mods en el perfil pero falta {pack} para que carguen.', { pack: game.bepinex_pack_name || 'BepInExPack' }))}</span>
+        </div>
+        <button type="button" id="readiness-get-bep-btn" class="at-btn-primary !h-8 shrink-0">${escapeHtml(t('Instalar desde Mods online'))}</button>`;
+      $('readiness-get-bep-btn')?.addEventListener('click', () => setActiveView('thunderstore'));
+      return;
+    }
+
+    if ((game.mods_count || 0) === 0) {
+      strip.className = 'rounded-md bg-dark-surface-container-low border border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-3';
+      strip.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <span class="material-symbols-outlined text-accent shrink-0" aria-hidden="true">tips_and_updates</span>
+          <span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Sin mods en el perfil "{profile}": instala paquetes en 1 clic desde Mods online o importa un .zip / .dll local.', { profile: game.active_profile || 'Default' }))}</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="readiness-browse-btn" class="at-btn-secondary !h-8">${escapeHtml(t('Explorar mods'))}</button>
+          <button type="button" id="readiness-local-btn" class="at-btn-ghost !h-8 text-dark-primary">${escapeHtml(t('Importar local'))}</button>
+        </div>`;
+      $('readiness-browse-btn')?.addEventListener('click', () => setActiveView('thunderstore'));
+      $('readiness-local-btn')?.addEventListener('click', () => setActiveView('mods'));
+      return;
+    }
+
+    strip.className = 'rounded-md bg-dark-surface-container-low border border-success/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3';
+    strip.innerHTML = `
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
+        <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Perfil "{profile}" listo ({active} mods activos • {loader}). Inicia siempre desde AT Launcher para inyectarlos.', {
+          profile: game.active_profile || 'Default',
+          active: game.active_mods_count || 0,
+          loader: game.mod_loader_label || 'BepInEx',
+        }))}</span>
+      </div>
+      <button type="button" id="readiness-diag-btn" class="at-btn-ghost !h-8 text-dark-on-surface-variant shrink-0">${escapeHtml(t('Diagnóstico'))}</button>`;
+    $('readiness-diag-btn')?.addEventListener('click', () => setActiveView('proton'));
   }
 
   async function toggleFavorite(slug) {
@@ -690,7 +836,34 @@
     }
   }
 
+  function updateModsLoaderGuide(game) {
+    const el = $('mods-loader-guide-text');
+    if (!el || !game) return;
+    const loader = String(game.mod_loader || 'bepinex');
+    if (game.mod_folder) {
+      el.textContent = t('{game} usa carpeta directa ({folder}): AT Launcher copia tus mods activos al iniciar con mods y deja la carpeta limpia al iniciar Vanilla.', {
+        game: game.name,
+        folder: game.mod_folder,
+      });
+    } else if (loader === 'melonloader') {
+      el.textContent = t('{game} usa MelonLoader: el cargador se descarga y despliega solo al pulsar "Iniciar con Mods". Importa mods .dll o .zip aquí o desde Nexus Mods.', {
+        game: game.name,
+      });
+    } else if (loader === 'hk_api') {
+      el.textContent = t('{game} usa Hollow Knight Modding API: explora su catálogo comunitario integrado en "Mods online" o importa paquetes locales.', {
+        game: game.name,
+      });
+    } else {
+      el.textContent = t('{game} usa {loader}: instala mods desde "Buscar mods online" (las dependencias como BepInExPack se instalan solas) o importa .zip / .7z / .rar / .dll.', {
+        game: game.name,
+        loader: game.mod_loader_label || 'BepInEx',
+      });
+    }
+  }
+
   function renderInstalledMods(meta) {
+    const currentGame = getSelectedGame();
+    updateModsLoaderGuide(currentGame);
     const banner = $('mods-update-banner');
     const bannerText = $('mods-update-banner-text');
     const updatesCount = state.installedMods.filter((m) => m.has_update).length;
@@ -731,12 +904,50 @@
     if (!listEl) return;
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `
-        <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm">
-          <span class="material-symbols-outlined text-display-lg text-dark-on-surface-variant opacity-50">deployed_code</span>
-          <p class="font-title text-title-md text-dark-on-surface">${escapeHtml(total === 0 ? t('Aún no hay mods instalados en este perfil') : t('Ningún mod coincide con el filtro actual'))}</p>
-          <p class="font-body text-body-md text-dark-on-surface-variant">Thunderstore • .zip / .7z / .rar / .dll</p>
-        </div>`;
+      if (total === 0) {
+        listEl.innerHTML = `
+          <div class="p-8 flex flex-col items-center justify-center text-center gap-5">
+            <div class="w-12 h-12 rounded-md bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-accent">
+              <span class="material-symbols-outlined icon-lg" aria-hidden="true">deployed_code</span>
+            </div>
+            <div class="flex flex-col gap-1 max-w-lg">
+              <p class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(t('Aún no hay mods instalados en este perfil'))}</p>
+              <p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Sigue estos 3 pasos rápidos para empezar a jugar con mods sin modificar la instalación limpia del juego:'))}</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full max-w-3xl text-left">
+              <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
+                <span class="font-mono text-[10.5px] text-dark-primary font-bold">01 • CATÁLOGO O ARCHIVO</span>
+                <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Busca mods en el catálogo online o importa un .zip / .7z / .rar / .dll descargado.'))}</span>
+              </div>
+              <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
+                <span class="font-mono text-[10.5px] text-dark-primary font-bold">02 • DEPENDENCIAS</span>
+                <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('El cargador (BepInEx / MelonLoader) se instala automáticamente junto a tus mods.'))}</span>
+              </div>
+              <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
+                <span class="font-mono text-[10.5px] text-dark-primary font-bold">03 • EJECUCIÓN</span>
+                <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Pulsa "Iniciar con Mods" en la barra izquierda para inyectar este perfil.'))}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2">
+              <button type="button" id="empty-mods-browse-btn" class="at-btn-primary">
+                <span class="material-symbols-outlined" aria-hidden="true">travel_explore</span>
+                <span>${escapeHtml(t('Buscar mods online'))}</span>
+              </button>
+              <button type="button" id="empty-mods-local-btn" class="at-btn-secondary">
+                <span class="material-symbols-outlined text-accent" aria-hidden="true">upload_file</span>
+                <span>${escapeHtml(t('Importar archivo local'))}</span>
+              </button>
+            </div>
+          </div>`;
+        $('empty-mods-browse-btn')?.addEventListener('click', () => setActiveView('thunderstore'));
+        $('empty-mods-local-btn')?.addEventListener('click', () => $('mods-add-local-btn')?.click());
+      } else {
+        listEl.innerHTML = `
+          <div class="p-8 flex flex-col items-center justify-center text-center gap-2">
+            <span class="material-symbols-outlined icon-lg text-dark-on-surface-variant" aria-hidden="true">filter_list_off</span>
+            <p class="font-title text-title-md text-dark-on-surface">${escapeHtml(t('Ningún mod coincide con el filtro actual'))}</p>
+          </div>`;
+      }
       return;
     }
 
@@ -807,7 +1018,7 @@
             </button>
             <button type="button" role="switch" aria-checked="${m.enabled ? 'true' : 'false'}" data-toggle-mod="${escapeHtml(m.full_name)}" data-enabled="${m.enabled ? '1' : '0'}"
               class="mod-row-toggle relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent ${m.enabled ? 'bg-accent' : 'bg-dark-surface-container-highest'} transition-colors duration-state-change">
-              <span class="pointer-events-none inline-block h-5 w-5 ${m.enabled ? 'translate-x-5' : 'translate-x-0'} rounded-full bg-light-on-primary transition-transform duration-state-change"></span>
+              <span class="pointer-events-none inline-block h-5 w-5 ${m.enabled ? 'translate-x-5 bg-dark-on-primary-container' : 'translate-x-0 bg-dark-on-surface'} rounded-full transition-transform duration-state-change"></span>
             </button>
           </div>
         </div>`;
@@ -1062,7 +1273,7 @@
         <button id="nexus-goto-settings-btn" type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">${escapeHtml(t('Ir a Ajustes'))}</button>
       </div>`;
     $('nexus-goto-settings-btn')?.addEventListener('click', () => {
-      setActiveView('settings');
+      setActiveView('settings', { settingsTab: 'global' });
       const sec = $('settings-nexus-section');
       if (sec) sec.scrollIntoView({ block: 'start' });
       $('nexus-api-key-input')?.focus();
@@ -1144,6 +1355,8 @@
     if (knob) {
       knob.classList.toggle('translate-x-5', on);
       knob.classList.toggle('translate-x-0', !on);
+      knob.classList.toggle('bg-dark-on-primary-container', on);
+      knob.classList.toggle('bg-dark-on-surface', !on);
     }
   }
 
@@ -1854,6 +2067,24 @@
     if (current) markLogSource(current);
   }
 
+  function renderFilteredLogs() {
+    const out = $('logs-console-output');
+    if (!out) return;
+    const raw = state.logsRawContent || '';
+    if (!state.logsErrorsOnly || !raw.trim()) {
+      out.textContent = raw || t('Sin salida registrada todavía. Inicia el juego con mods para generar registros.');
+      return;
+    }
+    const markers = ['[error', '[fatal', '[warning', 'exception', 'could not load', 'failed', 'not found', 'missing'];
+    const lines = raw.split(/\r?\n/).filter((ln) => {
+      const low = ln.toLowerCase();
+      return markers.some((m) => low.includes(m));
+    });
+    out.textContent = lines.length
+      ? lines.join('\n')
+      : t('No se detectaron líneas de error o advertencia en este registro.');
+  }
+
   async function loadLogs() {
     const game = getSelectedGame();
     if (!game) return;
@@ -1861,8 +2092,9 @@
     try {
       const data = await apiGet(`/api/logs?game=${encodeURIComponent(game.slug)}&source=${encodeURIComponent(state.logsSource)}`);
       state.logsPath = data.path || '';
+      state.logsRawContent = data.content || '';
       $('logs-file-path').textContent = state.logsPath;
-      $('logs-console-output').textContent = data.content || '';
+      renderFilteredLogs();
     } catch (err) {
       showToast(err.message, true);
     }
@@ -1894,6 +2126,20 @@
     const bepPath = $('proton-bepinex-path');
     const isBep = (game.mod_loader || 'bepinex').startsWith('bepinex');
     const modFolder = game.mod_folder || '';  // Mod folder loaders (SRML too): nothing to load into the profile
+    const cmdEl = $('proton-launch-cmd');
+    const introEl = $('proton-launch-intro');
+    const proxyDlls = game.proxy_dlls && game.proxy_dlls.length ? game.proxy_dlls : ['winhttp'];
+    if (cmdEl) cmdEl.textContent = modFolder ? '%command%' : `WINEDLLOVERRIDES="${proxyDlls.map((d) => `${d}=n,b`).join(';')}" %command%`;
+    if (introEl) {
+      introEl.textContent = modFolder
+        ? t('Este cargador no necesita overrides de Proton: inicia el juego desde AT Launcher para que copie tus mods a la carpeta del juego.')
+        : isBep
+        ? t('AT Launcher aplica automáticamente winhttp=native,builtin. Si lanzas manualmente desde Steam, puedes copiar esta línea:')
+        : t('AT Launcher aplica automáticamente {dlls}=native,builtin y le indica a {loader} la carpeta del perfil. Inicia el juego desde AT Launcher para usar tus mods; esta línea solo activa el override:', {
+          dlls: proxyDlls.join(', '),
+          loader: game.mod_loader_runtime_label || game.mod_loader_label,
+        });
+    }
     const rtTitle = $('proton-runtime-title');
     if (rtTitle) {
       rtTitle.textContent = modFolder
@@ -1911,15 +2157,15 @@
     }
     if (modFolder) {
       bepIcon.textContent = 'folder';
-      bepIcon.className = 'material-symbols-outlined text-body-lg text-success shrink-0 icon-filled';
+      bepIcon.className = 'material-symbols-outlined text-success shrink-0 icon-filled';
       bepPath.textContent = t('Los mods del perfil se copian a {folder} al iniciar con mods y se quitan al iniciar Vanilla.', { folder: modFolder });
     } else if (game.preloader_ready) {
-      bepIcon.textContent = 'check_box';
-      bepIcon.className = 'material-symbols-outlined text-body-lg text-success shrink-0 icon-filled';
+      bepIcon.textContent = 'check_circle';
+      bepIcon.className = 'material-symbols-outlined text-success shrink-0 icon-filled';
       bepPath.textContent = `Listo: ${game.preloader_path}`;
     } else {
       bepIcon.textContent = 'warning';
-      bepIcon.className = 'material-symbols-outlined text-body-lg text-warning shrink-0';
+      bepIcon.className = 'material-symbols-outlined text-warning shrink-0';
       bepPath.textContent = isBep
         ? `Pendiente: instala ${game.bepinex_pack_name} desde Thunderstore o Mod local (.zip)`
         : t('Pendiente: {name} se instala sola al iniciar con mods', { name: game.mod_loader_runtime_label || game.mod_loader_label });
@@ -1928,17 +2174,71 @@
     const badge = $('proton-override-badge');
     const desc = $('proton-reg-desc');
     if (!game.is_windows_game) {
-      badge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-highest text-dark-on-surface';
-      badge.innerHTML = `<span class="font-label text-label-sm">NATIVO LINUX</span>`;
+      badge.className = 'at-badge bg-dark-surface-container-highest border-dark-outline-variant text-dark-on-surface';
+      badge.textContent = 'NATIVO LINUX';
       desc.textContent = 'Este juego usa binario nativo de Linux (libdoorstop.so vía LD_PRELOAD); no necesita user.reg.';
     } else if (game.winhttp_active) {
-      badge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container';
-      badge.innerHTML = `<span class="font-label text-label-sm">ACTIVO</span><span class="material-symbols-outlined text-label-sm icon-filled">check_box</span>`;
-      desc.textContent = `Doorstop desplegado en ${game.install_dir} (winhttp.dll + doorstop_config.ini). Windows cargará BepInEx automáticamente.`;
+      badge.className = 'at-badge bg-success-container border-success/30 text-on-success-container';
+      badge.textContent = 'ACTIVO';
+      const dlls = (game.proxy_dlls || ['winhttp']).join(', ');
+      desc.textContent = isBep
+        ? `Configurado en ${game.user_reg_path} (winhttp=native,builtin). Proton cargará Doorstop automáticamente.`
+        : t('Configurado en {path} ({dlls}=native,builtin).', { path: game.user_reg_path, dlls: dlls || '—' });
     } else {
-      badge.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-highest text-warning';
-      badge.innerHTML = `<span class="font-label text-label-sm">PENDIENTE</span>`;
-      desc.textContent = `Se desplegará automáticamente al pulsar "Iniciar con Mods" (o pulsa "Desplegar / Reparar 1-Click" para verificarlo ahora).`;
+      badge.className = 'at-badge bg-dark-surface-container-highest border-warning/40 text-warning';
+      badge.textContent = 'PENDIENTE';
+      desc.textContent = game.is_local_only
+        ? `Prefijo Proton aislado (${game.compatdata_dir}). Pulsa "Aplicar Fix 1-Click" o inicia el juego con mods para crearlo automáticamente.`
+        : `Aún no activo en ${game.user_reg_path}. Pulsa "Aplicar Fix 1-Click" para activarlo.`;
+    }
+  }
+
+  async function runDeepGameDiagnostic() {
+    const game = getSelectedGame();
+    const panel = $('proton-deep-diag-panel');
+    if (!game || !panel) return;
+    try {
+      const rep = await withProgress(t('Ejecutando diagnóstico profundo de {name}...', { name: game.name }), () =>
+        apiGet(`/api/diagnostics?game=${encodeURIComponent(game.slug)}`)
+      );
+      const statusBadge = rep.status === 'ok'
+        ? `<span class="at-badge bg-success-container border-success/30 text-on-success-container">${escapeHtml(t('SALUDABLE'))}</span>`
+        : rep.status === 'warning'
+        ? `<span class="at-badge bg-dark-surface-container-highest border-warning/40 text-warning">${escapeHtml(t('CON AVISOS'))}</span>`
+        : `<span class="at-badge bg-dark-error-container border-dark-error/40 text-dark-on-error-container">${escapeHtml(t('REQUIERE ATENCIÓN'))}</span>`;
+
+      const issues = rep.issues || [];
+      const issuesHtml = issues.length === 0
+        ? `<div class="rounded bg-dark-surface-container border border-success/30 px-3.5 py-2.5 flex items-center gap-2 font-body text-body-md text-dark-on-surface">
+             <span class="material-symbols-outlined text-success icon-filled" aria-hidden="true">check_circle</span>
+             <span>${escapeHtml(t('No se detectaron conflictos de rutas, arquitectura, overrides ni paquetes corruptos.'))}</span>
+           </div>`
+        : issues.map((iss) => `
+            <div class="rounded bg-dark-surface-container border ${iss.severity === 'error' ? 'border-dark-error/50' : 'border-warning/40'} p-3 flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[10.5px] uppercase font-bold ${iss.severity === 'error' ? 'text-dark-error' : 'text-warning'}">${escapeHtml(iss.severity)} • ${escapeHtml(iss.code)}</span>
+              </div>
+              <p class="font-body text-body-md text-dark-on-surface">${escapeHtml(iss.message)}</p>
+              ${iss.suggested_fix ? `<p class="font-mono text-mono-sm text-dark-primary">→ ${escapeHtml(iss.suggested_fix)}</p>` : ''}
+            </div>`).join('');
+
+      const paths = rep.paths || {};
+      panel.removeAttribute('hidden');
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dark-outline-variant pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(t('Resultado de diagnóstico: {name}', { name: game.name }))}</span>
+            ${statusBadge}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-dark-on-surface-variant">
+            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">Motor: ${escapeHtml(rep.engine || '—')}</span>
+            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">Binario: ${escapeHtml(rep.exe_arch || '—')}</span>
+            ${paths.nested_exe_dir ? `<span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-accent/40 text-dark-primary">Subcarpeta anidada resuelta</span>` : ''}
+          </div>
+        </div>
+        <div class="flex flex-col gap-2">${issuesHtml}</div>`;
+    } catch (err) {
+      showToast(err.message, true);
     }
   }
 
@@ -1985,6 +2285,7 @@
         `<option value="${escapeHtml(c.id)}" ${c.id === current ? 'selected' : ''}>${escapeHtml(t(c.name))}</option>`).join('');
       showLoaderFolderRow(folderPath !== null, folderPath);
     }
+    renderLinuxBuild(game);
     $('settings-game-dir-path').textContent = game.install_dir || t('No configurada');
     $('settings-exe-path').textContent = game.exe_path || t('Auto-detectado al iniciar');
     $('settings-profile-dir-path').textContent = game.profile_dir || '';
@@ -2026,31 +2327,188 @@
         ? t('Configurar automáticamente winhttp=native,builtin en Proton')
         : t('Configurar automáticamente {dlls}=native,builtin en Proton', { dlls: proxy.join(', ') });
     }
-    const toggle = $('settings-autofix-toggle');
-    if (toggle) {
-      const on = Boolean(game.auto_fix_winhttp);
-      toggle.setAttribute('aria-checked', on ? 'true' : 'false');
-      toggle.classList.toggle('bg-accent', on);
-      toggle.classList.toggle('bg-dark-surface-container-highest', !on);
-      const knob = toggle.querySelector('span');
-      if (knob) {
-        knob.classList.toggle('translate-x-5', on);
-        knob.classList.toggle('translate-x-0', !on);
+    renderSwitch($('settings-autofix-toggle'), Boolean(game.auto_fix_winhttp));
+    renderSwitch($('settings-bepinex-console-toggle'), Boolean(game.bepinex_console));
+  }
+
+  // ---- MCP & AI Troubleshooting View ----
+
+  function buildMcpClientSnippet(client, mcpInfo) {
+    const cmd = (mcpInfo && mcpInfo.command) || '~/.local/bin/at-launcher-mcp';
+    const args = (mcpInfo && Array.isArray(mcpInfo.args)) ? mcpInfo.args : [];
+    const agPath = (mcpInfo && mcpInfo.antigravity_config_path) || '~/.gemini/config/mcp_config.json';
+
+    if (client === 'cli') {
+      const fullCmd = args.length ? `${cmd} ${args.join(' ')}` : cmd;
+      return {
+        filepath: 'Terminal (bash / zsh / PowerShell)',
+        desc: t('Registra el servidor MCP directamente desde la terminal con un solo comando:'),
+        snippet: `# Claude Code CLI\nclaude mcp add atlauncher -- ${fullCmd}\n\n# Prueba manual directa por stdio\n${(mcpInfo && mcpInfo.module_command) || 'python3 -m atlauncher_app.mcp_server'}`,
+      };
+    }
+
+    const jsonObj = {
+      mcpServers: {
+        atlauncher: {
+          command: cmd,
+          args,
+        },
+      },
+    };
+    const pretty = JSON.stringify(jsonObj, null, 2);
+
+    if (client === 'claude') {
+      return {
+        filepath: '~/.config/Claude/claude_desktop_config.json  •  .cursor/mcp.json',
+        desc: t('Pega este bloque en la configuración MCP de Claude Desktop, Cursor o Windsurf:'),
+        snippet: pretty,
+      };
+    }
+
+    return {
+      filepath: agPath,
+      desc: t('Añade este bloque en tu archivo mcp_config.json de Antigravity y recarga los servidores MCP:'),
+      snippet: pretty,
+    };
+  }
+
+  function renderMcpView() {
+    const mcp = (state.system && state.system.mcp) || {};
+    const game = getSelectedGame();
+    const badge = $('mcp-status-badge');
+    if (badge) {
+      if (mcp.installed) {
+        badge.className = 'at-badge bg-success-container border-success/30 text-on-success-container';
+        badge.textContent = t('COMANDO INSTALADO EN ~/.local/bin');
+      } else {
+        badge.className = 'at-badge bg-dark-surface-container-highest border-accent/40 text-dark-primary';
+        badge.textContent = t('EJECUTABLE LOCAL DISPONIBLE');
       }
     }
 
-    const consoleToggle = $('settings-bepinex-console-toggle');
-    if (consoleToggle) {
-      const on = Boolean(game.bepinex_console);
-      consoleToggle.setAttribute('aria-checked', on ? 'true' : 'false');
-      consoleToggle.classList.toggle('bg-accent', on);
-      consoleToggle.classList.toggle('bg-dark-surface-container-highest', !on);
-      const knob = consoleToggle.querySelector('span');
-      if (knob) {
-        knob.classList.toggle('translate-x-5', on);
-        knob.classList.toggle('translate-x-0', !on);
-      }
+    if ($('mcp-detected-bin')) $('mcp-detected-bin').textContent = mcp.command || '~/.local/bin/at-launcher-mcp';
+    if ($('mcp-detected-module')) $('mcp-detected-module').textContent = mcp.module_command || 'python3 -m atlauncher_app.mcp_server';
+
+    document.querySelectorAll('.mcp-client-tab').forEach((btn) => {
+      const act = btn.getAttribute('data-mcp-client') === state.mcpClient;
+      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+      btn.classList.toggle('bg-dark-surface-container-high', act);
+      btn.classList.toggle('text-dark-on-surface', act);
+      btn.classList.toggle('text-dark-on-surface-variant', !act);
+    });
+
+    const cfg = buildMcpClientSnippet(state.mcpClient, mcp);
+    if ($('mcp-client-filepath')) $('mcp-client-filepath').textContent = cfg.filepath;
+    if ($('mcp-client-step-desc')) $('mcp-client-step-desc').textContent = cfg.desc;
+    if ($('mcp-config-snippet')) $('mcp-config-snippet').textContent = cfg.snippet;
+
+    const promptsBox = $('mcp-sample-prompts');
+    if (promptsBox) {
+      const gName = game ? game.name : 'mi juego';
+      const gSlug = game ? game.slug : 'ultrakill';
+      const prompts = [
+        t('Usa el servidor MCP atlauncher para diagnosticar "{game}" ({slug}) y dime por qué no cargan sus mods.', { game: gName, slug: gSlug }),
+        t('Ejecuta diagnose_all_games en AT Launcher y muéstrame qué juegos tienen avisos o overrides pendientes.'),
+        t('Lee los últimos errores del log de BepInEx/MelonLoader de "{game}" con read_logs y dime qué mod falla.', { game: gName }),
+        t('Repara el override DLL de Proton y sincroniza Doorstop en "{game}" usando las herramientas de atlauncher.', { game: gName }),
+      ];
+      promptsBox.innerHTML = prompts.map((p) => `
+        <button type="button" data-copy-prompt="${escapeHtml(p)}" class="mcp-prompt-btn w-full text-left rounded bg-dark-surface-container border border-dark-outline-variant hover:border-accent/60 p-3 flex items-start justify-between gap-2.5 transition-colors duration-state-change cursor-pointer group">
+          <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(p)}</span>
+          <span class="material-symbols-outlined !text-[16px] text-dark-on-surface-variant group-hover:text-accent shrink-0 mt-0.5" aria-hidden="true">content_copy</span>
+        </button>`).join('');
+      promptsBox.querySelectorAll('.mcp-prompt-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const txt = btn.getAttribute('data-copy-prompt') || '';
+          navigator.clipboard?.writeText(txt).catch(() => {});
+          showToast(t('Prompt copiado al portapapeles'));
+        });
+      });
     }
+  }
+
+  async function runAllGamesDiagnostic() {
+    const panel = $('mcp-all-diag-panel');
+    if (!panel) return;
+    try {
+      const rep = await withProgress(t('Auditando todos los juegos instalados...'), () => apiGet('/api/diagnostics'));
+      const sum = rep.summary || {};
+      const games = rep.games || [];
+      panel.removeAttribute('hidden');
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dark-outline-variant pb-2.5">
+          <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(t('Auditoría completa ({total} juegos instalados)', { total: sum.total || games.length }))}</span>
+          <div class="flex items-center gap-1.5 font-mono text-[11px]">
+            <span class="at-badge bg-success-container border-success/30 text-on-success-container">${sum.ok || 0} OK</span>
+            <span class="at-badge bg-dark-surface-container-highest border-warning/40 text-warning">${sum.warning || 0} avisos</span>
+            <span class="at-badge bg-dark-error-container border-dark-error/40 text-dark-on-error-container">${sum.error || 0} errores</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+          ${games.map((g) => {
+            const dot = g.status === 'ok' ? 'bg-success' : (g.status === 'warning' ? 'bg-warning' : 'bg-dark-error');
+            const firstIssue = (g.issues && g.issues[0]) ? g.issues[0].message : t('Listo sin incidencias');
+            return `
+              <button type="button" data-diag-jump="${escapeHtml(g.slug)}" class="mcp-diag-row text-left rounded bg-dark-surface-container border border-dark-outline-variant hover:border-accent/60 p-2.5 flex flex-col gap-1 cursor-pointer">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
+                    <span class="font-title text-label-lg text-dark-on-surface truncate">${escapeHtml(g.name || g.slug)}</span>
+                  </span>
+                  <span class="font-mono text-[10.5px] text-dark-on-surface-variant shrink-0">${escapeHtml(g.engine || '')} • ${g.enabled_mods_count || 0} mods</span>
+                </div>
+                <span class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(firstIssue)}</span>
+              </button>`;
+          }).join('')}
+        </div>`;
+      panel.querySelectorAll('.mcp-diag-row').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slug = btn.getAttribute('data-diag-jump') || '';
+          if (slug) {
+            selectGame(slug);
+            setActiveView('proton');
+            runDeepGameDiagnostic();
+          }
+        });
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // Steam games: which build to mod (the one Steam installed, Windows through Proton, or native Linux), and for
+  // a native build that loads BepInEx, the Steam launch option that brings the mods in
+  function nativeSetupStatus(ns) {
+    if (ns.last_launch_missed) {
+      return t('El último inicio con mods no pasó por esta opción, así que el juego se inició sin mods. Revisa que esté en Steam.');
+    }
+    if (ns.last_run_ts) {
+      const when = new Date(ns.last_run_ts * 1000).toLocaleString();
+      return t('Funciona: Steam usó la opción el {date}.', { date: when });
+    }
+    if (ns.steam_option_set) return t('Steam ya tiene la opción; se comprobará en el próximo inicio con mods.');
+    return t('Aún no está en Steam. (Steam guarda sus opciones al cerrarse, así que puede tardar en verse aquí.)');
+  }
+
+  function renderLinuxBuild(game) {
+    const row = $('settings-linux-build-row');
+    const nativeRow = $('settings-native-row');
+    if (!row || !nativeRow) return;
+    const steamGame = Boolean(game.steam_appid) && !game.is_local_only;
+    row.hidden = !steamGame;
+    const sel = $('settings-linux-build-select');
+    if (sel) sel.value = game.linux_build || '';
+    const hint = $('settings-linux-build-hint');
+    if (hint) {
+      hint.textContent = game.is_windows_game
+        ? t('Steam tiene instalada la versión de Windows (se juega con Proton).')
+        : t('Steam tiene instalada la versión de Linux.');
+    }
+    const ns = steamGame ? game.native_setup : null;
+    nativeRow.hidden = !ns;
+    if (!ns) return;
+    $('settings-native-option').textContent = ns.launch_option;
+    $('settings-native-status').textContent = nativeSetupStatus(ns);
   }
 
   // ---- Add Game Modal (Local Executable + Thunderstore Catalog) ----
@@ -2077,20 +2535,20 @@
     const catTab = $('add-mode-catalog-tab');
 
     localTab.className = isLocal
-      ? 'py-gutter-sm px-gutter-md rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs'
-      : 'py-gutter-sm px-gutter-md rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs';
+      ? 'py-2 px-3 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-1.5 cursor-pointer'
+      : 'py-2 px-3 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-1.5 cursor-pointer';
 
     catTab.className = !isLocal
-      ? 'py-gutter-sm px-gutter-md rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs'
-      : 'py-gutter-sm px-gutter-md rounded text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-gutter-xs';
+      ? 'py-2 px-3 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-1.5 cursor-pointer'
+      : 'py-2 px-3 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change flex items-center justify-center gap-1.5 cursor-pointer';
 
     if (isLocal) {
       $('add-local-section').removeAttribute('hidden');
       $('add-catalog-section').setAttribute('hidden', '');
+      $('add-runner-row').removeAttribute('hidden');
       $('add-loader-row')?.removeAttribute('hidden');
-      $('add-runner-row').setAttribute('hidden', '');
-      $('add-preview-origin-tag').textContent = t('Local • Win64');
-      $('add-game-helper-note').textContent = t('✓ Ejecución directa nativa (.exe) • Portada 3:4 y Banner 16:9 automáticos');
+      $('add-preview-origin-tag').textContent = t('Local • Proton');
+      $('add-game-helper-note').textContent = t('✓ Prefijo Proton aislado automático • Ejecución directa • Portada 3:4 y Banner 16:9 automáticos');
     } else {
       $('add-local-section').setAttribute('hidden', '');
       $('add-catalog-section').removeAttribute('hidden');
@@ -2152,7 +2610,7 @@
         state.addCustomCoverPath = info.local_cover_path;
       }
       const tag = $('add-preview-origin-tag');
-      if (tag) tag.textContent = 'Local • Win64';
+      if (tag) tag.textContent = info.is_windows ? 'Local • Proton' : 'Local • Nativo';
       scheduleAddCoverPreview();
     } catch (err) {
       showToast(err.message, true);
@@ -2303,12 +2761,63 @@
   function bindEvents() {
     // Left rail navigation
     $('nav-biblioteca')?.addEventListener('click', () => setActiveView('biblioteca'));
+    $('nav-guide')?.addEventListener('click', () => setActiveView('guide'));
     $('nav-mods-instalados')?.addEventListener('click', () => setActiveView('mods'));
     $('nav-thunderstore')?.addEventListener('click', () => setActiveView('thunderstore'));
     $('nav-config')?.addEventListener('click', () => setActiveView('config'));
     $('nav-logs')?.addEventListener('click', () => setActiveView('logs'));
     $('nav-proton')?.addEventListener('click', () => setActiveView('proton'));
-    $('nav-settings')?.addEventListener('click', () => setActiveView('settings'));
+    $('nav-game-settings')?.addEventListener('click', () => setActiveView('settings', { settingsTab: 'game' }));
+    $('nav-mcp')?.addEventListener('click', () => setActiveView('mcp'));
+    $('nav-settings')?.addEventListener('click', () => setActiveView('settings', { settingsTab: 'global' }));
+
+    // Guide & Cross-View Helper Shortcuts
+    $('biblioteca-guide-btn')?.addEventListener('click', () => setActiveView('guide'));
+    $('detail-card-guide-btn')?.addEventListener('click', () => setActiveView('guide'));
+    $('mods-open-full-guide-btn')?.addEventListener('click', () => setActiveView('guide'));
+    $('ts-open-guide-btn')?.addEventListener('click', () => setActiveView('guide'));
+    $('guide-add-game-btn')?.addEventListener('click', () => openAddGameModal('local'));
+    $('guide-browse-mods-btn')?.addEventListener('click', () => setActiveView('thunderstore'));
+    $('guide-open-diag-btn')?.addEventListener('click', () => setActiveView('proton'));
+    $('guide-open-mcp-btn')?.addEventListener('click', () => setActiveView('mcp'));
+    $('config-empty-launch-btn')?.addEventListener('click', () => launchSelectedGame(true));
+
+    // Settings Scope Tabs & Shortcuts
+    document.querySelectorAll('.settings-scope-tab').forEach((btn) => {
+      btn.addEventListener('click', () => setSettingsTab(btn.getAttribute('data-settings-tab') || 'game'));
+    });
+    $('settings-goto-mcp-btn')?.addEventListener('click', () => setActiveView('mcp'));
+    $('settings-open-profiles-modal-btn')?.addEventListener('click', openProfilesModal);
+
+    // Proton Deep Diagnostic & MCP View Controls
+    $('proton-run-deep-diag-btn')?.addEventListener('click', runDeepGameDiagnostic);
+    $('proton-goto-mcp-btn')?.addEventListener('click', () => setActiveView('mcp'));
+    $('mcp-run-all-diag-btn')?.addEventListener('click', runAllGamesDiagnostic);
+    $('mcp-install-cmd-btn')?.addEventListener('click', async () => {
+      try {
+        const res = await apiPost('/api/desktop-integration');
+        const st = await apiGet('/api/state');
+        ingestState(st, true);
+        showToast(res.message);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+    document.querySelectorAll('.mcp-client-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mcpClient = btn.getAttribute('data-mcp-client') || 'antigravity';
+        renderMcpView();
+      });
+    });
+    $('mcp-copy-snippet-btn')?.addEventListener('click', () => {
+      const txt = $('mcp-config-snippet')?.textContent || '';
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      showToast(t('Configuración MCP copiada al portapapeles'));
+    });
+    $('logs-errors-only-cb')?.addEventListener('change', (e) => {
+      state.logsErrorsOnly = Boolean(e.target.checked);
+      renderFilteredLogs();
+    });
 
     $('selected-game-toggle')?.addEventListener('click', () => {
       const menu = $('selected-game-menu');
@@ -2325,21 +2834,6 @@
       }
     });
 
-    $('settings-menu-toggle')?.addEventListener('click', () => {
-      const menu = $('settings-menu');
-      const chev = $('settings-menu-chevron');
-      const open = !menu.hasAttribute('hidden');
-      if (open) {
-        menu.setAttribute('hidden', '');
-        $('settings-menu-toggle').setAttribute('aria-expanded', 'false');
-        chev?.classList.remove('rotate-180');
-      } else {
-        menu.removeAttribute('hidden');
-        $('settings-menu-toggle').setAttribute('aria-expanded', 'true');
-        chev?.classList.add('rotate-180');
-      }
-    });
-
     // Launch buttons (rail + details)
     $('rail-launch-modded-btn')?.addEventListener('click', () => launchSelectedGame(true));
     $('rail-launch-vanilla-btn')?.addEventListener('click', () => launchSelectedGame(false));
@@ -2352,7 +2846,7 @@
       if (g) toggleFavorite(g.slug);
     });
     $('detail-profiles-btn')?.addEventListener('click', openProfilesModal);
-    $('detail-settings-btn')?.addEventListener('click', () => setActiveView('settings'));
+    $('detail-settings-btn')?.addEventListener('click', () => setActiveView('settings', { settingsTab: 'game' }));
 
     // Detail cover/banner buttons
     $('detail-change-cover-btn')?.addEventListener('click', () => pickCustomArtwork('cover'));
@@ -2366,9 +2860,8 @@
         document.querySelectorAll('.library-tab').forEach((other) => {
           const act = other === tab;
           other.setAttribute('aria-selected', act ? 'true' : 'false');
-          other.classList.toggle('border-accent', act);
+          other.classList.toggle('bg-dark-surface-container-high', act);
           other.classList.toggle('text-dark-on-surface', act);
-          other.classList.toggle('border-transparent', !act);
           other.classList.toggle('text-dark-on-surface-variant', !act);
         });
         renderBiblioteca();
@@ -2437,8 +2930,8 @@
     $('add-pick-exe-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'file',
-        title: 'Seleccionar ejecutable del juego (.exe)',
-        filter: 'Ejecutables de Windows (*.exe)|*.exe',
+        title: 'Seleccionar ejecutable del juego (.exe / Linux)',
+        filter: 'Ejecutables (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh',
       });
       if (p) await inspectLocalPathInModal(p);
     });
@@ -2446,7 +2939,7 @@
     $('add-pick-folder-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'folder',
-        title: 'Seleccionar carpeta local del juego',
+        title: 'Seleccionar carpeta del juego local',
       });
       if (p) await inspectLocalPathInModal(p);
     });
@@ -2521,8 +3014,8 @@
         install_dir: state.addDetectedInstallDir || '',
         runner,
         proton_name: protonName,
-        mod_loader: state.addMode === 'local' ? addGameLoaderId() : '',
         custom_cover_path: state.addCustomCoverPath,
+        mod_loader: state.addMode === 'local' ? addGameLoaderId() : '',
       };
 
       try {
@@ -2785,7 +3278,7 @@
       const g = getSelectedGame();
       if (!g) return;
       try {
-        const res = await withProgress('Desplegando y verificando Doorstop (winhttp.dll)...', () =>
+        const res = await withProgress('Configurando prefijo Proton y winhttp=native,builtin...', () =>
           apiPost('/api/proton/fix', { game: g.slug, action: 'apply' })
         );
         ingestState(res.state, true);
@@ -2942,6 +3435,25 @@
         ingestState(res.state, true);
         showToast('Modo de lanzamiento actualizado');
       });
+    });
+
+    $('settings-linux-build-select')?.addEventListener('change', async (e) => {
+      const g = getSelectedGame();
+      if (!g) return;
+      const label = e.target.selectedOptions[0]?.textContent || e.target.value;
+      try {
+        const res = await apiPost('/api/games/update', { slug: g.slug, linux_build: e.target.value });
+        ingestState(res.state, true);
+        showToast(t('Versión del juego en Linux: {name}', { name: label }));
+      } catch (err) {
+        e.target.value = g.linux_build || '';
+        showToast(err.message, true);
+      }
+    });
+
+    $('settings-native-copy')?.addEventListener('click', () => {
+      navigator.clipboard?.writeText($('settings-native-option')?.textContent || '').catch(() => {});
+      showToast(t('Opción de lanzamiento copiada'));
     });
 
     async function saveGameLoader(loaderId, label) {
@@ -3113,7 +3625,7 @@
       const p = await pickNativePath({
         mode: 'file',
         title: `Seleccionar ejecutable de ${g.name}`,
-        filter: 'Ejecutables de Windows (*.exe)|*.exe',
+        filter: 'Ejecutables (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh',
       });
       if (!p) return;
       const res = await apiPost('/api/games/update', { slug: g.slug, exe_path: p });
@@ -3211,6 +3723,7 @@
       if (state.activeView === 'config') renderConfigEditorPane();
       if (state.activeView === 'proton') renderProtonView();
       if (state.activeView === 'settings') renderSettingsView();
+      if (state.activeView === 'mcp') renderMcpView();
       await apiPost('/api/settings/update', { language: lang }).catch(() => {});
       showToast(t('Idioma cambiado a {name}', { name: chosenName }));
     };

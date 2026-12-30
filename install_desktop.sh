@@ -16,6 +16,10 @@ mkdir -p "${BIN_DIR}" "${APPS_DIR}" "${ICON_DIR}"
 
 chmod +x "${ROOT_DIR}/at-launcher"
 ln -sf "${ROOT_DIR}/at-launcher" "${BIN_DIR}/at-launcher"
+if [ -f "${ROOT_DIR}/at-launcher-mcp" ]; then
+  chmod +x "${ROOT_DIR}/at-launcher-mcp"
+  ln -sf "${ROOT_DIR}/at-launcher-mcp" "${BIN_DIR}/at-launcher-mcp"
+fi
 cp -f "${ROOT_DIR}/assets/at_launcher_logo.svg" "${ICON_DIR}/at-launcher.svg"
 
 cat > "${APPS_DIR}/at-launcher.desktop" <<EOF

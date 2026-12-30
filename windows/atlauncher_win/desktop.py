@@ -314,7 +314,7 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0,
                 width=1340,
                 height=880,
                 min_size=(980, 640),
-                background_color="#131313",
+                background_color="#0A0710",
                 text_select=True,
             )
             window_ref[0] = window

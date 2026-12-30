@@ -65,6 +65,7 @@ class ModFolderLoader(ModLoader):
     """`folder:<path>`: the profile's mods are copied into `<path>` inside the game folder for a modded launch."""
 
     deploys_into_game_dir = True
+    works_with_own_bepinex = True
     # Thunderstore packages are laid out for BepInEx (BepInEx/plugins/...); Nexus mods and local files are not.
     allowed_sources: Optional[tuple[str, ...]] = ("nexus",)
 

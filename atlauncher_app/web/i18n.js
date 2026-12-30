@@ -877,6 +877,81 @@
     'Idioma cambiado a {name}': ['Language changed to {name}', 'Idioma alterado para {name}', 'Langue changée en {name}', 'Sprache geändert zu {name}', '言語を {name} に変更しました'],
     'Consola externa de BepInEx activada': ['External BepInEx console enabled', 'Console externo do BepInEx ativado', 'Console externe BepInEx activée', 'Externe BepInEx-Konsole aktiviert', 'BepInEx外部コンソールを有効化しました'],
     'Consola externa de BepInEx ocultada': ['External BepInEx console hidden', 'Console externo do BepInEx ocultado', 'Console externe BepInEx masquée', 'Externe BepInEx-Konsole ausgeblendet', 'BepInEx外部コンソールを非表示にしました'],
+
+    // Workstation Rail, MCP, Scoped Settings & Game/Mod Guides
+    'Explorar': ['Explore', 'Explorar', 'Explorer', 'Entdecken', '探索'],
+    'Guía de juegos y mods': ['Games & Mods Guide', 'Guia de jogos e mods', 'Guide jeux et mods', 'Spiele- & Mod-Guide', 'ゲーム・Modガイド'],
+    'Juego activo': ['Active game', 'Jogo ativo', 'Jeu actif', 'Aktives Spiel', '選択中のゲーム'],
+    'Sistema y Configuración': ['System & Configuration', 'Sistema e Configuração', 'Système et Configuration', 'System & Konfiguration', 'システムと設定'],
+    'Servidor MCP e IA': ['MCP & AI Server', 'Servidor MCP e IA', 'Serveur MCP et IA', 'MCP- & KI-Server', 'MCP・AIサーバー'],
+    'Configuración': ['Configuration', 'Configuração', 'Configuration', 'Konfiguration', '設定'],
+    'Cómo usar mods': ['How to mod', 'Como usar mods', 'Comment modder', 'Modding-Anleitung', 'Modの使い方'],
+    'Buscar mods online': ['Browse online mods', 'Buscar mods online', 'Chercher des mods en ligne', 'Online-Mods suchen', 'オンラインModを探す'],
+    'Explorar mods online': ['Browse online mods', 'Explorar mods online', 'Explorer les mods en ligne', 'Online-Mods durchsuchen', 'オンラインModを探す'],
+    'Mods online': ['Online mods', 'Mods online', 'Mods en ligne', 'Online-Mods', 'オンラインMod'],
+    'Juegos detectados': ['Detected games', 'Jogos detectados', 'Jeux détectés', 'Erkannte Spiele', '検出されたゲーム'],
+    'Estado y actividad': ['Status & activity', 'Estado e atividade', 'État et activité', 'Status & Aktivität', 'ステータスと履歴'],
+    'Ficha técnica': ['Technical specs', 'Ficha técnica', 'Fiche technique', 'Technische Daten', '技術仕様'],
+    'Cargador activo': ['Active loader', 'Carregador ativo', 'Chargeur actif', 'Aktiver Loader', '使用ローダー'],
+    'Estado de instalación': ['Install status', 'Estado da instalação', "État d'installation", 'Installationsstatus', 'インストール状態'],
+    'Perfil y mods configurados': ['Profile & configured mods', 'Perfil e mods configurados', 'Profil et mods configurés', 'Profil & konfigurierte Mods', 'プロファイルと設定済みMod'],
+    'Guía': ['Guide', 'Guia', 'Guide', 'Anleitung', 'ガイド'],
+    'Ver guía completa': ['View full guide', 'Ver guia completo', 'Voir le guide complet', 'Vollständige Anleitung', '完全ガイドを見る'],
+    'Importar mod local (.zip / .dll)': ['Import local mod (.zip / .dll)', 'Importar mod local (.zip / .dll)', 'Importer mod local (.zip / .dll)', 'Lokalen Mod importieren (.zip / .dll)', 'ローカルModを追加 (.zip / .dll)'],
+    'Importar archivo local': ['Import local file', 'Importar arquivo local', 'Importer un fichier local', 'Lokale Datei importieren', 'ローカルファイルを追加'],
+    'Cómo funcionan Thunderstore y Nexus': ['How Thunderstore & Nexus work', 'Como funcionam Thunderstore e Nexus', 'Fonctionnement Thunderstore et Nexus', 'So funktionieren Thunderstore & Nexus', 'ThunderstoreとNexusの使い方'],
+    'Editor de Configuración (.cfg)': ['Configuration Editor (.cfg)', 'Editor de Configuração (.cfg)', 'Éditeur de Configuration (.cfg)', 'Konfigurations-Editor (.cfg)', '設定エディター (.cfg)'],
+    'Archivos en el perfil': ['Files in profile', 'Arquivos no perfil', 'Fichiers du profil', 'Dateien im Profil', 'プロファイル内のファイル'],
+    'Iniciar con Mods para generar archivos .cfg': ['Launch Modded to generate .cfg files', 'Iniciar com Mods para gerar arquivos .cfg', 'Lancer avec Mods pour générer les .cfg', 'Mit Mods starten, um .cfg-Dateien zu erzeugen', 'Mod有効で起動して .cfg を生成'],
+    'Solo errores y avisos': ['Errors & warnings only', 'Apenas erros e avisos', 'Erreurs et alertes uniquement', 'Nur Fehler & Warnungen', 'エラーと警告のみ'],
+    'Sin salida registrada todavía. Inicia el juego con mods para generar registros.': [
+      'No log output yet. Launch the game modded to generate logs.',
+      'Nenhuma saída registrada ainda. Inicie o jogo com mods para gerar logs.',
+      'Aucune sortie enregistrée. Lancez le jeu avec mods pour générer des journaux.',
+      'Noch keine Protokollausgabe. Starte das Spiel mit Mods, um Logs zu erzeugen.',
+      'ログ出力がまだありません。Mod有効でゲームを起動すると生成されます。',
+    ],
+    'No se detectaron líneas de error o advertencia en este registro.': [
+      'No error or warning lines found in this log.',
+      'Nenhuma linha de erro ou aviso encontrada neste registro.',
+      "Aucune ligne d'erreur ou d'avertissement détectée dans ce journal.",
+      'Keine Fehler- oder Warnzeilen in diesem Protokoll gefunden.',
+      'このログにエラーや警告の行は見つかりませんでした。',
+    ],
+    'Diagnóstico, Sistema y Proton': ['Diagnostics, System & Proton', 'Diagnóstico, Sistema e Proton', 'Diagnostic, Système et Proton', 'Diagnose, System & Proton', '診断・システム・Proton'],
+    'Diagnóstico, Sistema y Doorstop': ['Diagnostics, System & Doorstop', 'Diagnóstico, Sistema e Doorstop', 'Diagnostic, Système et Doorstop', 'Diagnose, System & Doorstop', '診断・システム・Doorstop'],
+    'Ejecutar diagnóstico profundo': ['Run deep diagnostic', 'Executar diagnóstico profundo', 'Lancer un diagnostic approfondi', 'Tiefendiagnose ausführen', '詳細診断を実行'],
+    'Diagnóstico con IA (MCP)': ['AI Diagnostics (MCP)', 'Diagnóstico com IA (MCP)', 'Diagnostic IA (MCP)', 'KI-Diagnose (MCP)', 'AI診断 (MCP)'],
+    'Juego actual': ['Current game', 'Jogo atual', 'Jeu actuel', 'Aktuelles Spiel', '現在のゲーム'],
+    'Perfiles y r2modman (.r2z)': ['Profiles & r2modman (.r2z)', 'Perfis e r2modman (.r2z)', 'Profils et r2modman (.r2z)', 'Profile & r2modman (.r2z)', 'プロファイル・r2modman (.r2z)'],
+    'Global, Idioma y Nexus Mods': ['Global, Language & Nexus Mods', 'Global, Idioma e Nexus Mods', 'Global, Langue et Nexus Mods', 'Global, Sprache & Nexus Mods', '全体設定・言語・Nexus Mods'],
+    'Separada claramente entre ajustes del juego activo, perfiles r2modman y preferencias globales de AT Launcher.': [
+      'Clearly organized into current game overrides, r2modman profiles, and global AT Launcher preferences.',
+      'Organizada claramente entre ajustes do jogo ativo, perfis r2modman e preferências globais do AT Launcher.',
+      'Organisée clairement entre paramètres du jeu actif, profils r2modman et préférences globales AT Launcher.',
+      'Klar getrennt nach Einstellungen des aktiven Spiels, r2modman-Profilen und globalen AT Launcher-Optionen.',
+      '選択中のゲーム設定、r2modmanプロファイル、AT Launcher全体設定に整理されています。',
+    ],
+    'Crear o cambiar perfil': ['Create or switch profile', 'Criar ou trocar perfil', 'Créer ou changer de profil', 'Profil erstellen oder wechseln', 'プロファイル作成・切替'],
+    'Servidor MCP y Diagnóstico con IA': ['MCP Server & AI Troubleshooting', 'Servidor MCP e Diagnóstico com IA', 'Serveur MCP et Diagnostic IA', 'MCP-Server & KI-Diagnose', 'MCPサーバーとAI診断'],
+    'Diagnosticar todos mis juegos': ['Diagnose all my games', 'Diagnosticar todos os meus jogos', 'Diagnostiquer tous mes jeux', 'Alle meine Spiele diagnostizieren', 'すべてのゲームを診断'],
+    'Instalar comando MCP': ['Install MCP command', 'Instalar comando MCP', 'Installer la commande MCP', 'MCP-Befehl installieren', 'MCPコマンドをインストール'],
+    'Copiar configuración': ['Copy configuration', 'Copiar configuração', 'Copier la configuration', 'Konfiguration kopieren', '設定をコピー'],
+    'Configuración MCP copiada al portapapeles': ['MCP configuration copied to clipboard', 'Configuração MCP copiada', 'Configuration MCP copiée', 'MCP-Konfiguration kopiert', 'MCP設定をコピーしました'],
+    'Prompt copiado al portapapeles': ['Prompt copied to clipboard', 'Prompt copiado', 'Prompt copié', 'Prompt kopiert', 'プロンプトをコピーしました'],
+    'Guía clara de Juegos, Cargadores y Mods': ['Clear Guide to Games, Loaders & Mods', 'Guia claro de Jogos, Carregadores e Mods', 'Guide clair des Jeux, Chargeurs et Mods', 'Klare Anleitung zu Spielen, Loadern & Mods', 'ゲーム・ローダー・Mod完全ガイド'],
+    'Añadir un juego': ['Add a game', 'Adicionar um jogo', 'Ajouter un jeu', 'Spiel hinzufügen', 'ゲームを追加'],
+    'Ir a Mods online': ['Go to Online Mods', 'Ir para Mods online', 'Aller aux Mods en ligne', 'Zu Online-Mods', 'オンラインModへ'],
+    'Ir a Diagnóstico': ['Go to Diagnostics', 'Ir para Diagnóstico', 'Aller au Diagnostic', 'Zur Diagnose', '診断を開く'],
+    'Configurar MCP': ['Configure MCP', 'Configurar MCP', 'Configurer MCP', 'MCP einrichten', 'MCPを設定'],
+    'Explorar mods': ['Browse mods', 'Explorar mods', 'Parcourir les mods', 'Mods durchsuchen', 'Modを探す'],
+    'Importar local': ['Import local', 'Importar local', 'Importer local', 'Lokal importieren', 'ローカル追加'],
+    'Diagnóstico': ['Diagnostics', 'Diagnóstico', 'Diagnostic', 'Diagnose', '診断'],
+    'SALUDABLE': ['HEALTHY', 'SAUDÁVEL', 'SAIN', 'GESUND', '正常'],
+    'CON AVISOS': ['WARNINGS', 'COM AVISOS', 'AVERTISSEMENTS', 'MIT WARNUNGEN', '警告あり'],
+    'REQUIERE ATENCIÓN': ['NEEDS ATTENTION', 'REQUER ATENÇÃO', 'ATTENTION REQUISE', 'PRÜFUNG NÖTIG', '要確認'],
+    'COMANDO INSTALADO EN ~/.local/bin': ['COMMAND INSTALLED IN ~/.local/bin', 'COMANDO INSTALADO EM ~/.local/bin', 'COMMANDE INSTALLÉE DANS ~/.local/bin', 'BEFEHL IN ~/.local/bin INSTALLIERT', '~/.local/bin に導入済み'],
+    'EJECUTABLE LOCAL DISPONIBLE': ['LOCAL BINARY READY', 'EXECUTÁVEL LOCAL DISPONÍVEL', 'EXÉCUTABLE LOCAL DISPONIBLE', 'LOKALE DATEI BEREIT', 'ローカル実行可能'],
   };
 
   const LANG_INDEX = { en: 0, pt: 1, fr: 2, de: 3, ja: 4 };
@@ -909,7 +984,10 @@
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         const tag = parent.tagName;
-        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'TEXTAREA') {
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'PRE' || tag === 'TEXTAREA' || tag === 'CODE') {
+          return NodeFilter.FILTER_REJECT;
+        }
+        if (parent.closest && parent.closest('[data-no-i18n]')) {
           return NodeFilter.FILTER_REJECT;
         }
         if (parent.classList && parent.classList.contains('material-symbols-outlined')) {

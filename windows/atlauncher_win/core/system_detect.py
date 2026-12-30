@@ -295,6 +295,21 @@ def find_game_executable(install_dir: str | Path, game: Optional[GameDef] = None
         top_exes.sort(key=lambda p: p.stat().st_size, reverse=True)
         return top_exes[0]
 
+    # Nested `<Game>_Data` Unity folder (e.g. How to Fish/How to Fish/How to Fish.exe)
+    for data_pattern in ("*/*_Data", "*/*/*_Data"):
+        for data_dir in sorted(root.glob(data_pattern)):
+            if data_dir.is_dir():
+                stem = data_dir.name[: -len("_Data")]
+                cand = data_dir.parent / f"{stem}.exe"
+                if cand.is_file() and not _is_ignored_exe(cand):
+                    return cand
+
+    if game:
+        for name in game.exe_names:
+            for cand in sorted(root.glob(f"*/{name}")):
+                if cand.is_file():
+                    return cand
+
     sub_exes = [
         p for p in list(root.glob("*/*.exe")) + list(root.glob("*/*/*.exe"))
         if p.is_file() and not _is_ignored_exe(p)

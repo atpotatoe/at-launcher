@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,6 +42,21 @@ class WindowsIl2CppLaunchTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self._tmp.cleanup()
+
+    def test_mod_folder_loader_switches_the_users_own_bepinex_on_and_off(self) -> None:
+        (self.game_dir / "BepInEx" / "core").mkdir(parents=True)
+        (self.game_dir / "winhttp.dll").write_bytes(b"MZ own")
+        ini = self.game_dir / "doorstop_config.ini"
+        ini.write_bytes(PACK_INI.encode())
+        self.game.mod_loader = "folder:BepInEx/plugins"
+        self.game.detected_install_dir = str(self.game_dir)
+        self.storage.settings.steam_executable = sys.executable  # Stands in for Steam: fails on its arguments
+        for modded, expected in ((True, "enabled = true"), (False, "enabled = false"), (True, "enabled = true")):
+            res = self.launcher.launch(self.game, "Default", modded=modded)
+            self.assertTrue(res.ok, res.message)
+            res.process.wait(timeout=10)
+            self.assertIn(expected, ini.read_text(encoding="utf-8"))
+        self.assertIn("target_assembly = BepInEx\\core", ini.read_text(encoding="utf-8"))
 
     def test_ini_and_arguments_name_the_profiles_dotnet(self) -> None:
         self.launcher.deploy_doorstop(self.game, "Default", self.game_dir, modded=True)

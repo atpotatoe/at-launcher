@@ -19,3 +19,6 @@ windows/dist/
 Thumbs.db
 *.tmp
 *.bak
+
+# Old Windows build kept locally (not part of the repository)
+/ATLauncher-Windows/
