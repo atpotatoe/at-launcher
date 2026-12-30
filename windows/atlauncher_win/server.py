@@ -28,6 +28,8 @@ from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepin
 from .core.doorstop_win import install_windows_integration, is_doorstop_deployed
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
+from atlauncher_shared.game_import import games_dir_for
+from atlauncher_shared.theme import normalize_accent, normalize_tone, tone_table
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
@@ -458,6 +460,10 @@ class BackendContext:
                     "show_nsfw": self.storage.settings.show_nsfw,
                     "show_deprecated": self.storage.settings.show_deprecated,
                     "offline_mode": self.storage.settings.offline_mode,
+                    "theme_accent": normalize_accent(self.storage.settings.theme_accent),
+                    "theme_tone": normalize_tone(self.storage.settings.theme_tone),
+                    "theme_tones": tone_table(),
+                    "games_dir": str(games_dir_for(self.storage.settings.games_dir)),
                     "steam_executable": self.storage.settings.steam_executable
                     or (self.system.primary_steam.executable if self.system.primary_steam else r"C:\Program Files (x86)\Steam\steam.exe"),
                 },
@@ -1234,6 +1240,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                             setattr(st, key, bool(body[key]))
                     if "steam_executable" in body:
                         st.steam_executable = s("steam_executable")
+                    if "theme_accent" in body:
+                        st.theme_accent = normalize_accent(body["theme_accent"])
+                    if "theme_tone" in body:
+                        st.theme_tone = normalize_tone(body["theme_tone"])
+                    if "games_dir" in body:
+                        st.games_dir = s("games_dir")
                     ctx.storage.save_settings()
                     return self._json({"ok": True, "state": ctx.build_full_state()})
 

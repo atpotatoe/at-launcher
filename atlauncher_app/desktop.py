@@ -18,10 +18,11 @@ from gi.repository import Gdk, GLib, Gtk, WebKit2  # noqa: E402
 from atlauncher_shared.instance import clear_instance, write_instance
 
 from .server import ASSETS_ROOT, BackendContext, start_api_server  # noqa: E402
+from atlauncher_shared.theme import window_background  # noqa: E402
 
 
 class ATLauncherDesktopWindow(Gtk.Window):
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, tone: str = "graphite") -> None:
         super().__init__(title="AT Launcher")
         self.set_default_size(1340, 880)
         self.set_size_request(980, 640)
@@ -38,9 +39,10 @@ class ATLauncherDesktopWindow(Gtk.Window):
             except Exception:
                 pass
 
-        # Dark background color matching `#0F1114` so zero white flash on startup!
+        # The theme's base color (Settings > Appearance), so the window never flashes another color on startup
         rgba = Gdk.RGBA()
-        rgba.parse("#0F1114")
+        rgba.red, rgba.green, rgba.blue = window_background(tone)
+        rgba.alpha = 1.0
 
         # The page is served from this computer: WebKit's big memory caches buy nothing here
         try:
@@ -180,7 +182,7 @@ def run_desktop_app(
     GLib.set_prgname("at-launcher")
     GLib.set_application_name("AT Launcher")
 
-    win = ATLauncherDesktopWindow(target_url)
+    win = ATLauncherDesktopWindow(target_url, ctx.storage.settings.theme_tone)
     window_ref[0] = win
     win.connect("destroy", lambda *_: Gtk.main_quit())
     win.show_all()

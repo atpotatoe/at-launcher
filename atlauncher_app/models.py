@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from atlauncher_shared.theme import normalize_accent, normalize_tone
+
 
 @dataclass
 class SteamInstallation:
@@ -334,6 +336,9 @@ class AppSettings:
     show_nsfw: bool = False
     show_deprecated: bool = False
     offline_mode: bool = False  # Never go online (set in Ajustes)
+    theme_accent: str = "#3B82F6"  # Settings > Appearance; see atlauncher_shared/theme.py
+    theme_tone: str = "graphite"
+    games_dir: str = ""  # Where dropped game archives are unzipped; "" = ~/Games/AT Launcher
     cache_ttl_minutes: int = 30
     migrated_tuxmodman: bool = False
     game_overrides: dict[str, GameOverrideSettings] = field(default_factory=dict)
@@ -360,6 +365,9 @@ class AppSettings:
             "show_nsfw": self.show_nsfw,
             "show_deprecated": self.show_deprecated,
             "offline_mode": self.offline_mode,
+            "theme_accent": self.theme_accent,
+            "theme_tone": self.theme_tone,
+            "games_dir": self.games_dir,
             "cache_ttl_minutes": self.cache_ttl_minutes,
             "migrated_tuxmodman": self.migrated_tuxmodman,
             "game_overrides": {
@@ -392,6 +400,9 @@ class AppSettings:
             show_nsfw=bool(data.get("show_nsfw", False)),
             show_deprecated=bool(data.get("show_deprecated", False)),
             offline_mode=bool(data.get("offline_mode", False)),
+            theme_accent=normalize_accent(data.get("theme_accent")),
+            theme_tone=normalize_tone(data.get("theme_tone")),
+            games_dir=str(data.get("games_dir") or ""),
             cache_ttl_minutes=int(data.get("cache_ttl_minutes", 30)),
             migrated_tuxmodman=bool(data.get("migrated_tuxmodman", False)),
             game_overrides=overrides,

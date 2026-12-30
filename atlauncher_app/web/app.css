@@ -749,12 +749,28 @@ select {
   outline: 1px auto -webkit-focus-ring-color;
 }
 
+/* Theme colors as RGB channels; app.js overwrites them from Settings > Appearance (accent + tone) */
+
+:root {
+  --at-accent: 59 130 246;
+  --at-accent-hover: 47 116 232;
+  --at-on-accent: 255 255 255;
+  --at-surface: 15 17 20;
+  --at-surface-lowest: 11 13 16;
+  --at-surface-low: 22 25 30;
+  --at-surface-container: 30 34 41;
+  --at-surface-high: 37 42 50;
+  --at-surface-highest: 46 52 62;
+  --at-outline: 58 65 77;
+  --at-outline-variant: 36 40 46;
+}
+
 html {
   color-scheme: dark;
 }
 
 body {
-  background-color: #0F1114;
+  background-color: rgb(var(--at-surface));
   color: #F0F2F5;
   text-rendering: optimizeLegibility;
   font-feature-settings: "cv11" 1, "ss01" 1;
@@ -778,7 +794,7 @@ button:focus-visible,
   input:focus-visible,
   textarea:focus-visible,
   [tabindex]:focus-visible {
-  outline: 2px solid #3B82F6;
+  outline: 2px solid rgb(var(--at-accent));
   outline-offset: 2px;
 }
 
@@ -788,9 +804,9 @@ button:focus-visible,
   border-radius: 12px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(22 25 30 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-low) / var(--tw-bg-opacity, 1));
 }
 
 .at-input {
@@ -798,9 +814,9 @@ button:focus-visible,
   border-radius: 8px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(11 13 16 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-lowest) / var(--tw-bg-opacity, 1));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   font-family: "Inter", system-ui, sans-serif;
@@ -826,11 +842,11 @@ button:focus-visible,
 
 .at-input:focus {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
-  --tw-ring-color: rgb(59 130 246 / 0.4);
+  --tw-ring-color: rgb(var(--at-accent) / 0.4);
 }
 
 .at-input-mono {
@@ -838,9 +854,9 @@ button:focus-visible,
   border-radius: 8px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(11 13 16 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-lowest) / var(--tw-bg-opacity, 1));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   font-family: "JetBrains Mono", ui-monospace, monospace;
@@ -866,11 +882,11 @@ button:focus-visible,
 
 .at-input-mono:focus {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
-  --tw-ring-color: rgb(59 130 246 / 0.4);
+  --tw-ring-color: rgb(var(--at-accent) / 0.4);
 }
 
 .at-select {
@@ -879,9 +895,9 @@ button:focus-visible,
   border-radius: 8px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
   padding-left: 0.75rem;
   padding-right: 2rem;
   font-family: "Inter", system-ui, sans-serif;
@@ -899,11 +915,11 @@ button:focus-visible,
 
 .at-select:focus {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
   --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
   --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color);
   box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
-  --tw-ring-color: rgb(59 130 246 / 0.4);
+  --tw-ring-color: rgb(var(--at-accent) / 0.4);
 }
 
 /* Buttons press in slightly; the light one is for main actions, blue is reserved for Play */
@@ -926,7 +942,7 @@ button:focus-visible,
   letter-spacing: 0px;
   font-weight: 500;
   --tw-text-opacity: 1;
-  color: rgb(15 17 20 / var(--tw-text-opacity, 1));
+  color: rgb(var(--at-surface) / var(--tw-text-opacity, 1));
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-backdrop-filter;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-backdrop-filter;
@@ -960,14 +976,14 @@ button:focus-visible,
   gap: 0.5rem;
   border-radius: 8px;
   --tw-bg-opacity: 1;
-  background-color: rgb(59 130 246 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-accent) / var(--tw-bg-opacity, 1));
   padding-left: 1.25rem;
   padding-right: 1.25rem;
   font-family: "Inter", system-ui, sans-serif;
   font-size: 14.5px;
   font-weight: 600;
   --tw-text-opacity: 1;
-  color: rgb(255 255 255 / var(--tw-text-opacity, 1));
+  color: rgb(var(--at-on-accent) / var(--tw-text-opacity, 1));
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-backdrop-filter;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;
   transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-backdrop-filter;
@@ -978,7 +994,7 @@ button:focus-visible,
 
 .at-btn-play:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(47 116 232 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-accent-hover) / var(--tw-bg-opacity, 1));
 }
 
 .at-btn-play:active {
@@ -1002,9 +1018,9 @@ button:focus-visible,
   border-radius: 8px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   font-family: "Inter", system-ui, sans-serif;
@@ -1024,9 +1040,9 @@ button:focus-visible,
 
 .at-btn-secondary:hover {
   --tw-border-opacity: 1;
-  border-color: rgb(58 65 77 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(46 52 62 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-highest) / var(--tw-bg-opacity, 1));
 }
 
 .at-btn-secondary:active {
@@ -1067,7 +1083,7 @@ button:focus-visible,
 
 .at-btn-ghost:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
   --tw-text-opacity: 1;
   color: rgb(240 242 245 / var(--tw-text-opacity, 1));
 }
@@ -1101,9 +1117,9 @@ button:focus-visible,
   border-radius: 8px;
   border-width: 1px;
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
   --tw-bg-opacity: 1;
-  background-color: rgb(11 13 16 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-lowest) / var(--tw-bg-opacity, 1));
   padding-left: 0.75rem;
   padding-right: 0.75rem;
   padding-top: 0.5rem;
@@ -1161,7 +1177,7 @@ button:focus-visible,
 
 .sb-item:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(30 34 41 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-container) / var(--tw-bg-opacity, 1));
   --tw-text-opacity: 1;
   color: rgb(240 242 245 / var(--tw-text-opacity, 1));
 }
@@ -1174,7 +1190,7 @@ button:focus-visible,
   font-variant-numeric: tabular-nums;
   border-radius: 8px;
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
   padding-left: 0.375rem;
   padding-right: 0.375rem;
   padding-top: 1px;
@@ -1374,6 +1390,10 @@ button:focus-visible,
   display: inline-flex;
 }
 
+.table {
+  display: table;
+}
+
 .\!grid {
   display: grid !important;
 }
@@ -1532,6 +1552,10 @@ button:focus-visible,
 
 .w-1\.5 {
   width: 0.375rem;
+}
+
+.w-1\/3 {
+  width: 33.333333%;
 }
 
 .w-10 {
@@ -1855,7 +1879,7 @@ button:focus-visible,
 
 .divide-dark-outline-variant > :not([hidden]) ~ :not([hidden]) {
   --tw-divide-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-divide-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-divide-opacity, 1));
 }
 
 .self-start {
@@ -1976,19 +2000,19 @@ button:focus-visible,
 
 .border-accent {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
 }
 
 .border-accent\/40 {
-  border-color: rgb(59 130 246 / 0.4);
+  border-color: rgb(var(--at-accent) / 0.4);
 }
 
 .border-accent\/50 {
-  border-color: rgb(59 130 246 / 0.5);
+  border-color: rgb(var(--at-accent) / 0.5);
 }
 
 .border-accent\/60 {
-  border-color: rgb(59 130 246 / 0.6);
+  border-color: rgb(var(--at-accent) / 0.6);
 }
 
 .border-dark-error\/40 {
@@ -2001,12 +2025,12 @@ button:focus-visible,
 
 .border-dark-outline {
   --tw-border-opacity: 1;
-  border-color: rgb(58 65 77 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline) / var(--tw-border-opacity, 1));
 }
 
 .border-dark-outline-variant {
   --tw-border-opacity: 1;
-  border-color: rgb(36 40 46 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-outline-variant) / var(--tw-border-opacity, 1));
 }
 
 .border-success\/30 {
@@ -2031,7 +2055,7 @@ button:focus-visible,
 
 .border-l-accent {
   --tw-border-opacity: 1;
-  border-left-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-left-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
 }
 
 .border-l-transparent {
@@ -2042,13 +2066,9 @@ button:focus-visible,
   background-color: transparent !important;
 }
 
-.bg-\[\#0F1114\]\/80 {
-  background-color: rgb(15 17 20 / 0.8);
-}
-
 .bg-accent {
   --tw-bg-opacity: 1;
-  background-color: rgb(59 130 246 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-accent) / var(--tw-bg-opacity, 1));
 }
 
 .bg-black\/40 {
@@ -2079,7 +2099,7 @@ button:focus-visible,
 
 .bg-dark-on-primary-container {
   --tw-bg-opacity: 1;
-  background-color: rgb(15 17 20 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-on-surface {
@@ -2089,12 +2109,12 @@ button:focus-visible,
 
 .bg-dark-outline {
   --tw-bg-opacity: 1;
-  background-color: rgb(58 65 77 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-outline) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-outline-variant {
   --tw-bg-opacity: 1;
-  background-color: rgb(36 40 46 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-outline-variant) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-primary-container {
@@ -2108,49 +2128,53 @@ button:focus-visible,
 
 .bg-dark-secondary-container {
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface {
   --tw-bg-opacity: 1;
-  background-color: rgb(15 17 20 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container {
   --tw-bg-opacity: 1;
-  background-color: rgb(30 34 41 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-container) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container-high {
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container-highest {
   --tw-bg-opacity: 1;
-  background-color: rgb(46 52 62 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-highest) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container-low {
   --tw-bg-opacity: 1;
-  background-color: rgb(22 25 30 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-low) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container-low\/50 {
-  background-color: rgb(22 25 30 / 0.5);
+  background-color: rgb(var(--at-surface-low) / 0.5);
 }
 
 .bg-dark-surface-container-low\/95 {
-  background-color: rgb(22 25 30 / 0.95);
+  background-color: rgb(var(--at-surface-low) / 0.95);
 }
 
 .bg-dark-surface-container-lowest {
   --tw-bg-opacity: 1;
-  background-color: rgb(11 13 16 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-lowest) / var(--tw-bg-opacity, 1));
 }
 
 .bg-dark-surface-container-lowest\/90 {
-  background-color: rgb(11 13 16 / 0.9);
+  background-color: rgb(var(--at-surface-lowest) / 0.9);
+}
+
+.bg-dark-surface\/80 {
+  background-color: rgb(var(--at-surface) / 0.8);
 }
 
 .bg-success {
@@ -2176,26 +2200,26 @@ button:focus-visible,
   background-image: linear-gradient(to top, var(--tw-gradient-stops));
 }
 
-.from-\[\#0F1114\] {
-  --tw-gradient-from: #0F1114 var(--tw-gradient-from-position);
-  --tw-gradient-to: rgb(15 17 20 / 0) var(--tw-gradient-to-position);
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
-}
-
 .from-black\/75 {
   --tw-gradient-from: rgb(0 0 0 / 0.75) var(--tw-gradient-from-position);
   --tw-gradient-to: rgb(0 0 0 / 0) var(--tw-gradient-to-position);
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
 
-.via-\[\#0F1114\]\/35 {
-  --tw-gradient-to: rgb(15 17 20 / 0)  var(--tw-gradient-to-position);
-  --tw-gradient-stops: var(--tw-gradient-from), rgb(15 17 20 / 0.35) var(--tw-gradient-via-position), var(--tw-gradient-to);
+.from-dark-surface {
+  --tw-gradient-from: rgb(var(--at-surface) / 1) var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(var(--at-surface) / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
 
 .via-black\/10 {
   --tw-gradient-to: rgb(0 0 0 / 0)  var(--tw-gradient-to-position);
   --tw-gradient-stops: var(--tw-gradient-from), rgb(0 0 0 / 0.1) var(--tw-gradient-via-position), var(--tw-gradient-to);
+}
+
+.via-dark-surface\/35 {
+  --tw-gradient-to: rgb(var(--at-surface) / 0)  var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), rgb(var(--at-surface) / 0.35) var(--tw-gradient-via-position), var(--tw-gradient-to);
 }
 
 .to-transparent {
@@ -2679,10 +2703,6 @@ button:focus-visible,
   font-weight: 600;
 }
 
-.font-bold {
-  font-weight: 700;
-}
-
 .font-medium {
   font-weight: 500;
 }
@@ -2706,7 +2726,7 @@ button:focus-visible,
 
 .text-accent {
   --tw-text-opacity: 1;
-  color: rgb(59 130 246 / var(--tw-text-opacity, 1));
+  color: rgb(var(--at-accent) / var(--tw-text-opacity, 1));
 }
 
 .text-dark-error {
@@ -2721,7 +2741,7 @@ button:focus-visible,
 
 .text-dark-on-primary-container {
   --tw-text-opacity: 1;
-  color: rgb(15 17 20 / var(--tw-text-opacity, 1));
+  color: rgb(var(--at-surface) / var(--tw-text-opacity, 1));
 }
 
 .text-dark-on-secondary-container {
@@ -2746,6 +2766,11 @@ button:focus-visible,
 .text-dark-primary {
   --tw-text-opacity: 1;
   color: rgb(220 225 232 / var(--tw-text-opacity, 1));
+}
+
+.text-on-accent {
+  --tw-text-opacity: 1;
+  color: rgb(var(--at-on-accent) / var(--tw-text-opacity, 1));
 }
 
 .text-on-success-container {
@@ -3007,7 +3032,7 @@ button:focus-visible,
 }
 
 .game-card-frame.is-selected {
-  outline: 2px solid #3B82F6;
+  outline: 2px solid rgb(var(--at-accent));
   outline-offset: -2px;
 }
 
@@ -3035,7 +3060,7 @@ button:focus-visible,
 
 .game-card:hover .game-card-frame.is-selected,
 .game-card:focus-visible .game-card-frame.is-selected {
-  outline-color: #3B82F6;
+  outline-color: rgb(var(--at-accent));
 }
 
 .game-card:hover .game-card-img,
@@ -3117,12 +3142,59 @@ button:focus-visible,
   }
 }
 
+/* Settings > Appearance: accent swatches and background tone cards */
+
+.theme-swatch {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  transition: transform 140ms var(--ease-out), outline-color 140ms ease-out;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.theme-swatch:hover {
+  transform: scale(1.08);
+}
+
+.theme-swatch[aria-checked="true"] {
+  outline-color: #F0F2F5;
+}
+
+.theme-tone {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  outline: 1px solid rgba(255, 255, 255, 0.06);
+  outline-offset: -1px;
+  transition: outline-color 140ms ease-out;
+}
+
+.theme-tone:hover {
+  outline-color: rgba(255, 255, 255, 0.18);
+}
+
+.theme-tone[aria-checked="true"] {
+  outline: 2px solid rgb(var(--at-accent));
+  outline-offset: -2px;
+}
+
 .selection\:bg-accent\/30 *::-moz-selection {
-  background-color: rgb(59 130 246 / 0.3);
+  background-color: rgb(var(--at-accent) / 0.3);
 }
 
 .selection\:bg-accent\/30 *::selection {
-  background-color: rgb(59 130 246 / 0.3);
+  background-color: rgb(var(--at-accent) / 0.3);
 }
 
 .selection\:text-dark-on-surface *::-moz-selection {
@@ -3136,11 +3208,11 @@ button:focus-visible,
 }
 
 .selection\:bg-accent\/30::-moz-selection {
-  background-color: rgb(59 130 246 / 0.3);
+  background-color: rgb(var(--at-accent) / 0.3);
 }
 
 .selection\:bg-accent\/30::selection {
-  background-color: rgb(59 130 246 / 0.3);
+  background-color: rgb(var(--at-accent) / 0.3);
 }
 
 .selection\:text-dark-on-surface::-moz-selection {
@@ -3163,7 +3235,7 @@ button:focus-visible,
 
 .focus-within\:border-accent:focus-within {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
 }
 
 .focus-within\:opacity-100:focus-within {
@@ -3172,16 +3244,16 @@ button:focus-visible,
 
 .hover\:border-accent:hover {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
 }
 
 .hover\:border-accent\/60:hover {
-  border-color: rgb(59 130 246 / 0.6);
+  border-color: rgb(var(--at-accent) / 0.6);
 }
 
-.hover\:bg-\[\#2F74E8\]:hover {
+.hover\:bg-accent-hover:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(47 116 232 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-accent-hover) / var(--tw-bg-opacity, 1));
 }
 
 .hover\:bg-black\/60:hover {
@@ -3198,17 +3270,17 @@ button:focus-visible,
 
 .hover\:bg-dark-surface-container:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(30 34 41 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-container) / var(--tw-bg-opacity, 1));
 }
 
 .hover\:bg-dark-surface-container-high:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(37 42 50 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-high) / var(--tw-bg-opacity, 1));
 }
 
 .hover\:bg-dark-surface-container-highest:hover {
   --tw-bg-opacity: 1;
-  background-color: rgb(46 52 62 / var(--tw-bg-opacity, 1));
+  background-color: rgb(var(--at-surface-highest) / var(--tw-bg-opacity, 1));
 }
 
 .hover\:text-dark-error:hover {
@@ -3241,7 +3313,7 @@ button:focus-visible,
 
 .focus\:border-accent:focus {
   --tw-border-opacity: 1;
-  border-color: rgb(59 130 246 / var(--tw-border-opacity, 1));
+  border-color: rgb(var(--at-accent) / var(--tw-border-opacity, 1));
 }
 
 .focus\:ring-0:focus {
@@ -3258,11 +3330,11 @@ button:focus-visible,
 
 .focus\:ring-accent:focus {
   --tw-ring-opacity: 1;
-  --tw-ring-color: rgb(59 130 246 / var(--tw-ring-opacity, 1));
+  --tw-ring-color: rgb(var(--at-accent) / var(--tw-ring-opacity, 1));
 }
 
 .focus\:ring-accent\/40:focus {
-  --tw-ring-color: rgb(59 130 246 / 0.4);
+  --tw-ring-color: rgb(var(--at-accent) / 0.4);
 }
 
 .active\:scale-\[0\.98\]:active {
@@ -3277,7 +3349,7 @@ button:focus-visible,
 
 .group:hover .group-hover\:text-accent {
   --tw-text-opacity: 1;
-  color: rgb(59 130 246 / var(--tw-text-opacity, 1));
+  color: rgb(var(--at-accent) / var(--tw-text-opacity, 1));
 }
 
 .group:hover .group-hover\:underline {
@@ -3307,6 +3379,10 @@ button:focus-visible,
 
   .sm\:grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sm\:grid-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .sm\:flex-row {

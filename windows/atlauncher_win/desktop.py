@@ -16,6 +16,7 @@ from .prereqs import ensure_windows_prerequisites
 from atlauncher_shared.instance import clear_instance, write_instance
 
 from .server import ASSETS_ROOT, BackendContext, start_api_server, tk_file_dialog
+from atlauncher_shared.theme import window_background_hex
 
 DOTNET_EXE_CONFIG_XML = """<?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -314,7 +315,7 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0,
                 width=1340,
                 height=880,
                 min_size=(980, 640),
-                background_color="#0F1114",
+                background_color=window_background_hex(ctx.storage.settings.theme_tone),
                 text_select=True,
             )
             window_ref[0] = window

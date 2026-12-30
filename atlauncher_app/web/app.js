@@ -234,11 +234,145 @@
     return state.games.find((g) => g.slug === state.selectedSlug) || state.games[0] || null;
   }
 
+  // ---- Theme (Settings > Appearance) ----
+  // The tone colors come from the server (atlauncher_shared/theme.py); the accent's hover and text colors are worked out here.
+
+  const ACCENT_PRESETS = [
+    ['#3B82F6', 'Azul'],
+    ['#965FD4', 'Violeta'],
+    ['#22C55E', 'Verde'],
+    ['#F97316', 'Naranja'],
+    ['#EC4899', 'Rosa'],
+    ['#EF4444', 'Rojo'],
+  ];
+  const TONE_NAMES = { graphite: 'Grafito', oled: 'Negro OLED', slate: 'Pizarra', warm: 'Cálido' };
+  const DEFAULT_THEME = { theme_accent: '#3B82F6', theme_tone: 'graphite' };
+  let pendingTheme = {};
+  let themeSaveTimer = null;
+
+  function hexToRgb(hex) {
+    const h = String(hex || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return [59, 130, 246];
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  }
+
+  function accentVars(hex) {
+    const [r, g, b] = hexToRgb(hex);
+    const lin = (c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    // White text while it stays readable on the accent (contrast 3:1, enough for bold button labels); dark text on light accents
+    const onAccent = 1.05 / (lum + 0.05) >= 3 ? '255 255 255' : '15 17 20';
+    return {
+      '--at-accent': `${r} ${g} ${b}`,
+      '--at-accent-hover': [r, g, b].map((c) => Math.round(c * 0.88)).join(' '),
+      '--at-on-accent': onAccent,
+    };
+  }
+
+  function applyTheme() {
+    const s = state.settings || {};
+    const tones = s.theme_tones || {};
+    const vars = { ...(tones[s.theme_tone] || tones.graphite || {}), ...accentVars(s.theme_accent) };
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+    try {
+      localStorage.setItem('at.themeVars', JSON.stringify(vars));  // Read by index.html before the first paint
+    } catch {
+      /* Private mode: the theme still applies, it just isn't painted early */
+    }
+  }
+
+  function buildThemePicker() {
+    const swatches = $('theme-accent-swatches');
+    const tonesBox = $('theme-tone-options');
+    const tones = state.settings?.theme_tones;
+    if (!swatches || !tonesBox || !tones || swatches.dataset.built) return;
+    swatches.dataset.built = '1';
+    swatches.innerHTML =
+      ACCENT_PRESETS.map(
+        ([hex, name]) =>
+          `<button type="button" role="radio" class="theme-swatch" data-accent="${hex}" style="background:${hex}" aria-label="${escapeHtml(t(name))}" title="${escapeHtml(t(name))}"></button>`
+      ).join('') +
+      `<label id="theme-accent-custom-swatch" role="radio" class="theme-swatch" title="${escapeHtml(t('Personalizado'))}" aria-label="${escapeHtml(t('Personalizado'))}" style="background:conic-gradient(#EF4444,#F59E0B,#22C55E,#3B82F6,#965FD4,#EF4444)">
+        <input id="theme-accent-custom" type="color" class="absolute inset-0 opacity-0 cursor-pointer" aria-label="${escapeHtml(t('Elegir color personalizado'))}">
+      </label>`;
+    tonesBox.innerHTML = Object.entries(tones)
+      .map(([id, vars]) => {
+        const c = (k) => `rgb(${vars[k]})`;
+        return `<button type="button" role="radio" class="theme-tone" data-tone="${id}">
+          <span class="flex h-10 rounded-md overflow-hidden" style="background:${c('--at-surface')}" aria-hidden="true">
+            <span class="w-1/3" style="background:${c('--at-surface-low')}"></span>
+            <span class="flex-1 flex items-center gap-1 px-1.5">
+              <span class="h-6 flex-1 rounded" style="background:${c('--at-surface-container')}"></span>
+              <span class="h-6 flex-1 rounded" style="background:${c('--at-surface-high')}"></span>
+            </span>
+          </span>
+          <span class="font-label text-label-lg text-dark-on-surface">${escapeHtml(t(TONE_NAMES[id] || id))}</span>
+        </button>`;
+      })
+      .join('');
+
+    swatches.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-accent]');
+      if (btn) setTheme({ theme_accent: btn.dataset.accent });
+    });
+    // `input` fires while dragging in the color dialog: apply live, save once it settles
+    $('theme-accent-custom')?.addEventListener('input', (e) => setTheme({ theme_accent: String(e.target.value).toUpperCase() }));
+    tonesBox.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tone]');
+      if (btn) setTheme({ theme_tone: btn.dataset.tone });
+    });
+  }
+
+  function syncThemePicker() {
+    buildThemePicker();
+    const s = state.settings || {};
+    const accent = String(s.theme_accent || '').toUpperCase();
+    let preset = false;
+    document.querySelectorAll('#theme-accent-swatches [data-accent]').forEach((el) => {
+      const on = el.dataset.accent.toUpperCase() === accent;
+      preset = preset || on;
+      el.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    const custom = $('theme-accent-custom-swatch');
+    if (custom) {
+      custom.setAttribute('aria-checked', preset ? 'false' : 'true');
+      if (!preset && accent) custom.style.background = accent;
+      const input = $('theme-accent-custom');
+      if (input && document.activeElement !== input) input.value = accent.toLowerCase() || '#3b82f6';
+    }
+    document.querySelectorAll('#theme-tone-options [data-tone]').forEach((el) => {
+      el.setAttribute('aria-checked', el.dataset.tone === s.theme_tone ? 'true' : 'false');
+    });
+  }
+
+  function setTheme(partial) {
+    Object.assign(state.settings, partial);
+    pendingTheme = { ...pendingTheme, ...partial };
+    applyTheme();
+    syncThemePicker();
+    if (themeSaveTimer) clearTimeout(themeSaveTimer);
+    themeSaveTimer = setTimeout(async () => {
+      const body = pendingTheme;
+      pendingTheme = {};
+      themeSaveTimer = null;
+      try {
+        await apiPost('/api/settings/update', body);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }, 350);
+  }
+
   // ---- State Sync ----
 
   function ingestState(fullState, keepSelection = true) {
     state.system = fullState.system;
-    state.settings = fullState.settings;
+    // A theme change still waiting to be saved wins over the state the server sent before it
+    state.settings = { ...fullState.settings, ...pendingTheme };
     state.games = fullState.games || [];
     state.catalog = fullState.catalog || [];
     state.nexus = fullState.nexus || null;
@@ -254,6 +388,8 @@
       window.AT_I18N.applyLanguage((fullState.settings && fullState.settings.language) || 'en');
     }
 
+    applyTheme();
+    syncThemePicker();
     renderShellAndRail();
     renderBiblioteca();
     if (state.activeView === 'proton') renderProtonView();
@@ -676,7 +812,7 @@
 
             <div class="game-card-actions absolute inset-x-2.5 bottom-2.5 flex items-center gap-2">
               <button type="button" data-play-slug="${escapeHtml(g.slug)}" aria-label="${escapeHtml(t('Jugar'))} ${escapeHtml(g.name)}"
-                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-accent text-white font-label text-[13px] font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change cursor-pointer">
+                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-accent text-on-accent font-label text-[13px] font-semibold hover:bg-accent-hover active:scale-[0.98] transition duration-state-change cursor-pointer">
                 <span class="material-symbols-outlined !text-[18px] icon-filled" aria-hidden="true">play_arrow</span>
                 <span>${escapeHtml(mods > 0 ? t('Con Mods') : t('Jugar'))}</span>
               </button>
@@ -3998,6 +4134,8 @@
         await changeLanguage(lang);
       });
     });
+    $('theme-reset-btn')?.addEventListener('click', () => setTheme({ ...DEFAULT_THEME }));
+
     $('settings-lang-select')?.addEventListener('change', async (e) => {
       await changeLanguage(e.target.value || 'es');
     });

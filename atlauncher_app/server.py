@@ -25,6 +25,8 @@ from .core.config_parser import list_config_files, parse_bepinex_cfg, save_bepin
 from .core.diagnostics import diagnose_all_games, diagnose_game
 from .core.installer import ModInstaller, parse_ror2mm_uri
 from atlauncher_shared.game_entries import set_game_mod_loader, set_game_nexus_domain
+from atlauncher_shared.game_import import games_dir_for
+from atlauncher_shared.theme import normalize_accent, normalize_tone, tone_table
 from atlauncher_shared.nexus_api import EventLog, NexusController, handle_nexus_get, handle_nexus_post
 from atlauncher_shared.nexus_auth import NexusKeyStore
 from atlauncher_shared.network import NetworkState, friendly_error, guard_session, is_connection_problem
@@ -547,6 +549,10 @@ class BackendContext:
                     "show_nsfw": self.storage.settings.show_nsfw,
                     "show_deprecated": self.storage.settings.show_deprecated,
                     "offline_mode": self.storage.settings.offline_mode,
+                    "theme_accent": normalize_accent(self.storage.settings.theme_accent),
+                    "theme_tone": normalize_tone(self.storage.settings.theme_tone),
+                    "theme_tones": tone_table(),
+                    "games_dir": str(games_dir_for(self.storage.settings.games_dir)),
                     "steam_executable": self.storage.settings.steam_executable or (
                         self.system.primary_steam.executable if self.system.primary_steam else "/usr/bin/steam"
                     ),
@@ -1927,6 +1933,12 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         s.offline_mode = bool(body["offline_mode"])
                     if "steam_executable" in body:
                         s.steam_executable = str(body["steam_executable"]).strip()
+                    if "theme_accent" in body:
+                        s.theme_accent = normalize_accent(body["theme_accent"])
+                    if "theme_tone" in body:
+                        s.theme_tone = normalize_tone(body["theme_tone"])
+                    if "games_dir" in body:
+                        s.games_dir = str(body["games_dir"] or "").strip()
                     self.ctx.storage.save_settings()
                     self._send_json({"ok": True, "state": self.ctx.build_full_state()})
                     return
