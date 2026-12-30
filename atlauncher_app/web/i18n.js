@@ -1340,6 +1340,10 @@
     'Necesaria para todos los mods de Hollow Knight. Se instala sola con el primer mod.': ['Required by every Hollow Knight mod. It installs itself with the first mod.', 'Necessária para todos os mods de Hollow Knight. É instalada sozinha com o primeiro mod.', 'Requise par tous les mods de Hollow Knight. Elle s’installe toute seule avec le premier mod.', 'Wird von allen Hollow-Knight-Mods benötigt. Sie installiert sich mit dem ersten Mod von selbst.', 'Hollow Knight のすべての Mod に必要です。最初の Mod と一緒に自動でインストールされます。'],
     '{name} listo': ['{name} ready', '{name} pronto', '{name} prêt', '{name} bereit', '{name} 準備完了'],
     'Sin {name}': ['No {name}', 'Sem {name}', 'Sans {name}', 'Kein {name}', '{name} なし'],
+    'Buscando actualizaciones...': ['Checking for updates...', 'Procurando atualizações...', 'Recherche de mises à jour...', 'Suche nach Updates...', 'アップデートを確認中...'],
+    'Importando perfil...': ['Importing profile...', 'Importando perfil...', 'Importation du profil...', 'Profil wird importiert...', 'プロファイルをインポート中...'],
+    'Integración con Ubuntu y enlaces ror2mm:// instalada': ['Ubuntu integration and ror2mm:// links installed', 'Integração com o Ubuntu e links ror2mm:// instalada', 'Intégration Ubuntu et liens ror2mm:// installés', 'Ubuntu-Integration und ror2mm://-Links installiert', 'Ubuntu 連携と ror2mm:// リンクをインストールしました'],
+    'La caché ya estaba vacía': ['The cache was already empty', 'O cache já estava vazio', 'Le cache était déjà vide', 'Der Cache war schon leer', 'キャッシュはすでに空でした'],
   };
 
   const LANG_INDEX = { en: 0, pt: 1, fr: 2, de: 3, ja: 4 };

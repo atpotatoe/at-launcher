@@ -196,7 +196,7 @@
         const bar = $('update-progress-bar');
         const txt = $('update-progress-text');
         if (p.active) {
-          if (txt) txt.textContent = p.message || 'Procesando...';
+          if (txt) txt.textContent = p.message ? t(p.message) : t('Procesando...');
           if (bar) bar.removeAttribute('hidden');
         } else if (bar && !bar.hasAttribute('hidden')) {
           bar.setAttribute('hidden', '');
@@ -921,7 +921,7 @@
         apiPost('/api/launch', { game: game.slug, modded })
       );
       if (res.state) ingestState(res.state, true);
-      showToast(res.message);
+      showToast(t(res.message));
     } catch (err) {
       showToast(err.message, true);
     }
@@ -2325,14 +2325,14 @@
       desc.textContent = t('Este juego usa binario nativo de Linux (libdoorstop.so vía LD_PRELOAD); no necesita user.reg.');
     } else if (game.winhttp_active) {
       badge.className = 'at-badge bg-success-container border-success/30 text-on-success-container';
-      badge.textContent = 'ACTIVO';
+      badge.textContent = t('ACTIVO');
       const dlls = (game.proxy_dlls || ['winhttp']).join(', ');
       desc.textContent = isBep
         ? t('Configurado en {path} (winhttp=native,builtin). Proton cargará Doorstop automáticamente.', { path: game.user_reg_path })
         : t('Configurado en {path} ({dlls}=native,builtin).', { path: game.user_reg_path, dlls: dlls || '—' });
     } else {
       badge.className = 'at-badge bg-dark-surface-container-highest border-warning/40 text-warning';
-      badge.textContent = 'PENDIENTE';
+      badge.textContent = t('PENDIENTE');
       desc.textContent = game.is_local_only
         ? t('Prefijo Proton aislado ({path}). Pulsa "Aplicar Fix 1-Click" o inicia el juego con mods para crearlo automáticamente.', { path: game.compatdata_dir })
         : t('Aún no activo en {path}. Pulsa "Aplicar Fix 1-Click" para activarlo.', { path: game.user_reg_path });
@@ -3047,7 +3047,7 @@
         const res = await apiPost('/api/desktop-integration');
         const st = await apiGet('/api/state');
         ingestState(st, true);
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3539,7 +3539,7 @@
           apiPost('/api/proton/fix', { game: g.slug, action: 'apply' })
         );
         ingestState(res.state, true);
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3551,7 +3551,7 @@
       try {
         const res = await apiPost('/api/proton/fix', { game: g.slug, action: 'remove' });
         ingestState(res.state, true);
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3565,7 +3565,7 @@
     $('proton-install-integration-btn')?.addEventListener('click', async () => {
       try {
         const res = await apiPost('/api/desktop-integration');
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3915,7 +3915,7 @@
       if (!g) return;
       try {
         const res = await apiPost('/api/maintenance/clean-doorstop', { game: g.slug });
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3924,7 +3924,7 @@
     $('settings-clear-cache-btn')?.addEventListener('click', async () => {
       try {
         const res = await apiPost('/api/maintenance/clear-cache', {});
-        showToast(res.message);
+        showToast(t(res.message));
       } catch (err) {
         showToast(err.message, true);
       }
