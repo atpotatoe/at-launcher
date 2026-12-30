@@ -38,141 +38,106 @@
 <body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-accent/30 selection:text-dark-on-surface">
   <div class="min-h-screen flex bg-dark-surface">
 
-    <!-- ==================== LEFT WORKSTATION RAIL ==================== -->
-    <aside class="w-64 shrink-0 h-screen sticky top-0 flex flex-col justify-between bg-dark-surface-container-low border-r border-dark-outline-variant p-3.5 overflow-y-auto select-none">
-      <div class="flex flex-col gap-5">
-        <!-- Brand Header -->
-        <div class="flex items-center justify-between gap-2 px-1.5 pt-0.5">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <img src="/assets/at_launcher_logo.svg" alt="AT Launcher" class="w-8 h-8 rounded border border-dark-outline-variant shrink-0 bg-dark-surface-container-lowest">
-            <div class="flex flex-col min-w-0">
-              <span class="font-title text-title-md text-dark-on-surface leading-tight truncate">AT Launcher</span>
-              
-            </div>
-          </div>
-          <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-high border border-dark-outline-variant font-label text-[11px] font-medium text-dark-on-surface-variant">Beta</span>
+    <!-- ==================== SIDEBAR (220px, collapsible to icons) ==================== -->
+    <aside id="app-sidebar" data-collapsed="false" class="at-sidebar relative shrink-0 h-screen sticky top-0 flex flex-col bg-dark-surface-container-low border-r border-dark-outline-variant select-none">
+      <span id="nav-indicator" aria-hidden="true" class="absolute left-0 top-0 w-[3px] h-9 rounded-r-full bg-accent opacity-0 pointer-events-none"></span>
+
+      <!-- Brand -->
+      <div class="flex items-center justify-between gap-2 h-14 px-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="/assets/at_launcher_logo.svg" alt="AT Launcher" class="sb-label w-7 h-7 rounded-md shrink-0">
+          <span class="sb-label font-title text-[15px] font-semibold text-dark-on-surface truncate">AT Launcher</span>
         </div>
-
-        <!-- Primary Library & Guide Navigation -->
-        <nav aria-label="Navegación principal" class="flex flex-col gap-4">
-          <div class="flex flex-col gap-1">
-            <span class="px-2 pb-0.5 at-section-eyebrow">Explorar</span>
-            <button id="nav-biblioteca" type="button" class="nav-link flex items-center justify-between px-2.5 py-2 rounded bg-dark-surface-container-high text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-              <span class="flex items-center gap-2.5">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">grid_view</span>
-                <span class="font-label text-label-lg" data-i18n="nav_library">Biblioteca</span>
-              </span>
-              <span id="nav-library-count" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-[11px] text-dark-on-surface-variant tabular-nums">0</span>
-            </button>
-
-            <button id="nav-guide" type="button" class="nav-link flex items-center justify-between px-2.5 py-2 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-              <span class="flex items-center gap-2.5">
-                <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
-                <span class="font-label text-label-lg">Guía de juegos y mods</span>
-              </span>
-            </button>
-          </div>
-
-          <!-- Active Game Dock & Sub-Navigation -->
-          <div id="selected-game-section" class="flex flex-col gap-1.5">
-            <div class="flex items-center justify-between px-2">
-              <span class="at-section-eyebrow">Juego activo</span>
-              <button id="open-profiles-btn" type="button" aria-haspopup="dialog" title="Cambiar o crear perfil de mods" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-dark-surface-container border border-dark-outline-variant hover:border-accent/60 text-dark-on-surface-variant hover:text-dark-on-surface transition-colors duration-state-change cursor-pointer">
-                <span class="material-symbols-outlined !text-[13px] text-accent" aria-hidden="true">layers</span>
-                <span id="rail-active-profile-pill" class="font-mono text-[10.5px] truncate max-w-[5.5rem]">Default</span>
-              </button>
-            </div>
-
-            <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-2 flex flex-col gap-2 ">
-              <button id="selected-game-toggle" type="button" aria-expanded="true" aria-controls="selected-game-menu" class="w-full flex items-center justify-between gap-2 px-1.5 py-1 rounded hover:bg-dark-surface-container-high transition-colors duration-state-change cursor-pointer text-left">
-                <span class="flex items-center gap-2 min-w-0">
-                  <img id="rail-game-icon" src="/assets/at_launcher_logo.svg" alt="" class="w-6 h-6 rounded-sm object-cover border border-dark-outline-variant bg-dark-surface-container-lowest shrink-0">
-                  <span class="flex flex-col min-w-0">
-                    <span id="selected-game-label" class="font-title text-label-lg text-dark-on-surface truncate">Juego seleccionado</span>
-                    <span id="rail-game-loader-meta" class="font-mono text-[10.5px] text-dark-on-surface-variant truncate">BepInEx</span>
-                  </span>
-                </span>
-                <span id="selected-game-chevron" class="material-symbols-outlined text-dark-on-surface-variant shrink-0 rotate-180 transition-transform duration-state-change" aria-hidden="true">expand_more</span>
-              </button>
-
-              <!-- Tactile Dual Launch Row -->
-              <div class="grid grid-cols-12 gap-1.5">
-                <button id="rail-launch-modded-btn" type="button" class="col-span-8 inline-flex items-center justify-center gap-1 h-8 px-2 rounded-md bg-accent text-white font-label text-label-sm font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change ease-state-change cursor-pointer">
-                  <span class="material-symbols-outlined !text-[16px] icon-filled" aria-hidden="true">play_arrow</span>
-                  <span class="truncate" data-i18n="btn_launch_modded">Iniciar con Mods</span>
-                </button>
-                <button id="rail-launch-vanilla-btn" type="button" title="Iniciar juego limpio sin mods (Vanilla)" class="col-span-4 inline-flex items-center justify-center h-8 px-2 rounded bg-vanilla text-on-vanilla border border-dark-outline-variant font-label text-label-sm hover:bg-dark-surface-container-highest transition-colors duration-state-change cursor-pointer">
-                  <span>Vanilla</span>
-                </button>
-              </div>
-            </div>
-
-            <div id="selected-game-menu" class="flex flex-col gap-0.5 pl-2 ml-1.5 border-l border-dark-outline-variant">
-              <button id="nav-mods-instalados" type="button" class="nav-link flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="flex items-center gap-2">
-                  <span class="material-symbols-outlined" aria-hidden="true">deployed_code</span>
-                  <span class="font-label text-label-lg" data-i18n="nav_installed_mods">Mods Instalados</span>
-                </span>
-                <span id="selected-game-mods-count" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-high font-mono text-[11px] text-dark-on-surface tabular-nums">0</span>
-              </button>
-
-              <button id="nav-thunderstore" type="button" class="nav-link flex items-center justify-between px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="flex items-center gap-2">
-                  <span class="material-symbols-outlined" aria-hidden="true">travel_explore</span>
-                  <span class="font-label text-label-lg">Mods online</span>
-                </span>
-                <span id="selected-game-ts-count" class="font-mono text-[11px] text-dark-on-surface-variant tabular-nums">—</span>
-              </button>
-
-              <button id="nav-config" type="button" class="nav-link flex items-center gap-2 px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="material-symbols-outlined" aria-hidden="true">data_object</span>
-                <span class="font-label text-label-lg" data-i18n="nav_config">Editor de Config</span>
-              </button>
-
-              <button id="nav-logs" type="button" class="nav-link flex items-center gap-2 px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
-                <span class="font-label text-label-lg" data-i18n="nav_logs">Logs</span>
-              </button>
-
-              <button id="nav-proton" type="button" class="nav-link flex items-center gap-2 px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="material-symbols-outlined" aria-hidden="true">troubleshoot</span>
-                <span class="font-label text-label-lg" data-i18n="nav_proton">Sistema / Proton</span>
-              </button>
-
-              <button id="nav-game-settings" type="button" class="nav-link flex items-center gap-2 px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-                <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                <span class="font-label text-label-lg">Ajustes del juego</span>
-              </button>
-            </div>
-          </div>
-        </nav>
+        <button id="sidebar-collapse-btn" type="button" aria-label="Contraer barra lateral" title="Contraer barra lateral" class="sb-collapse inline-flex items-center justify-center w-7 h-7 rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change cursor-pointer">
+          <span class="material-symbols-outlined !text-[18px]" aria-hidden="true">left_panel_close</span>
+        </button>
       </div>
 
-      <!-- Persistent System, MCP & Global Settings Dock -->
-      <div class="flex flex-col gap-1 pt-3 mt-4 border-t border-dark-outline-variant">
-        <span class="px-2 pb-0.5 at-section-eyebrow">Sistema y Configuración</span>
+      <!-- Game switcher (like an instance switcher) -->
+      <div id="selected-game-section" class="px-2.5 pb-3 shrink-0">
+        <div class="sb-switcher rounded-lg bg-dark-surface-container border border-dark-outline-variant p-1.5 flex flex-col gap-1.5">
+          <button id="selected-game-toggle" type="button" aria-expanded="true" aria-controls="selected-game-menu" title="Juego activo" class="w-full flex items-center gap-2.5 p-1 rounded-md hover:bg-dark-surface-container-high transition-colors duration-state-change cursor-pointer text-left">
+            <img id="rail-game-icon" src="/assets/at_launcher_logo.svg" alt="" class="w-8 h-8 rounded-md object-cover shrink-0 bg-dark-surface-container-lowest">
+            <span class="sb-label flex flex-col min-w-0 flex-1">
+              <span id="selected-game-label" class="font-label text-[13.5px] font-semibold text-dark-on-surface truncate">Juego seleccionado</span>
+              <span id="rail-game-loader-meta" class="font-label text-[12px] text-dark-on-surface-variant truncate">BepInEx</span>
+            </span>
+            <span id="selected-game-chevron" class="sb-label material-symbols-outlined !text-[18px] text-dark-on-surface-variant shrink-0 rotate-180 transition-transform duration-state-change" aria-hidden="true">expand_more</span>
+          </button>
+          <div class="sb-play flex items-center gap-1.5">
+            <button id="rail-launch-modded-btn" type="button" title="Iniciar con Mods" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 h-8 px-2 rounded-md bg-accent text-white font-label text-[13px] font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change ease-state-change cursor-pointer">
+              <span class="material-symbols-outlined !text-[17px] icon-filled" aria-hidden="true">play_arrow</span>
+              <span class="sb-label truncate">Jugar</span>
+            </button>
+            <button id="rail-launch-vanilla-btn" type="button" title="Iniciar juego limpio sin mods (Vanilla)" class="sb-label shrink-0 inline-flex items-center justify-center h-8 px-2.5 rounded-md bg-dark-surface-container-high text-dark-on-surface font-label text-[13px] hover:bg-dark-surface-container-highest active:scale-[0.98] transition duration-state-change cursor-pointer">
+              <span>Vanilla</span>
+            </button>
+          </div>
+          <button id="open-profiles-btn" type="button" aria-haspopup="dialog" title="Cambiar o crear perfil de mods" class="sb-label flex items-center gap-1.5 px-1.5 h-6 rounded-md text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined !text-[15px]" aria-hidden="true">layers</span>
+            <span class="font-label text-[12px]">Perfil</span>
+            <span id="rail-active-profile-pill" class="font-label text-[12px] font-medium text-dark-on-surface truncate">Default</span>
+          </button>
+        </div>
+      </div>
 
-        <button id="nav-mcp" type="button" class="nav-link w-full flex items-center justify-between px-2.5 py-2 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-          <span class="flex items-center gap-2.5 min-w-0">
-            <span class="material-symbols-outlined shrink-0 text-accent" aria-hidden="true">hub</span>
-            <span class="font-label text-label-lg truncate">Servidor MCP e IA</span>
-          </span>
-          <span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant font-mono text-[10px] text-dark-primary">MCP</span>
+      <!-- Navigation -->
+      <nav id="sidebar-nav" aria-label="Navegación principal" class="flex-1 min-h-0 overflow-y-auto px-2.5 flex flex-col gap-0.5">
+        <button id="nav-biblioteca" type="button" title="Biblioteca" class="nav-link sb-item bg-dark-surface-container-high text-dark-on-surface">
+          <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+          <span class="sb-label flex-1 truncate" data-i18n="nav_library">Biblioteca</span>
+          <span id="nav-library-count" class="sb-label sb-count">0</span>
+        </button>
+        <button id="nav-thunderstore" type="button" title="Tienda de mods" class="nav-link sb-item text-dark-on-surface-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
+          <span class="sb-label flex-1 truncate">Tienda de mods</span>
+          <span id="selected-game-ts-count" class="sb-label sb-count">—</span>
         </button>
 
-        <button id="nav-settings" type="button" class="nav-link w-full flex items-center justify-between px-2.5 py-2 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-          <span class="flex items-center gap-2.5 min-w-0">
-            <span class="material-symbols-outlined shrink-0" aria-hidden="true">settings</span>
-            <span class="font-label text-label-lg truncate" data-i18n="nav_settings">Configuración</span>
-          </span>
-        </button>
+        <div id="selected-game-menu" class="flex flex-col gap-0.5 pt-3">
+          <span class="sb-label px-2.5 pb-1 font-label text-[12px] font-medium text-dark-on-surface-variant/80">Este juego</span>
+          <button id="nav-mods-instalados" type="button" title="Mods Instalados" class="nav-link sb-item text-dark-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">deployed_code</span>
+            <span class="sb-label flex-1 truncate" data-i18n="nav_installed_mods">Mods Instalados</span>
+            <span id="selected-game-mods-count" class="sb-label sb-count">0</span>
+          </button>
+          <button id="nav-config" type="button" title="Editor de Config" class="nav-link sb-item text-dark-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">data_object</span>
+            <span class="sb-label flex-1 truncate" data-i18n="nav_config">Editor de Config</span>
+          </button>
+          <button id="nav-logs" type="button" title="Logs" class="nav-link sb-item text-dark-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">terminal</span>
+            <span class="sb-label flex-1 truncate" data-i18n="nav_logs">Logs</span>
+          </button>
+          <button id="nav-proton" type="button" title="Proton y runners" class="nav-link sb-item text-dark-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">memory</span>
+            <span class="sb-label flex-1 truncate">Proton y runners</span>
+          </button>
+          <button id="nav-game-settings" type="button" title="Ajustes del juego" class="nav-link sb-item text-dark-on-surface-variant">
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+            <span class="sb-label flex-1 truncate">Ajustes del juego</span>
+          </button>
+        </div>
+      </nav>
 
-        <button id="open-info-btn" type="button" aria-haspopup="dialog" class="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change text-left cursor-pointer">
-          <span class="flex items-center gap-2.5">
-            <span class="material-symbols-outlined shrink-0" aria-hidden="true">info</span>
-            <span class="font-label text-label-lg" data-i18n="nav_info">Información</span>
-          </span>
-          <span id="rail-version-label" class="font-mono text-[11px] text-dark-on-surface-variant tabular-nums">v0.3.0-beta</span>
+      <!-- App-wide -->
+      <div class="shrink-0 px-2.5 py-2.5 flex flex-col gap-0.5 border-t border-dark-outline-variant">
+        <button id="nav-guide" type="button" title="Guía de juegos y mods" class="nav-link sb-item text-dark-on-surface-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+          <span class="sb-label flex-1 truncate">Guía de juegos y mods</span>
+        </button>
+        <button id="nav-mcp" type="button" title="Servidor MCP e IA" class="nav-link sb-item text-dark-on-surface-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">hub</span>
+          <span class="sb-label flex-1 truncate">Servidor MCP e IA</span>
+        </button>
+        <button id="nav-settings" type="button" title="Configuración" class="nav-link sb-item text-dark-on-surface-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+          <span class="sb-label flex-1 truncate" data-i18n="nav_settings">Configuración</span>
+        </button>
+        <button id="open-info-btn" type="button" aria-haspopup="dialog" title="Información" class="sb-item text-dark-on-surface-variant">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          <span class="sb-label flex-1 truncate" data-i18n="nav_info">Información</span>
+          <span id="rail-version-label" class="sb-label sb-count !bg-transparent">v0.3.0-beta</span>
         </button>
       </div>
     </aside>
@@ -198,15 +163,14 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
               <h1 class="font-headline text-headline-lg text-dark-on-surface" data-i18n="nav_library">Biblioteca</h1>
-              <div class="hidden lg:inline-flex items-center gap-2 px-2.5 py-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant">
-                <span class="w-2 h-2 rounded-full bg-success shrink-0" aria-hidden="true"></span>
-                <span id="system-banner-pill" class="font-mono text-mono-sm text-dark-on-surface-variant">Detectando entorno Linux...</span>
+              <div class="hidden lg:inline-flex items-center gap-2">
+                <span id="system-banner-pill" class="font-label text-[13px] text-dark-on-surface-variant">Detectando entorno Linux...</span>
               </div>
             </div>
 
             <div class="flex items-center gap-2">
               <button id="biblioteca-guide-btn" type="button" class="at-btn-secondary" title="Ver instrucciones para añadir juegos e instalar mods">
-                <span class="material-symbols-outlined text-accent" aria-hidden="true">help</span>
+                <span class="material-symbols-outlined" aria-hidden="true">help</span>
                 <span>Cómo usar mods</span>
               </button>
               <button id="add-game-btn" type="button" aria-haspopup="dialog" class="at-btn-primary">
@@ -218,17 +182,17 @@
 
           <!-- Filter Tabs & Unified Search / View Controls -->
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div role="tablist" aria-label="Categorías de biblioteca" class="flex items-center gap-1 p-1 rounded bg-dark-surface-container-lowest border border-dark-outline-variant">
-              <button role="tab" data-filter="all" aria-selected="true" class="library-tab px-3 py-1.5 rounded-sm bg-dark-surface-container-high text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+            <div role="tablist" aria-label="Categorías de biblioteca" class="library-tabs flex items-center gap-5">
+              <button role="tab" data-filter="all" aria-selected="true" class="library-tab text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
                 <span data-i18n="tab_all_games">Todos los juegos</span>
               </button>
-              <button role="tab" data-filter="favorites" aria-selected="false" class="library-tab px-3 py-1.5 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <button role="tab" data-filter="favorites" aria-selected="false" class="library-tab text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
                 <span data-i18n="tab_favorites">Favoritos</span>
               </button>
-              <button role="tab" data-filter="local" aria-selected="false" class="library-tab px-3 py-1.5 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <button role="tab" data-filter="local" aria-selected="false" class="library-tab text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
                 <span>Locales / Externos</span>
               </button>
-              <button role="tab" data-filter="nomods" aria-selected="false" class="library-tab px-3 py-1.5 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
+              <button role="tab" data-filter="nomods" aria-selected="false" class="library-tab text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change cursor-pointer">
                 <span>Sin mods</span>
               </button>
             </div>
@@ -265,7 +229,7 @@
 
         <!-- A) Game Cover Grid (3:4 Poster Cards) -->
         <section id="library-grid-section" aria-label="Juegos en biblioteca" class="px-gutter-xl py-6 flex-1">
-          <div id="game-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 items-start"></div>
+          <div id="game-grid" class="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-5 gap-y-6 items-start"></div>
         </section>
 
         <!-- B) Details Split View -->

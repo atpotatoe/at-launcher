@@ -140,3 +140,115 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Sidebar: 220px, collapses to a 64px icon rail; a blue bar slides to the active item */
+@layer components {
+  .sb-item {
+    @apply relative w-full flex items-center gap-3 h-9 px-2.5 rounded-md text-left font-label text-label-lg hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change cursor-pointer;
+  }
+  .sb-item > .material-symbols-outlined {
+    font-size: 19px;
+  }
+  .sb-count {
+    @apply px-1.5 py-px rounded-md bg-dark-surface-container-high font-label text-[11.5px] font-medium text-dark-on-surface-variant tabular-nums;
+  }
+}
+.at-sidebar {
+  width: 220px;
+  transition: width 200ms var(--ease-out);
+}
+.at-sidebar[data-collapsed="true"] {
+  width: 64px;
+}
+.at-sidebar[data-collapsed="true"] .sb-label {
+  display: none !important;
+}
+.at-sidebar[data-collapsed="true"] .sb-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+.at-sidebar[data-collapsed="true"] #selected-game-section {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.at-sidebar[data-collapsed="true"] .sb-switcher {
+  padding: 4px;
+  align-items: center;
+}
+.at-sidebar[data-collapsed="true"] .sb-collapse {
+  margin: 0 auto;
+}
+#nav-indicator {
+  transition: transform 220ms var(--ease-out), opacity 150ms ease-out, height 220ms var(--ease-out);
+}
+
+/* Game cards: rigid footprint; the frame lifts, the cover zooms inside it, the quick actions rise in */
+.game-card-frame {
+  outline: 1px solid rgba(255, 255, 255, 0.06);
+  outline-offset: -1px;
+  transition: transform 180ms var(--ease-out), outline-color 150ms ease-out, box-shadow 180ms var(--ease-out);
+}
+.game-card-frame.is-selected {
+  outline: 2px solid #3B82F6;
+  outline-offset: -2px;
+}
+.game-card-img {
+  transition: transform 260ms var(--ease-out), opacity 150ms ease-out;
+}
+.game-card-shade {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+.game-card-actions {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.game-card:hover .game-card-frame,
+.game-card:focus-visible .game-card-frame {
+  transform: translateY(-4px);
+  outline-color: rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.8);
+}
+.game-card:hover .game-card-frame.is-selected,
+.game-card:focus-visible .game-card-frame.is-selected {
+  outline-color: #3B82F6;
+}
+.game-card:hover .game-card-img,
+.game-card:focus-visible .game-card-img {
+  transform: scale(1.03);
+}
+.game-card:hover .game-card-shade,
+.game-card:focus-visible .game-card-shade,
+.game-card:focus-within .game-card-shade {
+  opacity: 1;
+}
+.game-card:hover .game-card-actions,
+.game-card:focus-visible .game-card-actions,
+.game-card:focus-within .game-card-actions {
+  opacity: 1;
+  transform: none;
+}
+
+/* Library filters: plain text tabs with an underline on the current one */
+.library-tab {
+  position: relative;
+  padding: 6px 0;
+  background: transparent !important;
+}
+.library-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #F0F2F5;
+  transform: scaleX(0);
+  transition: transform 180ms var(--ease-out);
+}
+.library-tab[aria-selected="true"]::after {
+  transform: scaleX(1);
+}

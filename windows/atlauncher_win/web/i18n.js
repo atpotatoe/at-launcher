@@ -25,6 +25,13 @@
 
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],
+    'Tienda de mods': ['Mod store', 'Loja de mods', 'Boutique de mods', 'Mod-Store', 'Modストア'],
+    'Este juego': ['This game', 'Este jogo', 'Ce jeu', 'Dieses Spiel', 'このゲーム'],
+    'Proton y runners': ['Proton & runners', 'Proton e runners', 'Proton et runners', 'Proton & Runner', 'Protonとランナー'],
+    'Perfil': ['Profile', 'Perfil', 'Profil', 'Profil', 'プロファイル'],
+    'Contraer barra lateral': ['Collapse sidebar', 'Recolher barra lateral', 'Réduire la barre latérale', 'Seitenleiste einklappen', 'サイドバーを折りたたむ'],
+    'Expandir barra lateral': ['Expand sidebar', 'Expandir barra lateral', 'Déplier la barre latérale', 'Seitenleiste ausklappen', 'サイドバーを展開'],
+    'Alternar favorito': ['Toggle favorite', 'Alternar favorito', 'Basculer le favori', 'Favorit umschalten', 'お気に入りを切り替え'],
     'Biblioteca': ['Library', 'Biblioteca', 'Bibliothèque', 'Bibliothek', 'ライブラリ'],
     'Juego seleccionado': ['Selected game', 'Jogo selecionado', 'Jeu sélectionné', 'Ausgewähltes Spiel', '選択中のゲーム'],
     'Sin juegos': ['No games', 'Sem jogos', 'Aucun jeu', 'Keine Spiele', 'ゲームなし'],

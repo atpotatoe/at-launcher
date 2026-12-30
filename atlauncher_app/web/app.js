@@ -292,6 +292,40 @@
       globalSetBtn.classList.toggle('text-dark-on-surface', onGlobalSettings);
       globalSetBtn.classList.toggle('text-dark-on-surface-variant', !onGlobalSettings);
     }
+    positionNavIndicator();
+  }
+
+  // Slides the blue bar on the sidebar's edge to the highlighted item (hidden when none is visible)
+  function positionNavIndicator() {
+    const aside = $('app-sidebar');
+    const bar = $('nav-indicator');
+    if (!aside || !bar) return;
+    const active = Array.from(aside.querySelectorAll('.nav-link.bg-dark-surface-container-high'))
+      .find((el) => el.offsetParent !== null);
+    if (!active) {
+      bar.style.opacity = '0';
+      return;
+    }
+    const top = active.getBoundingClientRect().top - aside.getBoundingClientRect().top;
+    bar.style.height = `${active.offsetHeight - 12}px`;
+    bar.style.transform = `translateY(${Math.round(top + 6)}px)`;
+    bar.style.opacity = '1';
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    const aside = $('app-sidebar');
+    if (!aside) return;
+    aside.setAttribute('data-collapsed', collapsed ? 'true' : 'false');
+    const btn = $('sidebar-collapse-btn');
+    if (btn) {
+      const label = collapsed ? t('Expandir barra lateral') : t('Contraer barra lateral');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+      const icon = btn.querySelector('.material-symbols-outlined');
+      if (icon) icon.textContent = collapsed ? 'left_panel_open' : 'left_panel_close';
+    }
+    try { localStorage.setItem('at.sidebarCollapsed', collapsed ? '1' : '0'); } catch (_) { /* storage off */ }
+    setTimeout(positionNavIndicator, 210);  // After the width transition
   }
 
   function setActiveView(view, opts = {}) {
@@ -541,60 +575,44 @@
 
     grid.innerHTML = games.map((g) => {
       const isSelected = g.slug === state.selectedSlug;
-      const statusBadge = g.is_installed
-        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm border border-dark-outline-variant text-dark-on-surface shadow-sm">
-             <span class="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>
-             <span class="font-mono text-[10.5px] font-medium">${g.is_local_only ? 'Local' : escapeHtml(t('Instalado'))}</span>
-           </span>`
-        : `<span class="inline-flex items-center px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 backdrop-blur-sm text-dark-on-surface-variant border border-dark-outline-variant">
-             <span class="font-mono text-[10.5px] font-medium">${escapeHtml(t('Catálogo'))}</span>
-           </span>`;
-
-      const modsBadge = (g.mods_count || 0) > 0
-        ? `<span class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest/90 border border-accent/40 font-mono text-[10.5px] text-dark-primary tabular-nums">${g.mods_count} mod${g.mods_count === 1 ? '' : 's'}</span>`
-        : '';
-
-      const favClasses = g.is_favorite
-        ? 'text-warning opacity-100 border-warning/40'
-        : 'text-dark-on-surface-variant opacity-0 group-hover:opacity-100 hover:text-warning border-dark-outline-variant';
+      const runner = g.is_local_only ? 'Local' : (g.is_windows_game ? 'Proton' : t('Nativo'));
+      const mods = g.mods_count || 0;
+      const subtitle = g.is_installed
+        ? `${runner}${mods > 0 ? ` · ${mods} mod${mods === 1 ? '' : 's'}` : ''}`
+        : t('No instalado');
 
       return `
-        <article data-slug="${escapeHtml(g.slug)}" tabindex="0"
-          class="game-card group flex flex-col gap-2 rounded-md cursor-pointer">
-          <div class="relative aspect-[3/4] w-full overflow-hidden rounded-md bg-dark-surface-container border ${isSelected ? 'border-accent ring-1 ring-accent/50' : 'border-dark-outline-variant group-hover:border-dark-outline'}  transition-all duration-state-change">
-            <img src="${escapeHtml(g.cover_url)}" alt="Portada de ${escapeHtml(g.name)}" loading="lazy"
-              class="w-full h-full object-cover transition-transform duration-state-change ease-state-change group-hover:scale-[1.02]">
-            <div class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-dark-surface-container-lowest/95 via-dark-surface-container-lowest/40 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-state-change"></div>
+        <article data-slug="${escapeHtml(g.slug)}" tabindex="0" aria-label="${escapeHtml(g.name)}"
+          class="game-card group flex flex-col gap-2.5 cursor-pointer outline-none">
+          <div class="game-card-frame relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-dark-surface-container ${isSelected ? 'is-selected' : ''}">
+            <img src="${escapeHtml(g.cover_url)}" alt="" loading="lazy"
+              class="game-card-img w-full h-full object-cover ${g.is_installed ? '' : 'opacity-45 grayscale-[35%]'}">
+            <div class="game-card-shade absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent"></div>
 
-            <!-- Top-Left Status & Mod Count Badges -->
-            <div class="absolute top-2 left-2 flex flex-wrap items-center gap-1">
-              ${statusBadge}
-              ${modsBadge}
-            </div>
-
-            <!-- Top-Right Favorite Toggle -->
-            <button type="button" data-fav-slug="${escapeHtml(g.slug)}" aria-label="Alternar favorito"
-              class="card-fav-btn absolute top-2 right-2 w-7 h-7 rounded bg-dark-surface-container-lowest/90 backdrop-blur-sm border flex items-center justify-center transition-all duration-state-change cursor-pointer ${favClasses}">
-              <span class="material-symbols-outlined !text-[15px] ${g.is_favorite ? 'icon-filled' : ''}" aria-hidden="true">star</span>
+            <button type="button" data-fav-slug="${escapeHtml(g.slug)}" aria-label="${escapeHtml(t('Alternar favorito'))}" title="${escapeHtml(t('Alternar favorito'))}"
+              class="card-fav-btn absolute top-2 right-2 w-7 h-7 rounded-md bg-black/45 backdrop-blur-sm flex items-center justify-center transition duration-state-change cursor-pointer ${g.is_favorite ? 'text-warning' : 'text-white/80 opacity-0 group-hover:opacity-100 hover:text-white'}">
+              <span class="material-symbols-outlined !text-[16px] ${g.is_favorite ? 'icon-filled' : ''}" aria-hidden="true">star</span>
             </button>
 
-            <!-- Hover Quick Actions -->
-            <div class="absolute inset-x-2 bottom-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
-              <button type="button" data-play-slug="${escapeHtml(g.slug)}"
-                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1 h-8 px-2.5 rounded-md bg-accent text-white font-label text-label-sm font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change cursor-pointer">
-                <span class="material-symbols-outlined !text-[15px] icon-filled" aria-hidden="true">play_arrow</span>
-                <span>${escapeHtml(g.mods_count > 0 ? t('Con Mods') : t('Jugar'))}</span>
+            <div class="game-card-actions absolute inset-x-2.5 bottom-2.5 flex items-center gap-2">
+              <button type="button" data-play-slug="${escapeHtml(g.slug)}" aria-label="${escapeHtml(t('Jugar'))} ${escapeHtml(g.name)}"
+                class="card-play-btn flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-md bg-accent text-white font-label text-[13px] font-semibold hover:bg-[#2F74E8] active:scale-[0.98] transition duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined !text-[18px] icon-filled" aria-hidden="true">play_arrow</span>
+                <span>${escapeHtml(mods > 0 ? t('Con Mods') : t('Jugar'))}</span>
               </button>
-              <button type="button" data-mods-slug="${escapeHtml(g.slug)}" aria-label="Gestionar Mods" title="Gestionar Mods"
-                class="card-mods-btn inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container-high/95 border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest shadow-md cursor-pointer">
-                <span class="material-symbols-outlined !text-[16px] text-accent" aria-hidden="true">deployed_code</span>
+              <button type="button" data-settings-slug="${escapeHtml(g.slug)}" aria-label="${escapeHtml(t('Ajustes del juego'))}" title="${escapeHtml(t('Ajustes del juego'))}"
+                class="card-settings-btn inline-flex items-center justify-center w-9 h-9 rounded-md bg-black/55 backdrop-blur-sm text-white hover:bg-black/75 active:scale-[0.98] transition duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined !text-[18px]" aria-hidden="true">settings</span>
               </button>
             </div>
           </div>
 
-          <div class="flex flex-col gap-0.5 px-0.5">
-            <h3 class="font-title text-title-md text-dark-on-surface group-hover:text-dark-primary transition-colors duration-state-change truncate">${escapeHtml(g.name)}</h3>
-            <p class="font-mono text-[11px] text-dark-on-surface-variant tabular-nums truncate">${escapeHtml(g.card_subtitle)}</p>
+          <div class="flex flex-col gap-0.5 px-0.5 min-w-0">
+            <h3 class="flex items-center gap-1.5 font-title text-[14px] font-semibold text-dark-on-surface truncate">
+              ${g.is_installed ? '<span class="w-1.5 h-1.5 rounded-full bg-success shrink-0" aria-hidden="true"></span>' : ''}
+              <span class="truncate">${escapeHtml(g.name)}</span>
+            </h3>
+            <p class="font-label text-[12.5px] text-dark-on-surface-variant tabular-nums truncate">${escapeHtml(subtitle)}</p>
           </div>
         </article>`;
     }).join('');
@@ -602,11 +620,11 @@
     grid.querySelectorAll('.game-card').forEach((card) => {
       const slug = card.getAttribute('data-slug');
       card.addEventListener('click', (e) => {
-        if (e.target.closest('.card-fav-btn') || e.target.closest('.card-play-btn') || e.target.closest('.card-mods-btn')) return;
+        if (e.target.closest('.card-fav-btn') || e.target.closest('.card-play-btn') || e.target.closest('.card-settings-btn')) return;
         selectGame(slug, { openDetails: true });
       });
       card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') selectGame(slug, { openDetails: true });
+        if (e.key === 'Enter' && e.target === card) selectGame(slug, { openDetails: true });
       });
     });
 
@@ -628,11 +646,11 @@
       });
     });
 
-    grid.querySelectorAll('.card-mods-btn').forEach((btn) => {
+    grid.querySelectorAll('.card-settings-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const slug = btn.getAttribute('data-mods-slug');
-        selectGame(slug, { openMods: true });
+        selectGame(btn.getAttribute('data-settings-slug'));
+        setActiveView('settings', { settingsTab: 'game' });
       });
     });
   }
@@ -2819,6 +2837,21 @@
       renderFilteredLogs();
     });
 
+    $('sidebar-collapse-btn')?.addEventListener('click', () => {
+      setSidebarCollapsed($('app-sidebar')?.getAttribute('data-collapsed') !== 'true');
+    });
+    try {
+      if (localStorage.getItem('at.sidebarCollapsed') === '1') setSidebarCollapsed(true);
+    } catch (_) { /* storage off */ }
+    $('sidebar-nav')?.addEventListener('scroll', positionNavIndicator, { passive: true });
+    window.addEventListener('resize', positionNavIndicator);
+    if (window.ResizeObserver) {  // The game switcher and the game section change height as games change
+      const ro = new ResizeObserver(() => positionNavIndicator());
+      ['selected-game-section', 'sidebar-nav'].forEach((id) => { if ($(id)) ro.observe($(id)); });
+    }
+    requestAnimationFrame(positionNavIndicator);
+    document.fonts?.ready?.then(positionNavIndicator);
+
     $('selected-game-toggle')?.addEventListener('click', () => {
       const menu = $('selected-game-menu');
       const chev = $('selected-game-chevron');
@@ -2832,6 +2865,7 @@
         $('selected-game-toggle').setAttribute('aria-expanded', 'true');
         chev?.classList.add('rotate-180');
       }
+      positionNavIndicator();
     });
 
     // Launch buttons (rail + details)
