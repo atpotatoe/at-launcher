@@ -252,3 +252,27 @@
 .library-tab[aria-selected="true"]::after {
   transform: scaleX(1);
 }
+
+/* Game page tabs: plain text, the current one underlined */
+.game-tab {
+  position: relative;
+  padding: 12px 0;
+}
+.game-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: #F0F2F5;
+  transform: scaleX(0);
+  transition: transform 180ms var(--ease-out);
+}
+.game-tab[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+.game-hero-logo {
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.55));
+}

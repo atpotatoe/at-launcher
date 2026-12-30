@@ -159,7 +159,7 @@
 
       <!-- ==================== 1. BIBLIOTECA VIEW ==================== -->
       <div id="biblioteca-view" class="at-view flex-1 flex flex-col">
-        <header class="px-gutter-xl pt-6 pb-4 flex flex-col gap-4 border-b border-dark-outline-variant">
+        <header id="library-header" class="px-gutter-xl pt-6 pb-4 flex flex-col gap-4 border-b border-dark-outline-variant">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
               <h1 class="font-headline text-headline-lg text-dark-on-surface" data-i18n="nav_library">Biblioteca</h1>
@@ -233,166 +233,138 @@
         </section>
 
         <!-- B) Details Split View -->
-        <section id="library-details-section" hidden aria-label="Vista de detalles de biblioteca" class="px-gutter-xl py-6 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <!-- Left Game List -->
-          <div class="lg:col-span-3 at-panel p-2 flex flex-col gap-1 max-h-[calc(100vh-13rem)] overflow-y-auto">
-            <div class="px-2 py-1 flex items-center justify-between border-b border-dark-outline-variant mb-1">
-              <span class="at-section-eyebrow">Juegos detectados</span>
-            </div>
-            <div id="details-game-list" class="flex flex-col gap-0.5"></div>
-          </div>
+        <section id="library-details-section" hidden aria-label="Página del juego" class="flex-1 flex flex-col">
+          <!-- Kept for the game list the details mode used to show (no longer displayed) -->
+          <div hidden><div id="details-game-list"></div></div>
 
-          <!-- Right Game Details Pane -->
-          <div id="details-right-pane" class="lg:col-span-9 flex flex-col gap-5">
-            <!-- Hero Promotional Banner -->
-            <div class="group relative w-full aspect-[16/6] rounded-md bg-dark-surface-container border border-dark-outline-variant overflow-hidden shadow-panel">
-              <img id="detail-hero-img" src="" alt="" class="w-full h-full object-cover transition-transform duration-surface-enter group-hover:scale-[1.01]">
-              <div class="absolute inset-0 bg-gradient-to-t from-dark-surface-container-lowest via-dark-surface-container-lowest/45 to-transparent"></div>
+          <div id="details-right-pane" class="flex flex-col">
+            <!-- Hero banner (1920x620) with the game's logo floating over it -->
+            <div class="game-hero group relative w-full aspect-[1920/620] max-h-[360px] min-h-[220px] overflow-hidden bg-dark-surface-container">
+              <img id="detail-hero-img" src="" alt="" class="absolute inset-0 w-full h-full object-cover">
+              <div class="absolute inset-0 bg-gradient-to-t from-[#0F1114] via-[#0F1114]/35 to-transparent"></div>
 
-              <!-- Artwork Customization Controls -->
-              <div class="absolute top-3 right-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
-                <button id="detail-change-cover-btn" type="button" title="Cambiar portada 3:4" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-dark-surface-container-lowest/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:border-accent text-label-sm font-label cursor-pointer">
-                  <span class="material-symbols-outlined !text-[15px]" aria-hidden="true">photo_library</span>
+              <button id="detail-back-btn" type="button" class="absolute top-4 left-6 inline-flex items-center gap-1 h-8 pl-1.5 pr-3 rounded-md bg-black/40 backdrop-blur-sm text-white/90 hover:bg-black/60 hover:text-white font-label text-[13px] transition duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined !text-[18px]" aria-hidden="true">chevron_left</span>
+                <span data-i18n="nav_library">Biblioteca</span>
+              </button>
+
+              <div class="absolute top-4 right-6 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-state-change">
+                <button id="detail-change-cover-btn" type="button" title="Cambiar portada 3:4" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
+                  <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">photo_library</span>
                   <span>Portada 3:4</span>
                 </button>
-                <button id="detail-change-banner-btn" type="button" title="Cambiar banner 16:9" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-dark-surface-container-lowest/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:border-accent text-label-sm font-label cursor-pointer">
-                  <span class="material-symbols-outlined !text-[15px]" aria-hidden="true">panorama</span>
+                <button id="detail-change-banner-btn" type="button" title="Cambiar banner 16:9" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white font-label text-[12.5px] cursor-pointer">
+                  <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">panorama</span>
                   <span>Banner 16:9</span>
                 </button>
-                <button id="detail-refresh-art-btn" type="button" aria-label="Re-extraer portadas automáticamente" title="Re-extraer portadas automáticamente" class="inline-flex items-center justify-center w-7 h-7 rounded bg-dark-surface-container-lowest/90 backdrop-blur-md border border-dark-outline-variant text-dark-on-surface hover:border-accent cursor-pointer">
-                  <span class="material-symbols-outlined !text-[15px]" aria-hidden="true">refresh</span>
+                <button id="detail-refresh-art-btn" type="button" aria-label="Re-extraer portadas automáticamente" title="Re-extraer portadas automáticamente" class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-black/45 backdrop-blur-sm text-white/90 hover:bg-black/65 hover:text-white cursor-pointer">
+                  <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">refresh</span>
                 </button>
               </div>
 
-              <!-- Bottom Overlay: Title + Technical Metadata Badges -->
-              <div class="absolute bottom-4 left-5 right-5 flex flex-wrap items-end justify-between gap-4">
-                <div class="flex flex-col gap-2">
-                  <h2 id="detail-hero-title" class="font-display text-display-lg-mobile lg:text-display-lg text-dark-on-surface drop-shadow">AT Launcher</h2>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="at-badge bg-dark-surface-container-lowest/90 border-dark-outline-variant text-dark-on-surface">
-                      <span class="material-symbols-outlined !text-[14px] text-accent" aria-hidden="true">deployed_code</span>
-                      <span id="detail-hero-mods">0 mods</span>
-                    </span>
-                    <span id="detail-hero-origin-badge" class="at-badge bg-dark-surface-container-lowest/90 border-dark-outline-variant text-dark-on-surface-variant">Steam</span>
-                    <span id="detail-loader-version" class="at-badge bg-dark-surface-container-lowest/90 border-dark-outline-variant text-dark-primary">BepInEx</span>
-                  </div>
-                </div>
+              <div class="absolute left-8 right-8 bottom-6 flex flex-col items-start gap-2">
+                <img id="detail-hero-logo" hidden alt="" class="game-hero-logo max-h-28 max-w-[min(420px,60%)] object-contain object-left-bottom">
+                <h2 id="detail-hero-title" class="font-display text-display-lg-mobile lg:text-display-lg text-white">AT Launcher</h2>
+                <p class="flex flex-wrap items-center gap-x-2 font-label text-[13px] text-white/75">
+                  <span id="detail-loader-version">BepInEx</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="detail-hero-origin-badge">Steam</span>
+                  <span aria-hidden="true">·</span>
+                  <span id="detail-hero-mods" class="tabular-nums">0 mods</span>
+                </p>
               </div>
             </div>
 
-            <!-- Action Bar -->
-            <div class="at-panel p-3.5 flex flex-wrap items-center justify-between gap-4">
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="detail-launch-modded-btn" type="button" class="at-btn-play">
-                  <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
-                  <span data-i18n="btn_launch_modded">Iniciar con Mods</span>
-                </button>
+            <!-- Play row -->
+            <div class="px-8 pt-5 pb-4 flex flex-wrap items-center gap-2.5">
+              <button id="detail-launch-modded-btn" type="button" class="at-btn-play !h-11 !px-6 !text-[15px]">
+                <span class="material-symbols-outlined icon-filled" aria-hidden="true">play_arrow</span>
+                <span data-i18n="btn_launch_modded">Iniciar con Mods</span>
+              </button>
+              <button id="detail-launch-vanilla-btn" type="button" class="at-btn-secondary !h-11 !px-4">
+                <span data-i18n="btn_launch_vanilla">Iniciar Vanilla</span>
+              </button>
+              <button id="detail-fav-btn" type="button" aria-label="Marcar como favorito" title="Favorito" class="at-btn-ghost !h-11 !w-11 !px-0">
+                <span id="detail-fav-icon" class="material-symbols-outlined" aria-hidden="true">star</span>
+              </button>
+              <button id="detail-profiles-btn" type="button" aria-label="Gestionar perfiles" title="Perfiles" class="at-btn-ghost !h-11 !w-11 !px-0">
+                <span class="material-symbols-outlined" aria-hidden="true">layers</span>
+              </button>
+              <button id="detail-settings-btn" type="button" aria-label="Ajustes del juego" title="Ajustes y rutas del juego" class="at-btn-ghost !h-11 !w-11 !px-0">
+                <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+              </button>
 
-                <button id="detail-launch-vanilla-btn" type="button" class="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded bg-vanilla text-on-vanilla border border-dark-outline-variant font-label text-label-lg hover:bg-dark-surface-container-highest transition-colors duration-state-change cursor-pointer">
-                  <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
-                  <span data-i18n="btn_launch_vanilla">Iniciar Vanilla</span>
-                </button>
-
-                <div class="h-6 w-px bg-dark-outline-variant mx-1 hidden sm:block"></div>
-
-                <button id="detail-open-mods-btn" type="button" class="at-btn-secondary !h-10">
-                  <span class="material-symbols-outlined text-accent" aria-hidden="true">deployed_code</span>
-                  <span>Gestionar mods</span>
-                </button>
-
-                <button id="detail-open-thunderstore-btn" type="button" class="at-btn-secondary !h-10">
-                  <span class="material-symbols-outlined text-accent" aria-hidden="true">travel_explore</span>
-                  <span>Buscar mods online</span>
-                  <span id="detail-ts-count-pill" hidden class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant text-dark-primary font-mono text-[11px] tabular-nums">0</span>
-                </button>
-
-                <button id="detail-fav-btn" type="button" aria-label="Marcar como favorito" title="Favorito" class="at-btn-secondary !h-10 !w-10 !px-0">
-                  <span id="detail-fav-icon" class="material-symbols-outlined" aria-hidden="true">star</span>
-                </button>
-
-                <button id="detail-profiles-btn" type="button" aria-label="Gestionar perfiles" title="Perfiles" class="at-btn-secondary !h-10 !w-10 !px-0">
-                  <span class="material-symbols-outlined" aria-hidden="true">layers</span>
-                </button>
-
-                <button id="detail-settings-btn" type="button" aria-label="Ajustes del juego" title="Ajustes y rutas del juego" class="at-btn-secondary !h-10 !w-10 !px-0">
-                  <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                </button>
-              </div>
-
-              <div class="flex items-center gap-6 px-2">
+              <dl class="ml-auto flex items-center gap-7">
                 <div class="flex flex-col">
-                  <span class="at-section-eyebrow">Disco</span>
-                  <span id="detail-disk-size" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">—</span>
+                  <dt class="font-label text-[12px] text-dark-on-surface-variant">Tiempo total jugado</dt>
+                  <dd id="detail-playtime" class="font-label text-[15px] font-semibold text-dark-on-surface tabular-nums">0h 00m</dd>
                 </div>
                 <div class="flex flex-col">
-                  <span class="at-section-eyebrow">Actualizado</span>
-                  <span id="detail-updated-date" class="font-mono text-mono-sm text-dark-on-surface">—</span>
+                  <dt class="font-label text-[12px] text-dark-on-surface-variant">Disco</dt>
+                  <dd id="detail-disk-size" class="font-label text-[15px] font-semibold text-dark-on-surface tabular-nums">—</dd>
                 </div>
-              </div>
+              </dl>
             </div>
 
-            <!-- Contextual Modding Readiness & Quick Instructions Strip -->
-            <div id="detail-readiness-strip" class="rounded-md bg-dark-surface-container-low border border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-3"></div>
+            <!-- Tabs: General here; Mods, Runner and Logs open the game's own pages with this same bar -->
+            <div data-game-tabs="general"></div>
 
-            <!-- Activity, Technical Specs & Loader Workflow Cards -->
-            <div class="grid grid-cols-1 md:grid-cols-12 gap-5">
-              <!-- Activity Card -->
-              <div class="md:col-span-6 at-panel p-4 flex flex-col gap-3">
-                <div class="flex items-center justify-between border-b border-dark-outline-variant pb-2">
-                  <h3 class="font-title text-title-md text-dark-on-surface">Estado y actividad</h3>
-                  <span class="at-section-eyebrow">Resumen</span>
-                </div>
+            <!-- General -->
+            <div class="px-8 py-6 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
+              <div class="flex flex-col gap-6 min-w-0">
+                <div id="detail-readiness-strip" class="rounded-lg bg-dark-surface-container-low border border-dark-outline-variant px-4 py-3 flex flex-wrap items-center justify-between gap-3"></div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-1">
-                    <span class="font-label text-label-sm text-dark-on-surface-variant">Tiempo total jugado</span>
-                    <span id="detail-playtime" class="font-mono text-title-md text-dark-on-surface tabular-nums">0h 00m</span>
+                <div class="flex flex-col gap-3">
+                  <h3 class="font-title text-title-md text-dark-on-surface">Mods</h3>
+                  <p id="detail-mods-summary" class="font-body text-body-md text-dark-on-surface-variant">0 mods • Perfil: Default</p>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button id="detail-open-mods-btn" type="button" class="at-btn-secondary">
+                      <span class="material-symbols-outlined" aria-hidden="true">deployed_code</span>
+                      <span>Gestionar mods</span>
+                    </button>
+                    <button id="detail-open-thunderstore-btn" type="button" class="at-btn-secondary">
+                      <span class="material-symbols-outlined" aria-hidden="true">storefront</span>
+                      <span>Buscar mods online</span>
+                      <span id="detail-ts-count-pill" hidden class="sb-count">0</span>
+                    </button>
+                    <button type="button" id="detail-card-guide-btn" class="at-btn-ghost">
+                      <span class="material-symbols-outlined !text-[17px]" aria-hidden="true">menu_book</span>
+                      <span>Guía</span>
+                    </button>
                   </div>
-                  <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-col gap-1">
-                    <span class="font-label text-label-sm text-dark-on-surface-variant">Estado de instalación</span>
-                    <span id="detail-status" class="font-body text-body-md text-dark-on-surface truncate">Instalado</span>
-                  </div>
-                </div>
-
-                <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex items-center justify-between gap-3">
-                  <div class="flex flex-col min-w-0">
-                    <span class="font-label text-label-sm text-dark-on-surface-variant">Perfil y mods configurados</span>
-                    <span id="detail-mods-summary" class="font-body text-body-md text-dark-on-surface truncate">0 mods • Perfil: Default</span>
-                  </div>
-                  <button type="button" id="detail-card-guide-btn" class="at-btn-ghost shrink-0 text-dark-primary">
-                    <span class="material-symbols-outlined !text-[16px]" aria-hidden="true">menu_book</span>
-                    <span>Guía</span>
-                  </button>
                 </div>
               </div>
 
-              <!-- Technical Specs Card -->
-              <div class="md:col-span-6 at-panel p-4 flex flex-col gap-2.5">
-                <div class="flex items-center justify-between border-b border-dark-outline-variant pb-2">
-                  <h3 class="font-title text-title-md text-dark-on-surface">Ficha técnica</h3>
-                  <span class="at-section-eyebrow">Entorno</span>
+              <dl class="flex flex-col divide-y divide-dark-outline-variant border-y border-dark-outline-variant">
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Estado de instalación</dt>
+                  <dd id="detail-status" class="font-body text-body-md text-dark-on-surface text-right truncate">Instalado</dd>
                 </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-dark-outline-variant/60">
-                  <span class="font-body text-body-md text-dark-on-surface-variant">Plataforma</span>
-                  <span id="detail-platform" class="font-mono text-mono-sm text-dark-on-surface">Windows (64-bit)</span>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Plataforma</dt>
+                  <dd id="detail-platform" class="font-body text-body-md text-dark-on-surface text-right">Windows (64-bit)</dd>
                 </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-dark-outline-variant/60">
-                  <span class="font-body text-body-md text-dark-on-surface-variant">ID de Steam</span>
-                  <span id="detail-steam-id" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">—</span>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Cargador activo</dt>
+                  <dd id="detail-loader" class="font-body text-body-md text-dark-on-surface text-right">BepInEx</dd>
                 </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-dark-outline-variant/60">
-                  <span class="font-body text-body-md text-dark-on-surface-variant">Origen</span>
-                  <span id="detail-origin" class="font-body text-body-md text-dark-on-surface">Steam</span>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Origen</dt>
+                  <dd id="detail-origin" class="font-body text-body-md text-dark-on-surface text-right">Steam</dd>
                 </div>
-                <div class="flex items-center justify-between gap-2 py-1 border-b border-dark-outline-variant/60">
-                  <span class="font-body text-body-md text-dark-on-surface-variant">Cargador activo</span>
-                  <span id="detail-loader" class="font-mono text-mono-sm text-dark-primary">BepInEx</span>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">ID de Steam</dt>
+                  <dd id="detail-steam-id" class="font-body text-body-md text-dark-on-surface text-right tabular-nums">—</dd>
                 </div>
-                <div class="flex items-center justify-between gap-2 py-1">
-                  <span class="font-body text-body-md text-dark-on-surface-variant">Última sesión</span>
-                  <span id="detail-last-session" class="font-body text-body-md text-dark-on-surface">—</span>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Última sesión</dt>
+                  <dd id="detail-last-session" class="font-body text-body-md text-dark-on-surface text-right">—</dd>
                 </div>
-              </div>
+                <div class="flex items-center justify-between gap-3 py-2.5">
+                  <dt class="font-body text-body-md text-dark-on-surface-variant">Actualizado</dt>
+                  <dd id="detail-updated-date" class="font-body text-body-md text-dark-on-surface text-right tabular-nums">—</dd>
+                </div>
+              </dl>
             </div>
           </div>
         </section>
@@ -420,6 +392,7 @@
 
       <!-- ==================== 2. MODS INSTALADOS VIEW ==================== -->
       <div id="mods-installed-view" hidden class="at-view flex-1 flex flex-col">
+        <div data-game-tabs="mods"></div>
         <!-- Update Banner -->
         <div id="mods-update-banner" hidden class="px-gutter-xl py-2.5 bg-dark-surface-container border-b border-accent/40 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -691,6 +664,7 @@
 
       <!-- ==================== 5. LOGS & CONSOLE VIEW ==================== -->
       <div id="logs-view" hidden class="at-view flex-1 flex flex-col">
+        <div data-game-tabs="logs"></div>
         <header class="px-gutter-xl pt-6 pb-4 border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
             <h1 class="font-headline text-headline-lg text-dark-on-surface">Registros y consola</h1>
@@ -755,6 +729,7 @@
 
       <!-- ==================== 6. DIAGNÓSTICO, SISTEMA & PROTON VIEW ==================== -->
       <div id="proton-view" hidden class="at-view flex-1 flex flex-col">
+        <div data-game-tabs="runner"></div>
         <header class="px-gutter-xl pt-6 pb-4 border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
             <h1 class="font-headline text-headline-lg text-dark-on-surface">Diagnóstico, Sistema y Doorstop</h1>

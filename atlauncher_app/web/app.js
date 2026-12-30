@@ -295,6 +295,51 @@
     positionNavIndicator();
   }
 
+  // The game's pages share one tab bar: General (the game page), Mods, Runner and Logs
+  const GAME_TABS = [
+    { id: 'general', label: () => t('General') },
+    { id: 'mods', label: () => t('Mods') },
+    { id: 'runner', label: () => ($('nav-proton')?.querySelector('.sb-label')?.textContent || 'Runner').trim() },
+    { id: 'logs', label: () => t('Logs') },
+  ];
+
+  function renderGameTabs() {
+    const game = getSelectedGame();
+    document.querySelectorAll('[data-game-tabs]').forEach((host) => {
+      const current = host.getAttribute('data-game-tabs');
+      if (!game) {
+        host.innerHTML = '';
+        return;
+      }
+      const head = current === 'general' ? '' : `
+        <button type="button" data-game-tab="general" class="flex items-center gap-2.5 py-3 pr-2 min-w-0 cursor-pointer group">
+          <img src="${escapeHtml(game.icon_url)}" alt="" class="w-7 h-7 rounded-md object-cover shrink-0">
+          <span class="font-title text-[15px] font-semibold text-dark-on-surface group-hover:underline truncate max-w-[16rem]">${escapeHtml(game.name)}</span>
+        </button>
+        <span class="w-px h-5 bg-dark-outline-variant self-center" aria-hidden="true"></span>`;
+      host.innerHTML = `
+        <div class="game-tabs-bar px-8 flex items-stretch gap-6 border-b border-dark-outline-variant">
+          ${head}
+          <div role="tablist" aria-label="${escapeHtml(game.name)}" class="flex items-stretch gap-6">
+            ${GAME_TABS.map((tab) => `
+              <button type="button" role="tab" data-game-tab="${tab.id}" aria-selected="${tab.id === current}"
+                class="game-tab font-label text-[14px] ${tab.id === current ? 'text-dark-on-surface font-semibold' : 'text-dark-on-surface-variant hover:text-dark-on-surface'} transition-colors duration-state-change cursor-pointer">
+                ${escapeHtml(tab.label())}
+              </button>`).join('')}
+          </div>
+        </div>`;
+    });
+  }
+
+  function openGameTab(tab) {
+    const game = getSelectedGame();
+    if (!game) return;
+    if (tab === 'general') selectGame(game.slug, { openDetails: true });
+    else if (tab === 'mods') setActiveView('mods');
+    else if (tab === 'runner') setActiveView('proton');
+    else if (tab === 'logs') setActiveView('logs');
+  }
+
   // Slides the blue bar on the sidebar's edge to the highlighted item (hidden when none is visible)
   function positionNavIndicator() {
     const aside = $('app-sidebar');
@@ -352,6 +397,7 @@
     });
 
     syncRailNavHighlight();
+    renderGameTabs();
 
     if (view === 'mods') loadInstalledMods();
     if (view === 'thunderstore') loadThunderstorePackages(false);
@@ -550,6 +596,7 @@
     if (icon) icon.textContent = state.libraryMode === 'details' ? 'list_alt' : 'grid_view';
 
     if (filtered.length === 0) {
+      $('library-header')?.removeAttribute('hidden');
       if (gridSec) gridSec.setAttribute('hidden', '');
       if (detSec) detSec.setAttribute('hidden', '');
       if (emptyState) emptyState.removeAttribute('hidden');
@@ -557,6 +604,7 @@
     }
 
     if (emptyState) emptyState.setAttribute('hidden', '');
+    $('library-header')?.toggleAttribute('hidden', state.libraryMode === 'details');
 
     if (state.libraryMode === 'details') {
       if (gridSec) gridSec.setAttribute('hidden', '');
@@ -705,6 +753,15 @@
     }
     const heroTitle = $('detail-hero-title');
     if (heroTitle) heroTitle.textContent = activeGame.name;
+    const heroLogo = $('detail-hero-logo');
+    if (heroLogo && heroLogo.getAttribute('src') !== activeGame.logo_url) {
+      heroLogo.hidden = true;
+      heroTitle?.classList.remove('sr-only');
+      heroLogo.onload = () => { heroLogo.hidden = false; heroTitle?.classList.add('sr-only'); };
+      heroLogo.onerror = () => { heroLogo.hidden = true; heroTitle?.classList.remove('sr-only'); };
+      heroLogo.alt = activeGame.name;
+      heroLogo.setAttribute('src', activeGame.logo_url);
+    }
     const heroMods = $('detail-hero-mods');
     if (heroMods) heroMods.textContent = `${activeGame.mods_count} mod${activeGame.mods_count === 1 ? '' : 's'}`;
     const heroOrigin = $('detail-hero-origin-badge');
@@ -736,6 +793,7 @@
     $('detail-loader').textContent = activeGame.mod_loader_label;
     $('detail-last-session').textContent = relSession;
     renderDetailReadinessStrip(activeGame);
+    renderGameTabs();
   }
 
   function renderDetailReadinessStrip(game) {
@@ -2851,6 +2909,12 @@
     }
     requestAnimationFrame(positionNavIndicator);
     document.fonts?.ready?.then(positionNavIndicator);
+
+    $('detail-back-btn')?.addEventListener('click', () => setLibraryViewMode('grid'));
+    document.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-game-tab]');
+      if (tab) openGameTab(tab.getAttribute('data-game-tab'));
+    });
 
     $('selected-game-toggle')?.addEventListener('click', () => {
       const menu = $('selected-game-menu');

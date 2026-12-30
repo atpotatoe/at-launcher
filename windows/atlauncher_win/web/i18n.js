@@ -26,6 +26,10 @@
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],
     'Tienda de mods': ['Mod store', 'Loja de mods', 'Boutique de mods', 'Mod-Store', 'Modストア'],
+    'General': ['General', 'Geral', 'Général', 'Allgemein', '一般'],
+    'Disco': ['Disk', 'Disco', 'Disque', 'Festplatte', 'ディスク'],
+    'Mods': ['Mods', 'Mods', 'Mods', 'Mods', 'Mod'],
+    'Página del juego': ['Game page', 'Página do jogo', 'Page du jeu', 'Spielseite', 'ゲームページ'],
     'Este juego': ['This game', 'Este jogo', 'Ce jeu', 'Dieses Spiel', 'このゲーム'],
     'Proton y runners': ['Proton & runners', 'Proton e runners', 'Proton et runners', 'Proton & Runner', 'Protonとランナー'],
     'Perfil': ['Profile', 'Perfil', 'Profil', 'Profil', 'プロファイル'],
