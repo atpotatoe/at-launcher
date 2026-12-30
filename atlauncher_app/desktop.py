@@ -38,9 +38,9 @@ class ATLauncherDesktopWindow(Gtk.Window):
             except Exception:
                 pass
 
-        # Dark background color matching `#0A0710` so zero white flash on startup!
+        # Dark background color matching `#131313` so zero white flash on startup!
         rgba = Gdk.RGBA()
-        rgba.parse("#0A0710")
+        rgba.parse("#131313")
 
         # The page is served from this computer: WebKit's big memory caches buy nothing here
         try:
