@@ -656,7 +656,7 @@
               </div>
               <div class="flex flex-col gap-1.5 max-w-lg">
                 <h2 class="font-headline text-headline-md text-dark-on-surface">Editor visual y de texto para archivos .cfg</h2>
-                <p class="font-body text-body-md text-dark-on-surface-variant">Los mods de BepInEx generan sus archivos <code class="font-mono text-dark-primary">.cfg</code> al ejecutar el juego con mods por primera vez. Elige un archivo en la columna izquierda o inicia el juego una vez para que se creen.</p>
+                <p data-i18n-tpl="Los mods de BepInEx generan sus archivos {0} al ejecutar el juego con mods por primera vez. Elige un archivo en la columna izquierda o inicia el juego una vez para que se creen." class="font-body text-body-md text-dark-on-surface-variant">Los mods de BepInEx generan sus archivos <code class="font-mono text-dark-primary">.cfg</code> al ejecutar el juego con mods por primera vez. Elige un archivo en la columna izquierda o inicia el juego una vez para que se creen.</p>
               </div>
               <button id="config-empty-launch-btn" type="button" class="at-btn-secondary">
                 <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
@@ -766,7 +766,7 @@
             <div class="flex flex-col gap-0.5">
               <span class="at-section-eyebrow">Inyección del juego seleccionado</span>
               <h2 class="font-title text-title-md text-dark-on-surface">Estado de Doorstop, Cargador y Override en Proton</h2>
-              <p class="font-body text-body-md text-dark-on-surface-variant">Comprueba que el cargador de mods y el registro del prefijo Proton (<code class="font-mono text-dark-primary">user.reg</code>) estén listos antes de jugar.</p>
+              <p data-i18n-tpl="Comprueba que el cargador de mods y el registro del prefijo Proton ({0}) estén listos antes de jugar." class="font-body text-body-md text-dark-on-surface-variant">Comprueba que el cargador de mods y el registro del prefijo Proton (<code class="font-mono text-dark-primary">user.reg</code>) estén listos antes de jugar.</p>
             </div>
 
             <div class="at-panel divide-y divide-dark-outline-variant">
@@ -827,7 +827,7 @@
               <div class="p-4 flex flex-wrap items-center justify-between gap-4">
                 <div class="flex flex-col gap-1 min-w-0 flex-1">
                   <span class="font-label text-label-lg text-dark-on-surface">Integrar con menú de aplicaciones, comando MCP y enlaces ror2mm://</span>
-                  <span class="font-body text-body-md text-dark-on-surface-variant">Registra el acceso directo de escritorio, instala <code class="font-mono text-dark-primary">~/.local/bin/at-launcher-mcp</code> y activa el botón "Install with Mod Manager" de thunderstore.io.</span>
+                  <span data-i18n-tpl="Registra el acceso directo de escritorio, instala {0} y activa el botón &quot;Install with Mod Manager&quot; de thunderstore.io." class="font-body text-body-md text-dark-on-surface-variant">Registra el acceso directo de escritorio, instala <code class="font-mono text-dark-primary">~/.local/bin/at-launcher-mcp</code> y activa el botón "Install with Mod Manager" de thunderstore.io.</span>
                 </div>
                 <button id="proton-install-integration-btn" type="button" class="at-btn-secondary shrink-0">
                   <span class="material-symbols-outlined" aria-hidden="true">install_desktop</span>
@@ -938,7 +938,7 @@
                   </div>
 
                   <div id="settings-loader-folder-row" class="rounded bg-dark-surface-container border border-dark-outline-variant p-3 flex flex-wrap items-center gap-2" hidden>
-                    <label for="settings-loader-folder-input" class="font-label text-label-sm text-dark-on-surface-variant w-full">Subcarpeta relativa dentro del juego donde se copian los mods (ej. <code class="font-mono text-dark-primary">Mods</code> o <code class="font-mono text-dark-primary">BepInEx/plugins</code>)</label>
+                    <label data-i18n-tpl="Subcarpeta relativa dentro del juego donde se copian los mods (ej. {0} o {1})" for="settings-loader-folder-input" class="font-label text-label-sm text-dark-on-surface-variant w-full">Subcarpeta relativa dentro del juego donde se copian los mods (ej. <code class="font-mono text-dark-primary">Mods</code> o <code class="font-mono text-dark-primary">BepInEx/plugins</code>)</label>
                     <input id="settings-loader-folder-input" type="text" placeholder="Carpeta dentro del juego donde van los mods (ej. Mods)" aria-label="Carpeta de mods dentro del juego" class="at-input-mono flex-1 min-w-[14rem]">
                     <button id="settings-loader-folder-save" type="button" class="at-btn-primary">
                       <span>Guardar carpeta</span>
@@ -1008,7 +1008,7 @@
                 <div class="p-4 flex flex-wrap items-center justify-between gap-4">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
                     <label for="settings-proton-select" class="font-label text-label-lg text-dark-on-surface">Versión de Proton preferida (ejecución directa / locales)</label>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Se usa al lanzar ejecutables <code class="font-mono">.exe</code> locales o en modo Proton Directo.</span>
+                    <span data-i18n-tpl="Se usa al lanzar ejecutables {0} locales o en modo Proton Directo." class="font-body text-body-md text-dark-on-surface-variant">Se usa al lanzar ejecutables <code class="font-mono">.exe</code> locales o en modo Proton Directo.</span>
                   </div>
                   <select id="settings-proton-select" class="at-select min-w-[14rem]"></select>
                 </div>
@@ -1017,7 +1017,7 @@
                 <div class="p-4 flex flex-col gap-2">
                   <div class="flex flex-col gap-0.5">
                     <label for="settings-extra-args-input" class="font-label text-label-lg text-dark-on-surface">Parámetros adicionales de lanzamiento</label>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Argumentos opcionales que se pasan al binario del juego (por ejemplo <code class="font-mono">-skipintro -popupwindow</code>).</span>
+                    <span data-i18n-tpl="Argumentos opcionales que se pasan al binario del juego (por ejemplo {0})." class="font-body text-body-md text-dark-on-surface-variant">Argumentos opcionales que se pasan al binario del juego (por ejemplo <code class="font-mono">-skipintro -popupwindow</code>).</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <input id="settings-extra-args-input" type="text" placeholder="Ej. -skipintro -windowed" class="at-input-mono flex-1 min-w-[14rem]">
@@ -1031,7 +1031,7 @@
                 <div class="p-4 flex items-center justify-between gap-4">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span id="settings-autofix-title" class="font-label text-label-lg text-dark-on-surface">Configurar automáticamente winhttp=native,builtin en Proton</span>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Escribe el override DLL en <code class="font-mono">pfx/user.reg</code> automáticamente al iniciar con mods.</span>
+                    <span data-i18n-tpl="Escribe el override DLL en {0} automáticamente al iniciar con mods." class="font-body text-body-md text-dark-on-surface-variant">Escribe el override DLL en <code class="font-mono">pfx/user.reg</code> automáticamente al iniciar con mods.</span>
                   </div>
                   <button id="settings-autofix-toggle" type="button" role="switch" aria-checked="true" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-accent transition-colors duration-state-change">
                     <span class="pointer-events-none inline-block h-5 w-5 translate-x-5 rounded-full bg-dark-on-primary-container transition-transform duration-state-change"></span>
@@ -1061,7 +1061,7 @@
                 <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div class="flex flex-col gap-1.5">
                     <label for="settings-ts-slug-input" class="font-label text-label-lg text-dark-on-surface">Comunidad en Thunderstore (slug)</label>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Identificador en <code class="font-mono">thunderstore.io/c/&lt;slug&gt;</code> (ej. <code class="font-mono">ultrakill</code>).</span>
+                    <span data-i18n-tpl="Identificador en {0} (ej. {1})." class="font-body text-body-md text-dark-on-surface-variant">Identificador en <code class="font-mono">thunderstore.io/c/&lt;slug&gt;</code> (ej. <code class="font-mono">ultrakill</code>).</span>
                     <div class="flex items-center gap-2 pt-0.5">
                       <input id="settings-ts-slug-input" type="text" placeholder="Ej. lethal-company, valheim" class="at-input-mono flex-1 min-w-0">
                       <button id="settings-save-ts-slug-btn" type="button" class="at-btn-secondary shrink-0">
@@ -1072,7 +1072,7 @@
 
                   <div class="flex flex-col gap-1.5">
                     <label for="settings-nexus-domain-input" class="font-label text-label-lg text-dark-on-surface">Dominio en Nexus Mods</label>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Nombre en la URL <code class="font-mono">nexusmods.com/&lt;dominio&gt;</code> (ej. <code class="font-mono">hollowknight</code>).</span>
+                    <span data-i18n-tpl="Nombre en la URL {0} (ej. {1})." class="font-body text-body-md text-dark-on-surface-variant">Nombre en la URL <code class="font-mono">nexusmods.com/&lt;dominio&gt;</code> (ej. <code class="font-mono">hollowknight</code>).</span>
                     <div class="flex items-center gap-2 pt-0.5">
                       <input id="settings-nexus-domain-input" type="text" placeholder="Ej. ultrakill, slimerancher" class="at-input-mono flex-1 min-w-0">
                       <button id="settings-save-nexus-domain-btn" type="button" class="at-btn-secondary shrink-0">
@@ -1138,7 +1138,7 @@
                 <div class="p-4 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span class="font-label text-label-lg text-dark-on-surface">Limpiar inyector de la carpeta del juego</span>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Retira <code class="font-mono">winhttp.dll</code> y <code class="font-mono">doorstop_config.ini</code> desplegados por AT Launcher sin borrar tus perfiles.</span>
+                    <span data-i18n-tpl="Retira {0} y {1} desplegados por AT Launcher sin borrar tus perfiles." class="font-body text-body-md text-dark-on-surface-variant">Retira <code class="font-mono">winhttp.dll</code> y <code class="font-mono">doorstop_config.ini</code> desplegados por AT Launcher sin borrar tus perfiles.</span>
                   </div>
                   <button id="settings-clean-doorstop-btn" type="button" class="at-btn-secondary !h-8 shrink-0">
                     <span>Limpiar carpeta</span>
@@ -1155,7 +1155,7 @@
                 <div class="flex flex-col gap-1">
                   <span class="at-section-eyebrow">Gestión de perfiles aislados</span>
                   <h2 class="font-title text-title-md text-dark-on-surface">Perfiles del juego seleccionado</h2>
-                  <p class="font-body text-body-md text-dark-on-surface-variant">Crea perfiles separados (ej. <code class="font-mono">Default</code>, <code class="font-mono">Co-op</code>, <code class="font-mono">Speedrun</code>), cada uno con sus propios mods y archivos <code class="font-mono">.cfg</code>.</p>
+                  <p data-i18n-tpl="Crea perfiles separados (ej. {0}, {1}, {2}), cada uno con sus propios mods y archivos {3}." class="font-body text-body-md text-dark-on-surface-variant">Crea perfiles separados (ej. <code class="font-mono">Default</code>, <code class="font-mono">Co-op</code>, <code class="font-mono">Speedrun</code>), cada uno con sus propios mods y archivos <code class="font-mono">.cfg</code>.</p>
                 </div>
                 <button id="settings-open-profiles-modal-btn" type="button" class="at-btn-primary">
                   <span class="material-symbols-outlined" aria-hidden="true">layers</span>
@@ -1169,7 +1169,7 @@
                   <div class="flex flex-col gap-1">
                     <span class="at-section-eyebrow text-accent">Exportar</span>
                     <h3 class="font-title text-title-md text-dark-on-surface">Compartir perfil actual (compatible con r2modman)</h3>
-                    <p id="settings-exported-code-display" class="font-body text-body-md text-dark-on-surface-variant">Genera un código corto para enviar a amigos o guarda una copia completa en archivo <code class="font-mono">.r2z</code>.</p>
+                    <p data-i18n-tpl="Genera un código corto para enviar a amigos o guarda una copia completa en archivo {0}." id="settings-exported-code-display" class="font-body text-body-md text-dark-on-surface-variant">Genera un código corto para enviar a amigos o guarda una copia completa en archivo <code class="font-mono">.r2z</code>.</p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-dark-outline-variant">
                     <button id="settings-gen-code-btn" type="button" class="at-btn-primary flex-1">
@@ -1260,7 +1260,7 @@
                 <div class="p-4 flex flex-wrap items-center justify-between gap-4">
                   <div class="flex flex-col gap-0.5 min-w-0 flex-1">
                     <span class="font-label text-label-lg text-dark-on-surface">Vaciar caché de descargas e iconos</span>
-                    <span class="font-body text-body-md text-dark-on-surface-variant">Borra archivos temporales <code class="font-mono">.zip</code> y listas en caché para liberar disco (tus mods instalados no se tocan).</span>
+                    <span data-i18n-tpl="Borra archivos temporales {0} y listas en caché para liberar disco (tus mods instalados no se tocan)." class="font-body text-body-md text-dark-on-surface-variant">Borra archivos temporales <code class="font-mono">.zip</code> y listas en caché para liberar disco (tus mods instalados no se tocan).</span>
                   </div>
                   <button id="settings-clear-cache-btn" type="button" class="at-btn-secondary shrink-0">
                     <span>Vaciar caché</span>
@@ -1274,7 +1274,7 @@
               <div class="flex flex-col gap-0.5">
                 <span class="at-section-eyebrow">Catálogo externo</span>
                 <h2 class="font-title text-title-md text-dark-on-surface">Integración con Nexus Mods</h2>
-                <p class="font-body text-body-md text-dark-on-surface-variant">Permite explorar fichas de Nexus Mods, recibir actualizaciones e instalar mediante enlaces <code class="font-mono text-dark-primary">nxm://</code>.</p>
+                <p data-i18n-tpl="Permite explorar fichas de Nexus Mods, recibir actualizaciones e instalar mediante enlaces {0}." class="font-body text-body-md text-dark-on-surface-variant">Permite explorar fichas de Nexus Mods, recibir actualizaciones e instalar mediante enlaces <code class="font-mono text-dark-primary">nxm://</code>.</p>
               </div>
 
               <div class="at-panel divide-y divide-dark-outline-variant">
@@ -1346,29 +1346,29 @@
           <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
-                <span class="at-section-eyebrow text-dark-primary">01 • PRIVACIDAD</span>
+                <span class="at-section-eyebrow text-dark-primary">Privacidad</span>
                 <span class="material-symbols-outlined" aria-hidden="true">lock</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">100% local por stdio</h2>
-              <p class="font-body text-body-md text-dark-on-surface-variant">No abre puertos en red ni requiere claves externas. Tu cliente MCP arranca <code class="font-mono text-dark-on-surface">at-launcher-mcp</code> bajo demanda en tu propio usuario.</p>
+              <p data-i18n-tpl="No abre puertos en red ni requiere claves externas. Tu cliente MCP arranca {0} bajo demanda en tu propio usuario." class="font-body text-body-md text-dark-on-surface-variant">No abre puertos en red ni requiere claves externas. Tu cliente MCP arranca <code class="font-mono text-dark-on-surface">at-launcher-mcp</code> bajo demanda en tu propio usuario.</p>
             </div>
 
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
-                <span class="at-section-eyebrow text-dark-primary">02 • INSPECCIÓN</span>
+                <span class="at-section-eyebrow text-dark-primary">Inspección</span>
                 <span class="material-symbols-outlined" aria-hidden="true">plumbing</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">Detección real de fallos</h2>
-              <p class="font-body text-body-md text-dark-on-surface-variant">Analiza motores Unity Mono vs IL2CPP, ejecutables en subcarpetas anidadas, binarios PE64/ELF64, <code class="font-mono text-dark-on-surface">user.reg</code> de Proton y errores en logs.</p>
+              <p data-i18n-tpl="Analiza motores Unity Mono vs IL2CPP, ejecutables en subcarpetas anidadas, binarios PE64/ELF64, {0} de Proton y errores en logs." class="font-body text-body-md text-dark-on-surface-variant">Analiza motores Unity Mono vs IL2CPP, ejecutables en subcarpetas anidadas, binarios PE64/ELF64, <code class="font-mono text-dark-on-surface">user.reg</code> de Proton y errores en logs.</p>
             </div>
 
             <div class="at-panel p-4 flex flex-col gap-2">
               <div class="flex items-center justify-between">
-                <span class="at-section-eyebrow text-dark-primary">03 • REPARACIÓN</span>
+                <span class="at-section-eyebrow text-dark-primary">Reparación</span>
                 <span class="material-symbols-outlined" aria-hidden="true">build_circle</span>
               </div>
               <h2 class="font-title text-title-md text-dark-on-surface">15 herramientas integradas</h2>
-              <p class="font-body text-body-md text-dark-on-surface-variant">Tu IA puede corregir overrides DLL, re-sincronizar Doorstop, limpiar archivos huérfanos, preparar el hook Linux nativo y editar archivos <code class="font-mono text-dark-on-surface">.cfg</code>.</p>
+              <p data-i18n-tpl="Tu IA puede corregir overrides DLL, re-sincronizar Doorstop, limpiar archivos huérfanos, preparar el hook Linux nativo y editar archivos {0}." class="font-body text-body-md text-dark-on-surface-variant">Tu IA puede corregir overrides DLL, re-sincronizar Doorstop, limpiar archivos huérfanos, preparar el hook Linux nativo y editar archivos <code class="font-mono text-dark-on-surface">.cfg</code>.</p>
             </div>
           </section>
 
@@ -1443,8 +1443,8 @@
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">diagnose_game</code> — Diagnóstico completo de motor, rutas, DLLs y logs de un juego.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">diagnose_all_games</code> — Audita todos los juegos instalados de una vez.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">get_system_status</code> — Estado de Linux, Steam, Proton y runtimes nativos.</li>
-                    <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">list_games</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">list_mods</code> — Inventario de biblioteca, perfiles y mods.</li>
-                    <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">read_logs</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">read_config</code> — Lee registros en vivo y archivos <code data-no-i18n class="font-mono">.cfg</code>.</li>
+                    <li data-i18n-tpl="{0} / {1} — Inventario de biblioteca, perfiles y mods."><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">list_games</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">list_mods</code> — Inventario de biblioteca, perfiles y mods.</li>
+                    <li data-i18n-tpl="{0} / {1} — Lee registros en vivo y archivos {2}."><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">read_logs</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">read_config</code> — Lee registros en vivo y archivos <code data-no-i18n class="font-mono">.cfg</code>.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">inspect_game_files</code> — Revisa arquitecturas de binarios y carpetas anidadas.</li>
                   </ul>
                 </div>
@@ -1452,12 +1452,12 @@
                 <div class="flex flex-col gap-1.5">
                   <span class="font-label text-label-sm text-dark-primary font-medium">Reparación y Acción</span>
                   <ul class="flex flex-col gap-1.5 font-body text-body-md text-dark-on-surface-variant">
-                    <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">fix_dll_override</code> — Aplica <code data-no-i18n class="font-mono">winhttp=native,builtin</code> en <code data-no-i18n class="font-mono">user.reg</code>.</li>
+                    <li data-i18n-tpl="{0} — Aplica {1} en {2}."><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">fix_dll_override</code> — Aplica <code data-no-i18n class="font-mono">winhttp=native,builtin</code> en <code data-no-i18n class="font-mono">user.reg</code>.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">sync_doorstop</code> — Despliega Doorstop junto al ejecutable real.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">clean_game_dir</code> — Limpia shims antiguos o en carpetas padre.</li>
                     <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">prepare_native_linux_hook</code> — Configura el wrapper Linux nativo para Steam.</li>
-                    <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">toggle_mod</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">uninstall_mod</code> — Activa, desactiva o elimina mods defectuosos.</li>
-                    <li><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">update_config</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">update_game_override</code> — Ajusta valores <code data-no-i18n class="font-mono">.cfg</code> y rutas.</li>
+                    <li data-i18n-tpl="{0} / {1} — Activa, desactiva o elimina mods defectuosos."><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">toggle_mod</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">uninstall_mod</code> — Activa, desactiva o elimina mods defectuosos.</li>
+                    <li data-i18n-tpl="{0} / {1} — Ajusta valores {2} y rutas."><code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">update_config</code> / <code data-no-i18n class="font-mono text-mono-sm text-dark-on-surface">update_game_override</code> — Ajusta valores <code data-no-i18n class="font-mono">.cfg</code> y rutas.</li>
                   </ul>
                 </div>
               </div>
@@ -1492,19 +1492,19 @@
             <span class="at-section-eyebrow">Flujo esencial en 3 pasos</span>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="at-panel p-4 flex flex-col gap-2">
-                <span class="font-mono text-mono-sm text-dark-primary font-bold">PASO 1 • ELEGIR O AÑADIR JUEGO</span>
+                <span class="at-section-eyebrow text-dark-primary">Paso 1: elegir o añadir juego</span>
                 <h2 class="font-title text-title-md text-dark-on-surface">Selecciona tu juego en Biblioteca</h2>
-                <p class="font-body text-body-md text-dark-on-surface-variant">Los juegos instalados en Steam aparecen automáticamente. Si tienes un juego portable o fuera de Steam, pulsa <strong>+ Añadir juego → Juego Local</strong> y elige su <code class="font-mono">.exe</code> o binario.</p>
+                <p data-i18n-tpl="Los juegos instalados en Steam aparecen automáticamente. Si tienes un juego portable o fuera de Steam, pulsa {0} y elige su {1} o binario." class="font-body text-body-md text-dark-on-surface-variant">Los juegos instalados en Steam aparecen automáticamente. Si tienes un juego portable o fuera de Steam, pulsa <strong>+ Añadir juego → Juego Local</strong> y elige su <code class="font-mono">.exe</code> o binario.</p>
               </div>
               <div class="at-panel p-4 flex flex-col gap-2">
-                <span class="font-mono text-mono-sm text-dark-primary font-bold">PASO 2 • INSTALAR MODS EN PERFIL</span>
+                <span class="at-section-eyebrow text-dark-primary">Paso 2: instalar mods en el perfil</span>
                 <h2 class="font-title text-title-md text-dark-on-surface">Descarga online o importa archivos</h2>
-                <p class="font-body text-body-md text-dark-on-surface-variant">Entra en <strong>Mods online</strong> para instalar con 1 clic (las dependencias como <code class="font-mono">BepInExPack</code> se bajan solas) o usa <strong>Mods Instalados → Importar mod local</strong> para archivos <code class="font-mono">.zip</code>, <code class="font-mono">.7z</code>, <code class="font-mono">.rar</code> o <code class="font-mono">.dll</code>.</p>
+                <p data-i18n-tpl="Entra en {0} para instalar con 1 clic (las dependencias como {1} se bajan solas) o usa {2} para archivos {3}, {4}, {5} o {6}." class="font-body text-body-md text-dark-on-surface-variant">Entra en <strong>Mods online</strong> para instalar con 1 clic (las dependencias como <code class="font-mono">BepInExPack</code> se bajan solas) o usa <strong>Mods Instalados → Importar mod local</strong> para archivos <code class="font-mono">.zip</code>, <code class="font-mono">.7z</code>, <code class="font-mono">.rar</code> o <code class="font-mono">.dll</code>.</p>
               </div>
               <div class="at-panel p-4 flex flex-col gap-2">
-                <span class="font-mono text-mono-sm text-dark-primary font-bold">PASO 3 • INICIAR DESDE AT LAUNCHER</span>
+                <span class="at-section-eyebrow text-dark-primary">Paso 3: iniciar desde AT Launcher</span>
                 <h2 class="font-title text-title-md text-dark-on-surface">Pulsa "Iniciar con Mods"</h2>
-                <p class="font-body text-body-md text-dark-on-surface-variant">Inicia siempre desde AT Launcher para que active el perfil elegido. Si pulsas <strong>Vanilla</strong>, el juego arrancará 100% limpio sin desinstalar tus mods.</p>
+                <p data-i18n-tpl="Inicia siempre desde AT Launcher para que active el perfil elegido. Si pulsas {0}, el juego arrancará 100% limpio sin desinstalar tus mods." class="font-body text-body-md text-dark-on-surface-variant">Inicia siempre desde AT Launcher para que active el perfil elegido. Si pulsas <strong>Vanilla</strong>, el juego arrancará 100% limpio sin desinstalar tus mods.</p>
               </div>
             </div>
           </section>
@@ -1518,7 +1518,7 @@
                 <span class="at-badge bg-dark-surface-container-high border-dark-outline-variant text-dark-primary shrink-0 mt-0.5">STEAM + PROTON</span>
                 <div class="flex flex-col gap-1">
                   <span class="font-title text-title-md text-dark-on-surface">Juegos de Windows ejecutados con Proton en Steam (la mayoría)</span>
-                  <p class="font-body text-body-md text-dark-on-surface-variant">No necesitas tocar nada en Steam. AT Launcher despliega Doorstop junto al <code class="font-mono">.exe</code> real y añade <code class="font-mono">winhttp=native,builtin</code> en el <code class="font-mono">pfx/user.reg</code> de ese juego automáticamente (compatible con Steam Nativo, Snap y Flatpak).</p>
+                  <p data-i18n-tpl="No necesitas tocar nada en Steam. AT Launcher despliega Doorstop junto al {0} real y añade {1} en el {2} de ese juego automáticamente (compatible con Steam Nativo, Snap y Flatpak)." class="font-body text-body-md text-dark-on-surface-variant">No necesitas tocar nada en Steam. AT Launcher despliega Doorstop junto al <code class="font-mono">.exe</code> real y añade <code class="font-mono">winhttp=native,builtin</code> en el <code class="font-mono">pfx/user.reg</code> de ese juego automáticamente (compatible con Steam Nativo, Snap y Flatpak).</p>
                 </div>
               </div>
 
@@ -1526,7 +1526,7 @@
                 <span class="at-badge bg-dark-surface-container-high border-dark-outline-variant text-success shrink-0 mt-0.5">STEAM + LINUX NATIVO</span>
                 <div class="flex flex-col gap-1">
                   <span class="font-title text-title-md text-dark-on-surface">Juegos con binario nativo de Linux en Steam (ej. Hollow Knight nativo)</span>
-                  <p class="font-body text-body-md text-dark-on-surface-variant">Para usar BepInEx en un binario Linux de Steam, ve a <strong>Configuración → Juego actual</strong>, copia la línea <code class="font-mono">".../atlauncher-steam.sh" %command%</code> y pégala <strong>una sola vez</strong> en <em>Steam → Propiedades → Parámetros de lanzamiento</em>. Si algún mod solo existe para Windows, también puedes cambiar <em>Versión del juego en Linux</em> a <strong>Windows (Proton)</strong>.</p>
+                  <p data-i18n-tpl="Para usar BepInEx en un binario Linux de Steam, ve a {0}, copia la línea {1} y pégala {2} en {3}. Si algún mod solo existe para Windows, también puedes cambiar {4} a {5}." class="font-body text-body-md text-dark-on-surface-variant">Para usar BepInEx en un binario Linux de Steam, ve a <strong>Configuración → Juego actual</strong>, copia la línea <code class="font-mono">".../atlauncher-steam.sh" %command%</code> y pégala <strong>una sola vez</strong> en <em>Steam → Propiedades → Parámetros de lanzamiento</em>. Si algún mod solo existe para Windows, también puedes cambiar <em>Versión del juego en Linux</em> a <strong>Windows (Proton)</strong>.</p>
                 </div>
               </div>
 
@@ -1534,7 +1534,7 @@
                 <span class="at-badge bg-dark-surface-container-high border-dark-outline-variant text-dark-on-surface shrink-0 mt-0.5">EJECUTABLE LOCAL</span>
                 <div class="flex flex-col gap-1">
                   <span class="font-title text-title-md text-dark-on-surface">Juegos portables, DRM-free o carpetas fuera de Steam</span>
-                  <p class="font-body text-body-md text-dark-on-surface-variant">Añádelos con <strong>+ Añadir juego → Juego Local / Ejecutable</strong>. AT Launcher crea un prefijo Proton independiente para ese juego, detecta su comunidad de mods y descarga su portada y banner automáticamente.</p>
+                  <p data-i18n-tpl="Añádelos con {0}. AT Launcher crea un prefijo Proton independiente para ese juego, detecta su comunidad de mods y descarga su portada y banner automáticamente." class="font-body text-body-md text-dark-on-surface-variant">Añádelos con <strong>+ Añadir juego → Juego Local / Ejecutable</strong>. AT Launcher crea un prefijo Proton independiente para ese juego, detecta su comunidad de mods y descarga su portada y banner automáticamente.</p>
                 </div>
               </div>
             </div>
@@ -1548,11 +1548,11 @@
                 <h2 class="font-title text-title-md text-dark-on-surface">¿Qué cargador de mods elegir?</h2>
               </div>
               <ul class="flex flex-col gap-2.5 font-body text-body-md text-dark-on-surface-variant">
-                <li><strong class="text-dark-on-surface">BepInEx (Unity Mono):</strong> Estándar en Thunderstore (ULTRAKILL, Lethal Company, R.E.P.O., Valheim, RoR2). Requiere instalar <code class="font-mono">BepInExPack</code> en el perfil.</li>
-                <li><strong class="text-dark-on-surface">BepInEx IL2CPP:</strong> Para juegos Unity modernos compilados con IL2CPP (<code class="font-mono">GameAssembly.dll</code>) que usan plugins BepInEx 6.</li>
+                <li data-i18n-tpl="{0} Estándar en Thunderstore (ULTRAKILL, Lethal Company, R.E.P.O., Valheim, RoR2). Requiere instalar {1} en el perfil."><strong class="text-dark-on-surface">BepInEx (Unity Mono):</strong> Estándar en Thunderstore (ULTRAKILL, Lethal Company, R.E.P.O., Valheim, RoR2). Requiere instalar <code class="font-mono">BepInExPack</code> en el perfil.</li>
+                <li data-i18n-tpl="{0} Para juegos Unity modernos compilados con IL2CPP ({1}) que usan plugins BepInEx 6."><strong class="text-dark-on-surface">BepInEx IL2CPP:</strong> Para juegos Unity modernos compilados con IL2CPP (<code class="font-mono">GameAssembly.dll</code>) que usan plugins BepInEx 6.</li>
                 <li><strong class="text-dark-on-surface">MelonLoader:</strong> Común en SUPERHOT, Schedule I o Slime Rancher 2. AT Launcher descarga e instala MelonLoader automáticamente al iniciar con mods.</li>
                 <li><strong class="text-dark-on-surface">HK Modding API / SRML:</strong> Preconfigurados para Hollow Knight (con catálogo oficial integrado) y Slime Rancher.</li>
-                <li><strong class="text-dark-on-surface">Carpeta de mods (sin cargador):</strong> Para juegos que leen mods desde una carpeta directa (ej. <code class="font-mono">Mods</code> o <code class="font-mono">BepInEx/plugins/models</code>). Copia los archivos al iniciar con mods y los limpia en Vanilla.</li>
+                <li data-i18n-tpl="{0} Para juegos que leen mods desde una carpeta directa (ej. {1} o {2}). Copia los archivos al iniciar con mods y los limpia en Vanilla."><strong class="text-dark-on-surface">Carpeta de mods (sin cargador):</strong> Para juegos que leen mods desde una carpeta directa (ej. <code class="font-mono">Mods</code> o <code class="font-mono">BepInEx/plugins/models</code>). Copia los archivos al iniciar con mods y los limpia en Vanilla.</li>
               </ul>
             </section>
 
@@ -1562,10 +1562,10 @@
                 <h2 class="font-title text-title-md text-dark-on-surface">Nexus Mods, archivos .cfg y fallos frecuentes</h2>
               </div>
               <ul class="flex flex-col gap-2.5 font-body text-body-md text-dark-on-surface-variant">
-                <li><strong class="text-dark-on-surface">Nexus Mods (Gratis vs Premium):</strong> Conecta tu clave API en <em>Configuración → Global y Nexus Mods</em> y activa <code class="font-mono">nxm://</code>. En cuentas Premium instalas en 1 clic; en cuentas gratuitas pulsas <em>Abrir en Nexus → Mod Manager Download</em> y AT Launcher lo instala solo.</li>
-                <li><strong class="text-dark-on-surface">¿No aparecen archivos .cfg?:</strong> Inicia el juego con mods al menos una vez hasta el menú principal; cada mod creará su archivo <code class="font-mono">.cfg</code> automáticamente.</li>
-                <li><strong class="text-dark-on-surface">¿El juego arranca pero sin mods?:</strong> Entra en <strong>Diagnóstico y Proton</strong> y pulsa <em>Ejecutar diagnóstico profundo</em> (o pídeselo a tu IA por <strong>MCP</strong>) para detectar carpetas anidadas u overrides pendientes.</li>
-                <li><strong class="text-dark-on-surface">¿Un paquete dice "es un programa/instalador"?:</strong> Algunos autores suben instaladores <code class="font-mono">.exe</code>/<code class="font-mono">.msi</code> en vez de un mod; AT Launcher los bloquea por seguridad para proteger tu perfil.</li>
+                <li data-i18n-tpl="{0} Conecta tu clave API en {1} y activa {2}. En cuentas Premium instalas en 1 clic; en cuentas gratuitas pulsas {3} y AT Launcher lo instala solo."><strong class="text-dark-on-surface">Nexus Mods (Gratis vs Premium):</strong> Conecta tu clave API en <em>Configuración → Global y Nexus Mods</em> y activa <code class="font-mono">nxm://</code>. En cuentas Premium instalas en 1 clic; en cuentas gratuitas pulsas <em>Abrir en Nexus → Mod Manager Download</em> y AT Launcher lo instala solo.</li>
+                <li data-i18n-tpl="{0} Inicia el juego con mods al menos una vez hasta el menú principal; cada mod creará su archivo {1} automáticamente."><strong class="text-dark-on-surface">¿No aparecen archivos .cfg?:</strong> Inicia el juego con mods al menos una vez hasta el menú principal; cada mod creará su archivo <code class="font-mono">.cfg</code> automáticamente.</li>
+                <li data-i18n-tpl="{0} Entra en {1} y pulsa {2} (o pídeselo a tu IA por {3}) para detectar carpetas anidadas u overrides pendientes."><strong class="text-dark-on-surface">¿El juego arranca pero sin mods?:</strong> Entra en <strong>Diagnóstico y Proton</strong> y pulsa <em>Ejecutar diagnóstico profundo</em> (o pídeselo a tu IA por <strong>MCP</strong>) para detectar carpetas anidadas u overrides pendientes.</li>
+                <li data-i18n-tpl="{0} Algunos autores suben instaladores {1}/{2} en vez de un mod; AT Launcher los bloquea por seguridad para proteger tu perfil."><strong class="text-dark-on-surface">¿Un paquete dice "es un programa/instalador"?:</strong> Algunos autores suben instaladores <code class="font-mono">.exe</code>/<code class="font-mono">.msi</code> en vez de un mod; AT Launcher los bloquea por seguridad para proteger tu perfil.</li>
               </ul>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button id="guide-open-diag-btn" type="button" class="at-btn-secondary !h-8">
@@ -1780,7 +1780,7 @@
         <section class="flex flex-col gap-2">
           <div class="flex flex-col gap-0.5">
             <h3 class="font-label text-label-lg text-dark-on-surface">Perfiles disponibles</h3>
-            <p class="font-body text-body-md text-dark-on-surface-variant">Cada perfil mantiene sus propios mods y archivos <code class="font-mono">.cfg</code> aislados.</p>
+            <p data-i18n-tpl="Cada perfil mantiene sus propios mods y archivos {0} aislados." class="font-body text-body-md text-dark-on-surface-variant">Cada perfil mantiene sus propios mods y archivos <code class="font-mono">.cfg</code> aislados.</p>
           </div>
           <div id="profiles-list-container" class="flex flex-col gap-1.5"></div>
         </section>
@@ -1798,7 +1798,7 @@
         <section class="flex flex-col gap-2 pt-3 border-t border-dark-outline-variant">
           <div class="flex flex-col gap-0.5">
             <h3 class="font-label text-label-lg text-dark-on-surface">Importar perfil (compatible con r2modman)</h3>
-            <p class="font-body text-body-md text-dark-on-surface-variant">Pega un código de Thunderstore / r2modman o selecciona un archivo <code class="font-mono">.r2z</code>.</p>
+            <p data-i18n-tpl="Pega un código de Thunderstore / r2modman o selecciona un archivo {0}." class="font-body text-body-md text-dark-on-surface-variant">Pega un código de Thunderstore / r2modman o selecciona un archivo <code class="font-mono">.r2z</code>.</p>
           </div>
           <div class="flex items-center gap-2">
             <input id="profile-modal-code-input" type="text" placeholder="Código de perfil (ej. 0192a3b4-...)" class="at-input-mono flex-1">

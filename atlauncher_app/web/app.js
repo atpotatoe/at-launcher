@@ -76,6 +76,31 @@
   const $ = (id) => document.getElementById(id);
   const t = (str, vars) => (window.AT_I18N ? window.AT_I18N.t(str, vars) : str);
 
+  // Labels the backend builds in Spanish around a value: "5 ene 2026" dates,
+  // "Carpeta de mods (X)" loader names, "X detectado", "X listo" and "Sin X".
+  // A label with its own table row is translated as is.
+  const ES_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function localizeLabel(label) {
+    const text = String(label ?? '');
+    const whole = t(text);
+    if (whole !== text) return whole;
+    const date = /^(\d{1,2}) ([a-z]{3}) (\d{4})$/.exec(text);
+    if (date && ES_MONTHS.includes(date[2])) {
+      const d = new Date(Number(date[3]), ES_MONTHS.indexOf(date[2]), Number(date[1]));
+      const loc = (window.AT_I18N && window.AT_I18N.getLocale()) || 'es-ES';
+      return d.toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    const folder = /^Carpeta de mods \((.+)\)$/.exec(text);
+    if (folder) return t('Carpeta de mods ({folder})', { folder: folder[1] });
+    const detected = /^(.+) detectado$/.exec(text);
+    if (detected) return t('{name} detectado', { name: t(detected[1]) });
+    const ready = /^(.+) listo$/.exec(text);
+    if (ready) return t('{name} listo', { name: ready[1] });
+    const missing = /^Sin (.+)$/.exec(text);
+    if (missing) return t('Sin {name}', { name: missing[1] });
+    return text;
+  }
+
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -94,7 +119,7 @@
     const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const err = new Error((data.offline ? t(data.error) : data.error) || `Error HTTP ${resp.status}`);
+      const err = new Error((data.offline ? t(data.error) : data.error) || t('Error HTTP {status}', { status: resp.status }));
       err.status = resp.status;
       err.data = data;
       throw err;
@@ -115,7 +140,7 @@
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const err = new Error((data.offline ? t(data.error) : (data.error || data.message)) || `Error HTTP ${resp.status}`);
+      const err = new Error((data.offline ? t(data.error) : (data.error || data.message)) || t('Error HTTP {status}', { status: resp.status }));
       err.status = resp.status;
       err.data = data;
       if (data.network) setNetwork(data.network);
@@ -471,7 +496,12 @@
     const sys = state.system;
     if (sys) {
       const pill = $('system-banner-pill');
-      if (pill) pill.textContent = sys.banner_pill;
+      if (pill) {
+        const label = sys.steam_label || '';
+        pill.textContent = label && String(sys.banner_pill || '').endsWith(label)
+          ? sys.banner_pill.slice(0, -label.length) + t(label)
+          : sys.banner_pill;
+      }
       const vLabel = $('rail-version-label');
       if (vLabel) vLabel.textContent = `v${sys.version}`;
       const infoVer = $('info-version-text');
@@ -479,7 +509,7 @@
       const infoEnv = $('info-env-text');
       if (infoEnv) infoEnv.textContent = `${sys.os_name} (${sys.desktop_session.split('•').pop().trim()})`;
       const infoOrig = $('info-origin-text');
-      if (infoOrig) infoOrig.textContent = `${sys.steam_label} + ${t('Locales / Externos')}`;
+      if (infoOrig) infoOrig.textContent = `${t(sys.steam_label)} + ${t('Locales / Externos')}`;
     }
 
     const libCount = $('nav-library-count');
@@ -497,7 +527,7 @@
       if (railIcon && game.icon_url) railIcon.src = game.icon_url;
       const railLoader = $('rail-game-loader-meta');
       if (railLoader) {
-        railLoader.textContent = `${game.mod_loader_label || 'BepInEx'} • ${game.is_windows_game ? 'Proton' : 'Nativo'}`;
+        railLoader.textContent = `${localizeLabel(game.mod_loader_label || 'BepInEx')} • ${game.is_windows_game ? 'Proton' : t('Nativo')}`;
       }
       if (modsBadge) modsBadge.textContent = String(game.mods_count || 0);
       if (tsCount) {
@@ -507,8 +537,8 @@
           tsCount.textContent = '...';
         } else {
           tsCount.textContent = game.has_thunderstore
-            ? (game.ts_mods_count != null ? String(game.ts_mods_count) : 'Online')
-            : (usesOnlyOtherSources(game) ? (state.onlineCountBySlug[game.slug] != null ? String(state.onlineCountBySlug[game.slug]) : 'Online') : 'Local');
+            ? (game.ts_mods_count != null ? String(game.ts_mods_count) : t('Online'))
+            : (usesOnlyOtherSources(game) ? (state.onlineCountBySlug[game.slug] != null ? String(state.onlineCountBySlug[game.slug]) : t('Online')) : t('Local'));
         }
       }
       const detailTsPill = $('detail-ts-count-pill');
@@ -625,10 +655,10 @@
 
     grid.innerHTML = games.map((g) => {
       const isSelected = g.slug === state.selectedSlug;
-      const runner = g.is_local_only ? 'Local' : (g.is_windows_game ? 'Proton' : t('Nativo'));
+      const runner = g.is_local_only ? t('Local') : (g.is_windows_game ? 'Proton' : t('Nativo'));
       const mods = g.mods_count || 0;
       const subtitle = g.is_installed
-        ? `${runner}${mods > 0 ? ` · ${mods} mod${mods === 1 ? '' : 's'}` : ''}`
+        ? `${runner}${mods > 0 ? ` · ${mods === 1 ? t('{n} mod', { n: mods }) : t('{n} mods', { n: mods })}` : ''}`
         : t('No instalado');
 
       return `
@@ -736,7 +766,7 @@
           </span>
           <span class="flex items-center gap-1.5 shrink-0">
             ${modsChip}
-            <span class="w-1.5 h-1.5 rounded-full ${g.is_installed ? 'bg-success' : 'bg-dark-outline'}" title="${g.is_installed ? 'Instalado' : 'No instalado'}"></span>
+            <span class="w-1.5 h-1.5 rounded-full ${g.is_installed ? 'bg-success' : 'bg-dark-outline'}" title="${escapeHtml(t(g.is_installed ? 'Instalado' : 'No instalado'))}"></span>
           </span>
         </button>`;
     }).join('');
@@ -751,7 +781,7 @@
     const heroImg = $('detail-hero-img');
     if (heroImg) {
       heroImg.src = activeGame.hero_url;
-      heroImg.alt = `Banner de ${activeGame.name}`;
+      heroImg.alt = t('Banner de {name}', { name: activeGame.name });
     }
     const heroTitle = $('detail-hero-title');
     if (heroTitle) heroTitle.textContent = activeGame.name;
@@ -765,7 +795,7 @@
       heroLogo.setAttribute('src', activeGame.logo_url);
     }
     const heroMods = $('detail-hero-mods');
-    if (heroMods) heroMods.textContent = `${activeGame.mods_count} mod${activeGame.mods_count === 1 ? '' : 's'}`;
+    if (heroMods) heroMods.textContent = activeGame.mods_count === 1 ? t('{n} mod', { n: activeGame.mods_count }) : t('{n} mods', { n: activeGame.mods_count });
     const heroOrigin = $('detail-hero-origin-badge');
     if (heroOrigin) heroOrigin.textContent = t(activeGame.origin_label);
 
@@ -777,22 +807,22 @@
     }
 
     $('detail-disk-size').textContent = activeGame.disk_size_label;
-    $('detail-updated-date').textContent = activeGame.updated_label;
-    $('detail-loader-version').textContent = activeGame.bepinex_version;
+    $('detail-updated-date').textContent = localizeLabel(activeGame.updated_label);
+    $('detail-loader-version').textContent = localizeLabel(activeGame.bepinex_version);
     $('detail-playtime').textContent = activeGame.playtime_label;
     $('detail-mods-summary').textContent = t('{n} mods ({active} activos) • Perfil: {profile}', {
       n: activeGame.mods_count,
       active: activeGame.active_mods_count,
       profile: activeGame.active_profile,
     });
-    const relSession = t(activeGame.last_played_label);
+    const relSession = localizeLabel(activeGame.last_played_label);
     $('detail-status').textContent = activeGame.is_installed
-      ? `${t('Instalado')}${activeGame.is_local_only ? ' (Local)' : ''} • ${relSession}`
+      ? `${t('Instalado')}${activeGame.is_local_only ? ` (${t('Local')})` : ''} • ${relSession}`
       : t('No configurada');
-    $('detail-platform').textContent = activeGame.platform_label;
-    $('detail-steam-id').textContent = activeGame.steam_id_label;
+    $('detail-platform').textContent = t(activeGame.platform_label);
+    $('detail-steam-id').textContent = t(activeGame.steam_id_label);
     $('detail-origin').textContent = t(activeGame.origin_label);
-    $('detail-loader').textContent = activeGame.mod_loader_label;
+    $('detail-loader').textContent = localizeLabel(activeGame.mod_loader_label);
     $('detail-last-session').textContent = relSession;
     renderDetailReadinessStrip(activeGame);
     renderGameTabs();
@@ -862,7 +892,7 @@
         <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Perfil "{profile}" listo ({active} mods activos • {loader}). Inicia siempre desde AT Launcher para inyectarlos.', {
           profile: game.active_profile || 'Default',
           active: game.active_mods_count || 0,
-          loader: game.mod_loader_label || 'BepInEx',
+          loader: localizeLabel(game.mod_loader_label || 'BepInEx'),
         }))}</span>
       </div>
       <button type="button" id="readiness-diag-btn" class="at-btn-ghost !h-8 text-dark-on-surface-variant shrink-0">${escapeHtml(t('Diagnóstico'))}</button>`;
@@ -885,7 +915,7 @@
     const game = getSelectedGame();
     if (!game) return;
     try {
-      const res = await withProgress(`Preparando lanzamiento de ${game.name}...`, () =>
+      const res = await withProgress(t('Preparando lanzamiento de {name}...', { name: game.name }), () =>
         apiPost('/api/launch', { game: game.slug, modded })
       );
       if (res.state) ingestState(res.state, true);
@@ -932,7 +962,7 @@
     } else {
       el.textContent = t('{game} usa {loader}: instala mods desde "Buscar mods online" (las dependencias como BepInExPack se instalan solas) o importa .zip / .7z / .rar / .dll.', {
         game: game.name,
-        loader: game.mod_loader_label || 'BepInEx',
+        loader: localizeLabel(game.mod_loader_label || 'BepInEx'),
       });
     }
   }
@@ -948,8 +978,8 @@
         banner.removeAttribute('hidden');
         if (bannerText) {
           bannerText.textContent = updatesCount === 1
-            ? 'Hay 1 actualización disponible en Thunderstore'
-            : `Hay ${updatesCount} actualizaciones disponibles en Thunderstore`;
+            ? t('Hay 1 actualización disponible en Thunderstore')
+            : t('Hay {n} actualizaciones disponibles en Thunderstore', { n: updatesCount });
         }
       } else {
         banner.setAttribute('hidden', '');
@@ -992,15 +1022,15 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full max-w-3xl text-left">
               <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
-                <span class="font-mono text-[10.5px] text-dark-primary font-bold">01 • CATÁLOGO O ARCHIVO</span>
+                <span class="at-section-eyebrow text-dark-primary">${escapeHtml(t('Catálogo o archivo'))}</span>
                 <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Busca mods en el catálogo online o importa un .zip / .7z / .rar / .dll descargado.'))}</span>
               </div>
               <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
-                <span class="font-mono text-[10.5px] text-dark-primary font-bold">02 • DEPENDENCIAS</span>
+                <span class="at-section-eyebrow text-dark-primary">${escapeHtml(t('Dependencias'))}</span>
                 <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('El cargador (BepInEx / MelonLoader) se instala automáticamente junto a tus mods.'))}</span>
               </div>
               <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-3.5 flex flex-col gap-1">
-                <span class="font-mono text-[10.5px] text-dark-primary font-bold">03 • EJECUCIÓN</span>
+                <span class="at-section-eyebrow text-dark-primary">${escapeHtml(t('Ejecución'))}</span>
                 <span class="font-body text-body-md text-dark-on-surface">${escapeHtml(t('Pulsa "Iniciar con Mods" en la barra izquierda para inyectar este perfil.'))}</span>
               </div>
             </div>
@@ -1043,10 +1073,10 @@
         badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-dark-on-surface font-label text-label-sm">${escapeHtml(sourceLabel(modSource))}</span>`);
       }
       if (m.is_local) {
-        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm">Local</span>`);
+        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm">${escapeHtml(t('Local'))}</span>`);
       }
       if (m.has_update) {
-        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm">Nueva v${escapeHtml(m.latest_version)}</span>`);
+        badges.push(`<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-highest text-warning font-label text-label-sm">${escapeHtml(t('Nueva v{version}', { version: m.latest_version }))}</span>`);
       }
       if (m.other_loader) {
         // Installed when the game used another loader (e.g. BepInEx before it moved to MelonLoader): it won't load
@@ -1056,7 +1086,7 @@
       }
 
       const depsLine = m.dependencies && m.dependencies.length > 0
-        ? `<p class="font-mono text-mono-sm text-dark-on-surface-variant opacity-80 truncate">Dependencias (${m.dependencies.length}): ${escapeHtml(m.dependencies.join(', '))}</p>`
+        ? `<p class="font-mono text-mono-sm text-dark-on-surface-variant opacity-80 truncate">${escapeHtml(t('Dependencias ({n}): {list}', { n: m.dependencies.length, list: m.dependencies.join(', ') }))}</p>`
         : '';
 
       return `
@@ -1072,7 +1102,7 @@
                 ${m.author ? `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('por {author}', { author: m.author }))}</span>` : ''}
                 ${badges.join('')}
               </div>
-              <p class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(m.description || t('Sin descripción'))}</p>
+              <p class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(m.description ? t(m.description) : t('Sin descripción'))}</p>
               ${depsLine}
             </div>
           </div>
@@ -1084,11 +1114,11 @@
                 <span class="font-label text-label-lg">${escapeHtml(m.update_url ? t('Abrir en Nexus') : t('Actualizar'))}</span>
               </button>` : ''}
             ${m.website_url ? `
-              <button type="button" data-open-url="${escapeHtml(m.website_url)}" aria-label="Abrir página del mod" title="Abrir sitio web"
+              <button type="button" data-open-url="${escapeHtml(m.website_url)}" aria-label="${escapeHtml(t('Abrir página del mod'))}" title="${escapeHtml(t('Abrir sitio web'))}"
                 class="mod-row-url-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
                 <span class="material-symbols-outlined text-body-lg">public</span>
               </button>` : ''}
-            <button type="button" data-delete-mod="${escapeHtml(m.full_name)}" aria-label="Desinstalar mod" title="Desinstalar"
+            <button type="button" data-delete-mod="${escapeHtml(m.full_name)}" aria-label="${escapeHtml(t('Desinstalar mod'))}" title="${escapeHtml(t('Desinstalar'))}"
               class="mod-row-del-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-error">
               <span class="material-symbols-outlined text-body-lg">delete</span>
             </button>
@@ -1124,7 +1154,7 @@
         const fullName = btn.getAttribute('data-delete-mod');
         try {
           await apiPost('/api/mods/uninstall', { game: game.slug, full_name: fullName });
-          showToast(`Mod desinstalado: ${fullName}`);
+          showToast(t('Mod desinstalado: {name}', { name: fullName }));
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
@@ -1152,10 +1182,10 @@
           return;
         }
         try {
-          const res = await withProgress(`Actualizando ${fullName}...`, () =>
+          const res = await withProgress(t('Actualizando {name}...', { name: fullName }), () =>
             apiPost('/api/mods/update', { game: game.slug, full_names: [fullName] })
           );
-          if (!showUpdateProblems(res)) showToast(`${res.updated_count} mod actualizado correctamente`);
+          if (!showUpdateProblems(res)) showToast(t('{n} mod actualizado correctamente', { n: res.updated_count }));
           await loadInstalledMods();
           const st = await apiGet('/api/state');
           ingestState(st, true);
@@ -1182,10 +1212,10 @@
   // ---- Thunderstore Online Catalog View ----
 
   // ---- Online mod sources (Thunderstore, Hollow Knight Mods, ...) ----
-  const SOURCE_LABELS = { thunderstore: 'Thunderstore', hk_modlinks: 'Hollow Knight Mods', melonloader: 'MelonLoader', nexus: 'Nexus Mods', local: 'Local' };
+  const SOURCE_LABELS = { thunderstore: 'Thunderstore', hk_modlinks: 'Hollow Knight Mods', melonloader: 'MelonLoader', nexus: 'Nexus Mods' };
 
   function sourceLabel(id) {
-    return SOURCE_LABELS[id] || id;
+    return id === 'local' ? t('Local') : (SOURCE_LABELS[id] || id);
   }
 
   function gameSourceIds(game) {
@@ -1209,7 +1239,7 @@
     if (res.runtime_installed && res.runtime_installed.length) {
       showToast(t('Instalado {name} (y {deps})', { name: res.mod.name, deps: runtime }));
     } else {
-      showToast(`Mod local instalado: ${res.mod.name}`);
+      showToast(t('Mod local instalado: {name}', { name: res.mod.name }));
     }
     if (res.runtime_error) {
       showToast(t('{name} se instalará al iniciar con mods ({error})', { name: runtime, error: res.runtime_error }), true);
@@ -1246,7 +1276,7 @@
         state.onlineSourceBySlug[game.slug] = id;
         state.tsPage = 1;
         state.tsCategory = 'all';
-        if ($('thunderstore-cat-label')) $('thunderstore-cat-label').textContent = 'Todas las categorías';
+        if ($('thunderstore-cat-label')) $('thunderstore-cat-label').textContent = t('Todas las categorías');
         loadThunderstorePackages(false);
       });
     });
@@ -1570,17 +1600,17 @@
   function renderThunderstoreUnlinkedState(game) {
     const listEl = $('thunderstore-mods-list');
     const summaryEl = $('thunderstore-count-summary');
-    if (summaryEl) summaryEl.textContent = 'Sin comunidad de Thunderstore vinculada';
+    if (summaryEl) summaryEl.textContent = t('Sin comunidad de Thunderstore vinculada');
     if (!listEl) return;
     listEl.innerHTML = `
       <div class="p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md">
         <span class="material-symbols-outlined text-display-lg text-accent opacity-80">cloud_off</span>
         <div class="flex flex-col gap-gutter-xs max-w-lg">
-          <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(game.name)} no tiene un slug de Thunderstore asignado</h2>
+          <h2 class="font-headline text-headline-md text-dark-on-surface">${escapeHtml(t('{name} no tiene un slug de Thunderstore asignado', { name: game.name }))}</h2>
           <p class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(unlinkedHint(game))}</p>
         </div>
         <div class="flex items-center gap-gutter-sm">
-          <input id="ts-inline-slug-input" type="text" placeholder="Slug en thunderstore.io (ej. lethal-company, valheim)" class="w-72 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0">
+          <input id="ts-inline-slug-input" type="text" placeholder="${escapeHtml(t('Slug en thunderstore.io (ej. lethal-company, valheim)'))}" class="w-72 rounded bg-dark-surface-container border border-dark-outline-variant px-gutter-md py-gutter-xs font-mono text-mono-sm text-dark-on-surface focus:border-accent focus:ring-0">
           <button id="ts-inline-link-btn" type="button" class="px-gutter-md py-gutter-xs rounded bg-dark-primary-container text-dark-on-primary-container font-label text-label-lg hover:opacity-90">${escapeHtml(t('Vincular catálogo'))}</button>
         </div>
       </div>`;
@@ -1729,7 +1759,7 @@
       }
       if (state.tsInflight[game.slug]) {
         if (summaryEl) summaryEl.textContent = t('Consultando Thunderstore...');
-        const inflightData = await withProgress(`Cargando mods de ${game.name} desde Thunderstore...`, () =>
+        const inflightData = await withProgress(t('Cargando mods de {name} desde Thunderstore...', { name: game.name }), () =>
           state.tsInflight[game.slug]
         );
         if (inflightData) {
@@ -1752,7 +1782,7 @@
         deprecated: state.tsDeprecated ? '1' : '0',
         nsfw: state.tsNsfw ? '1' : '0',
       });
-      const data = await withProgress(`Cargando mods de ${game.name} desde Thunderstore...`, () =>
+      const data = await withProgress(t('Cargando mods de {name} desde Thunderstore...', { name: game.name }), () =>
         apiGet(`/api/thunderstore/packages?${qs.toString()}`)
       );
 
@@ -1770,7 +1800,7 @@
     if (!menu) return;
     const items = ['all', ...state.tsCategories];
     menu.innerHTML = items.map((cat) => {
-      const label = cat === 'all' ? 'Todas las categorías' : cat;
+      const label = cat === 'all' ? t('Todas las categorías') : cat;
       const sel = state.tsCategory.toLowerCase() === cat.toLowerCase();
       return `
         <button type="button" data-cat="${escapeHtml(cat)}"
@@ -1784,7 +1814,7 @@
       btn.addEventListener('click', () => {
         state.tsCategory = btn.getAttribute('data-cat') || 'all';
         state.tsPage = 1;
-        $('thunderstore-cat-label').textContent = state.tsCategory === 'all' ? 'Todas las categorías' : state.tsCategory;
+        $('thunderstore-cat-label').textContent = state.tsCategory === 'all' ? t('Todas las categorías') : state.tsCategory;
         menu.setAttribute('hidden', '');
         loadThunderstorePackages(false);
       });
@@ -1833,7 +1863,7 @@
               <span class="font-label text-[12px] text-dark-on-surface-variant tabular-nums shrink-0">v${escapeHtml(p.version)}</span>
               ${p.is_pinned ? `<span class="material-symbols-outlined !text-[15px] text-dark-on-surface-variant shrink-0" title="${escapeHtml(t('Fijado'))}" aria-label="${escapeHtml(t('Fijado'))}">push_pin</span>` : ''}
             </div>
-            <p class="font-body text-[13px] text-dark-on-surface-variant truncate">${escapeHtml(p.description)}</p>
+            <p class="font-body text-[13px] text-dark-on-surface-variant truncate">${escapeHtml(p.description ? t(p.description) : '')}</p>
             <div class="flex items-center gap-3 font-label text-[12px] text-dark-on-surface-variant tabular-nums">
               ${p.owner ? `<span class="truncate">${escapeHtml(p.owner)}</span>` : ''}
               ${p.downloads ? `<span class="inline-flex items-center gap-0.5"><span class="material-symbols-outlined !text-[14px]" aria-hidden="true">download</span>${formatNumber(p.downloads)}</span>` : ''}
@@ -1916,7 +1946,7 @@
     if (!game) return;
     const source = currentOnlineSource(game);
     try {
-      const res = await withProgress(`Instalando ${fullName}...`, () =>
+      const res = await withProgress(t('Instalando {name}...', { name: fullName }), () =>
         apiPost('/api/mods/online/install', {
           game: game.slug,
           source,
@@ -1925,7 +1955,7 @@
         })
       );
       if (res.installed_version) {
-        showToast(`Instalado ${fullName} v${res.installed_version}`);
+        showToast(t('Instalado {name} v{version}', { name: fullName, version: res.installed_version }));
       } else {
         const extra = (res.installed || []).filter((id) => id.toLowerCase() !== String(fullName).toLowerCase());
         showToast(extra.length
@@ -2037,7 +2067,7 @@
       state.configFiles = data.files || [];
       state.configDir = data.config_dir || '';
       state.activeConfigFile = '';
-      $('config-active-filename').textContent = 'Selecciona un archivo de configuración';
+      $('config-active-filename').textContent = t('Selecciona un archivo de configuración');
       $('config-editor-pane').setAttribute('hidden', '');
       $('config-empty-state').removeAttribute('hidden');
       renderConfigFileList();
@@ -2053,7 +2083,7 @@
     const files = state.configFiles.filter((f) => !q || f.toLowerCase().includes(q));
 
     if (files.length === 0) {
-      list.innerHTML = `<p class="px-gutter-sm py-gutter-md font-body text-body-md text-dark-on-surface-variant">Sin archivos .cfg aún</p>`;
+      list.innerHTML = `<p class="px-gutter-sm py-gutter-md font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Sin archivos .cfg aún'))}</p>`;
       return;
     }
 
@@ -2099,7 +2129,7 @@
     const modeBtnSpan = $('config-plain-mode-btn')?.querySelector('span');
 
     if (modeBtnSpan) {
-      modeBtnSpan.textContent = state.configPlainMode ? 'Modo Visual' : 'Modo Texto Plano';
+      modeBtnSpan.textContent = t(state.configPlainMode ? 'Modo Visual' : 'Modo Texto Plano');
     }
 
     if (state.configPlainMode || state.activeConfigEntries.length === 0) {
@@ -2141,7 +2171,7 @@
                 <div class="flex flex-col max-w-xl">
                   <span class="font-label text-label-lg text-dark-on-surface">${escapeHtml(e.key)}</span>
                   ${e.description ? `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(e.description)}</span>` : ''}
-                  ${e.default_value ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant opacity-75">Por defecto: ${escapeHtml(e.default_value)}</span>` : ''}
+                  ${e.default_value ? `<span class="font-mono text-mono-sm text-dark-on-surface-variant opacity-75">${escapeHtml(t('Por defecto: {value}', { value: e.default_value }))}</span>` : ''}
                 </div>
                 ${controlHtml}
               </div>`;
@@ -2223,20 +2253,20 @@
       $('sys-os-name').textContent = sys.os_name;
       $('sys-kernel-arch').textContent = sys.kernel_arch;
       $('sys-desktop-session').textContent = sys.desktop_session;
-      $('sys-steam-detail').textContent = sys.steam_detail;
-      $('sys-steam-root').textContent = sys.steam_root || 'Modo standalone (sin ruta de Steam requerida)';
-      $('sys-proton-versions').textContent = sys.proton_versions_label;
+      $('sys-steam-detail').textContent = localizeLabel(sys.steam_detail);
+      $('sys-steam-root').textContent = sys.steam_root || t('Modo standalone (sin ruta de Steam requerida)');
+      $('sys-proton-versions').textContent = t(sys.proton_versions_label);
       $('sys-data-dir').textContent = sys.is_snap_steam
-        ? `${sys.data_dir} (ubicada dentro de ~/snap/steam/common para compatibilidad total con Snap Steam y Proton)`
+        ? t('{path} (ubicada dentro de ~/snap/steam/common para compatibilidad total con Snap Steam y Proton)', { path: sys.data_dir })
         : sys.data_dir;
     }
 
     if (!game) return;
     const platNote = game.is_windows_game
-      ? (game.is_local_only ? 'Windows (.exe vía Proton directo)' : 'Windows (vía Proton)')
-      : 'Nativo Linux';
+      ? t(game.is_local_only ? 'Windows (.exe vía Proton directo)' : 'Windows (vía Proton)')
+      : t('Nativo Linux');
     $('proton-game-exec-label').textContent = `${game.name} (${platNote})`;
-    $('proton-game-exec-path').textContent = game.exe_path || game.install_dir || 'Ruta no configurada';
+    $('proton-game-exec-path').textContent = game.exe_path || game.install_dir || t('Ruta no configurada');
 
     const bepIcon = $('proton-bepinex-icon');
     const bepPath = $('proton-bepinex-path');
@@ -2278,12 +2308,12 @@
     } else if (game.preloader_ready) {
       bepIcon.textContent = 'check_circle';
       bepIcon.className = 'material-symbols-outlined text-success shrink-0 icon-filled';
-      bepPath.textContent = `Listo: ${game.preloader_path}`;
+      bepPath.textContent = t('Listo: {path}', { path: game.preloader_path });
     } else {
       bepIcon.textContent = 'warning';
       bepIcon.className = 'material-symbols-outlined text-warning shrink-0';
       bepPath.textContent = isBep
-        ? `Pendiente: instala ${game.bepinex_pack_name} desde Thunderstore o Mod local (.zip)`
+        ? t('Pendiente: instala {pack} desde Thunderstore o Mod local (.zip)', { pack: game.bepinex_pack_name })
         : t('Pendiente: {name} se instala sola al iniciar con mods', { name: game.mod_loader_runtime_label || game.mod_loader_label });
     }
 
@@ -2291,21 +2321,21 @@
     const desc = $('proton-reg-desc');
     if (!game.is_windows_game) {
       badge.className = 'at-badge bg-dark-surface-container-highest border-dark-outline-variant text-dark-on-surface';
-      badge.textContent = 'NATIVO LINUX';
-      desc.textContent = 'Este juego usa binario nativo de Linux (libdoorstop.so vía LD_PRELOAD); no necesita user.reg.';
+      badge.textContent = t('NATIVO LINUX');
+      desc.textContent = t('Este juego usa binario nativo de Linux (libdoorstop.so vía LD_PRELOAD); no necesita user.reg.');
     } else if (game.winhttp_active) {
       badge.className = 'at-badge bg-success-container border-success/30 text-on-success-container';
       badge.textContent = 'ACTIVO';
       const dlls = (game.proxy_dlls || ['winhttp']).join(', ');
       desc.textContent = isBep
-        ? `Configurado en ${game.user_reg_path} (winhttp=native,builtin). Proton cargará Doorstop automáticamente.`
+        ? t('Configurado en {path} (winhttp=native,builtin). Proton cargará Doorstop automáticamente.', { path: game.user_reg_path })
         : t('Configurado en {path} ({dlls}=native,builtin).', { path: game.user_reg_path, dlls: dlls || '—' });
     } else {
       badge.className = 'at-badge bg-dark-surface-container-highest border-warning/40 text-warning';
       badge.textContent = 'PENDIENTE';
       desc.textContent = game.is_local_only
-        ? `Prefijo Proton aislado (${game.compatdata_dir}). Pulsa "Aplicar Fix 1-Click" o inicia el juego con mods para crearlo automáticamente.`
-        : `Aún no activo en ${game.user_reg_path}. Pulsa "Aplicar Fix 1-Click" para activarlo.`;
+        ? t('Prefijo Proton aislado ({path}). Pulsa "Aplicar Fix 1-Click" o inicia el juego con mods para crearlo automáticamente.', { path: game.compatdata_dir })
+        : t('Aún no activo en {path}. Pulsa "Aplicar Fix 1-Click" para activarlo.', { path: game.user_reg_path });
     }
   }
 
@@ -2347,9 +2377,9 @@
             ${statusBadge}
           </div>
           <div class="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-dark-on-surface-variant">
-            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">Motor: ${escapeHtml(rep.engine || '—')}</span>
-            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">Binario: ${escapeHtml(rep.exe_arch || '—')}</span>
-            ${paths.nested_exe_dir ? `<span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-accent/40 text-dark-primary">Subcarpeta anidada resuelta</span>` : ''}
+            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">${escapeHtml(t('Motor: {value}', { value: rep.engine || '—' }))}</span>
+            <span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant">${escapeHtml(t('Binario: {value}', { value: rep.exe_arch || '—' }))}</span>
+            ${paths.nested_exe_dir ? `<span class="px-2 py-0.5 rounded-sm bg-dark-surface-container-lowest border border-accent/40 text-dark-primary">${escapeHtml(t('Subcarpeta anidada resuelta'))}</span>` : ''}
           </div>
         </div>
         <div class="flex flex-col gap-2">${issuesHtml}</div>`;
@@ -2365,7 +2395,7 @@
     const statusEl = $('nexus-account-status');
     if (statusEl) {
       statusEl.textContent = nx.connected
-        ? t('Conectada como {name} ({plan})', { name: nx.name || '—', plan: nx.is_premium ? 'Premium' : t('cuenta gratuita') })
+        ? t('Conectada como {name} ({plan})', { name: nx.name || '—', plan: nx.is_premium ? t('Premium') : t('cuenta gratuita') })
         : t('No conectada');
     }
     $('nexus-logout-btn')?.toggleAttribute('hidden', !nx.connected);
@@ -2382,7 +2412,7 @@
       $('settings-steam-bin-input').value = state.settings?.steam_executable || sys.steam_executable || '';
       const pSelect = $('settings-proton-select');
       if (pSelect) {
-        const opts = [`<option value="">Automático (Recomendado)</option>`];
+        const opts = [`<option value="">${escapeHtml(t('Automático (Recomendado)'))}</option>`];
         (sys.proton_versions || []).forEach((p) => {
           const sel = game && game.proton_name === p ? 'selected' : '';
           opts.push(`<option value="${escapeHtml(p)}" ${sel}>${escapeHtml(p)}</option>`);
@@ -2459,7 +2489,7 @@
       return {
         filepath: 'Terminal (bash / zsh / PowerShell)',
         desc: t('Registra el servidor MCP directamente desde la terminal con un solo comando:'),
-        snippet: `# Claude Code CLI\nclaude mcp add atlauncher -- ${fullCmd}\n\n# Prueba manual directa por stdio\n${(mcpInfo && mcpInfo.module_command) || 'python3 -m atlauncher_app.mcp_server'}`,
+        snippet: `# Claude Code CLI\nclaude mcp add atlauncher -- ${fullCmd}\n\n# ${t('Prueba manual directa por stdio')}\n${(mcpInfo && mcpInfo.module_command) || 'python3 -m atlauncher_app.mcp_server'}`,
       };
     }
 
@@ -2520,7 +2550,7 @@
 
     const promptsBox = $('mcp-sample-prompts');
     if (promptsBox) {
-      const gName = game ? game.name : 'mi juego';
+      const gName = game ? game.name : t('mi juego');
       const gSlug = game ? game.slug : 'ultrakill';
       const prompts = [
         t('Usa el servidor MCP atlauncher para diagnosticar "{game}" ({slug}) y dime por qué no cargan sus mods.', { game: gName, slug: gSlug }),
@@ -2555,9 +2585,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-dark-outline-variant pb-2.5">
           <span class="font-title text-title-md text-dark-on-surface">${escapeHtml(t('Auditoría completa ({total} juegos instalados)', { total: sum.total || games.length }))}</span>
           <div class="flex items-center gap-1.5 font-mono text-[11px]">
-            <span class="at-badge bg-success-container border-success/30 text-on-success-container">${sum.ok || 0} OK</span>
-            <span class="at-badge bg-dark-surface-container-highest border-warning/40 text-warning">${sum.warning || 0} avisos</span>
-            <span class="at-badge bg-dark-error-container border-dark-error/40 text-dark-on-error-container">${sum.error || 0} errores</span>
+            <span class="at-badge bg-success-container border-success/30 text-on-success-container">${escapeHtml(t('{n} OK', { n: sum.ok || 0 }))}</span>
+            <span class="at-badge bg-dark-surface-container-highest border-warning/40 text-warning">${escapeHtml(t('{n} avisos', { n: sum.warning || 0 }))}</span>
+            <span class="at-badge bg-dark-error-container border-dark-error/40 text-dark-on-error-container">${escapeHtml(t('{n} errores', { n: sum.error || 0 }))}</span>
           </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
@@ -2571,7 +2601,7 @@
                     <span class="w-2 h-2 rounded-full ${dot} shrink-0"></span>
                     <span class="font-title text-label-lg text-dark-on-surface truncate">${escapeHtml(g.name || g.slug)}</span>
                   </span>
-                  <span class="font-mono text-[10.5px] text-dark-on-surface-variant shrink-0">${escapeHtml(g.engine || '')} • ${g.enabled_mods_count || 0} mods</span>
+                  <span class="font-mono text-[10.5px] text-dark-on-surface-variant shrink-0">${escapeHtml(g.engine || '')} • ${escapeHtml(t('{n} mods', { n: g.enabled_mods_count || 0 }))}</span>
                 </div>
                 <span class="font-body text-body-md text-dark-on-surface-variant truncate">${escapeHtml(firstIssue)}</span>
               </button>`;
@@ -2634,12 +2664,12 @@
     if (!sel) return;
     const protons = state.system?.proton_versions || [];
     const opts = [
-      `<option value="auto">Automático (Proton para .exe / Nativo para Linux)</option>`,
-      ...protons.map((p) => `<option value="proton:${escapeHtml(p)}">${escapeHtml(p)} (Sin Steam)</option>`),
-      `<option value="native">Linux Nativo (.x86_64 / .AppImage / .sh)</option>`,
+      `<option value="auto">${escapeHtml(t('Automático (Proton para .exe / Nativo para Linux)'))}</option>`,
+      ...protons.map((p) => `<option value="proton:${escapeHtml(p)}">${escapeHtml(p)} (${escapeHtml(t('Sin Steam'))})</option>`),
+      `<option value="native">${escapeHtml(t('Linux Nativo (.x86_64 / .AppImage / .sh)'))}</option>`,
     ];
     if (state.system?.wine_executable) {
-      opts.push(`<option value="wine">Wine del sistema</option>`);
+      opts.push(`<option value="wine">${escapeHtml(t('Wine del sistema'))}</option>`);
     }
     sel.innerHTML = opts.join('');
   }
@@ -2707,7 +2737,7 @@
       const qs = new URLSearchParams();
       if (state.addCustomCoverPath) qs.set('path', state.addCustomCoverPath);
       if (appid) qs.set('appid', appid);
-      qs.set('title', title || 'Nuevo Juego');
+      qs.set('title', title || t('Nuevo Juego'));
       img.src = `/api/artwork-preview?${qs.toString()}`;
     }, 280);
   }
@@ -2726,7 +2756,7 @@
         state.addCustomCoverPath = info.local_cover_path;
       }
       const tag = $('add-preview-origin-tag');
-      if (tag) tag.textContent = info.is_windows ? 'Local • Proton' : 'Local • Nativo';
+      if (tag) tag.textContent = `${t('Local')} • ${info.is_windows ? 'Proton' : t('Nativo')}`;
       scheduleAddCoverPreview();
     } catch (err) {
       showToast(err.message, true);
@@ -2874,14 +2904,14 @@
             ${isAct
               ? `<span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm">${escapeHtml(t('ACTIVO'))}</span>`
               : `<button type="button" data-select-prof="${escapeHtml(p)}" class="prof-select-btn px-gutter-sm py-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant font-label text-label-sm text-dark-on-surface hover:bg-dark-surface-container-highest">${escapeHtml(t('Usar'))}</button>`}
-            <button type="button" data-dup-prof="${escapeHtml(p)}" title="Duplicar perfil" class="prof-dup-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <button type="button" data-dup-prof="${escapeHtml(p)}" title="${escapeHtml(t('Duplicar perfil'))}" class="prof-dup-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
               <span class="material-symbols-outlined text-body-lg">content_copy</span>
             </button>
-            <button type="button" data-ren-prof="${escapeHtml(p)}" title="Renombrar perfil" class="prof-ren-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <button type="button" data-ren-prof="${escapeHtml(p)}" title="${escapeHtml(t('Renombrar perfil'))}" class="prof-ren-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
               <span class="material-symbols-outlined text-body-lg">edit</span>
             </button>
             ${(game.profiles || []).length > 1 ? `
-              <button type="button" data-del-prof="${escapeHtml(p)}" title="Eliminar perfil" class="prof-del-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-error">
+              <button type="button" data-del-prof="${escapeHtml(p)}" title="${escapeHtml(t('Eliminar perfil'))}" class="prof-del-btn inline-flex items-center justify-center w-8 h-8 rounded text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-error">
                 <span class="material-symbols-outlined text-body-lg">delete</span>
               </button>` : ''}
           </div>
@@ -2893,7 +2923,7 @@
         const res = await apiPost('/api/profiles/select', { game: game.slug, profile: b.getAttribute('data-select-prof') });
         ingestState(res.state, true);
         renderProfilesModalList(getSelectedGame());
-        showToast('Perfil activo cambiado');
+        showToast(t('Perfil activo cambiado'));
       });
     });
 
@@ -2903,20 +2933,20 @@
         const res = await apiPost('/api/profiles/duplicate', { game: game.slug, source_name: src, new_name: `${src}_copia` });
         ingestState(res.state, true);
         renderProfilesModalList(getSelectedGame());
-        showToast(`Perfil duplicado: ${res.profile}`);
+        showToast(t('Perfil duplicado: {name}', { name: res.profile }));
       });
     });
 
     box.querySelectorAll('.prof-ren-btn').forEach((b) => {
       b.addEventListener('click', async () => {
         const oldName = b.getAttribute('data-ren-prof');
-        const nextName = window.prompt('Nuevo nombre del perfil:', oldName);
+        const nextName = window.prompt(t('Nuevo nombre del perfil:'), oldName);
         if (!nextName || nextName.trim() === oldName) return;
         try {
           const res = await apiPost('/api/profiles/rename', { game: game.slug, old_name: oldName, new_name: nextName.trim() });
           ingestState(res.state, true);
           renderProfilesModalList(getSelectedGame());
-          showToast(`Perfil renombrado a ${res.profile}`);
+          showToast(t('Perfil renombrado a {name}', { name: res.profile }));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -2930,7 +2960,7 @@
           const res = await apiPost('/api/profiles/delete', { game: game.slug, profile: p });
           ingestState(res.state, true);
           renderProfilesModalList(getSelectedGame());
-          showToast(`Perfil eliminado: ${p}`);
+          showToast(t('Perfil eliminado: {name}', { name: p }));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -2945,8 +2975,8 @@
     if (!game) return;
     const chosen = await pickNativePath({
       mode: 'file',
-      title: kind === 'cover' ? `Elegir Portada para ${game.name}` : `Elegir Banner para ${game.name}`,
-      filter: 'Imágenes (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp',
+      title: kind === 'cover' ? t('Elegir Portada para {name}', { name: game.name }) : t('Elegir Banner para {name}', { name: game.name }),
+      filter: `${t('Imágenes')} (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp`,
     });
     if (!chosen) return;
     const payload = { slug: game.slug };
@@ -2954,13 +2984,13 @@
     else payload.custom_banner_path = chosen;
     const res = await apiPost('/api/games/update', payload);
     ingestState(res.state, true);
-    showToast(kind === 'cover' ? 'Portada actualizada' : 'Banner actualizado');
+    showToast(t(kind === 'cover' ? 'Portada actualizada' : 'Banner actualizado'));
   }
 
   async function autoRefreshArtwork() {
     const game = getSelectedGame();
     if (!game) return;
-    const res = await withProgress(`Extrayendo portada y banner de ${game.name}...`, () =>
+    const res = await withProgress(t('Extrayendo portada y banner de {name}...', { name: game.name }), () =>
       apiPost('/api/games/update', {
         slug: game.slug,
         custom_cover_path: '',
@@ -2969,7 +2999,7 @@
       })
     );
     ingestState(res.state, true);
-    showToast('Portada y Banner actualizados automáticamente');
+    showToast(t('Portada y Banner actualizados automáticamente'));
   }
 
   // ---- Event Bindings ----
@@ -3172,8 +3202,8 @@
     $('add-pick-exe-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'file',
-        title: 'Seleccionar ejecutable del juego (.exe / Linux)',
-        filter: 'Ejecutables (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh',
+        title: t('Seleccionar ejecutable del juego (.exe / Linux)'),
+        filter: `${t('Ejecutables')} (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh`,
       });
       if (p) await inspectLocalPathInModal(p);
     });
@@ -3181,7 +3211,7 @@
     $('add-pick-folder-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'folder',
-        title: 'Seleccionar carpeta del juego local',
+        title: t('Seleccionar carpeta del juego local'),
       });
       if (p) await inspectLocalPathInModal(p);
     });
@@ -3194,8 +3224,8 @@
     $('add-pick-custom-cover-btn')?.addEventListener('click', async () => {
       const p = await pickNativePath({
         mode: 'file',
-        title: 'Seleccionar imagen de portada',
-        filter: 'Imágenes (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp',
+        title: t('Seleccionar imagen de portada'),
+        filter: `${t('Imágenes')} (*.png *.jpg *.jpeg *.webp)|*.png *.jpg *.jpeg *.webp`,
       });
       if (p) {
         state.addCustomCoverPath = p;
@@ -3213,7 +3243,7 @@
     $('thunderstore-search-btn')?.addEventListener('click', async () => {
       const q = ($('thunderstore-slug-search')?.value || '').trim();
       try {
-        const res = await withProgress('Buscando comunidades en Thunderstore...', () =>
+        const res = await withProgress(t('Buscando comunidades en Thunderstore...'), () =>
           apiGet(`/api/thunderstore/communities?q=${encodeURIComponent(q)}`)
         );
         const box = $('add-community-results');
@@ -3222,7 +3252,7 @@
             <button type="button" data-comm-id="${escapeHtml(c.identifier)}" data-comm-name="${escapeHtml(c.name)}"
               class="comm-res-chip px-gutter-sm py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-label-sm font-label text-dark-on-surface hover:border-accent">
               ${escapeHtml(c.name)} <span class="font-mono text-dark-on-surface-variant">(${escapeHtml(c.identifier)})</span>
-            </button>`).join('') || `<span class="font-body text-body-md text-dark-on-surface-variant">Sin coincidencias</span>`;
+            </button>`).join('') || `<span class="font-body text-body-md text-dark-on-surface-variant">${escapeHtml(t('Sin coincidencias'))}</span>`;
 
           box.querySelectorAll('.comm-res-chip').forEach((chip) => {
             chip.addEventListener('click', () => {
@@ -3261,13 +3291,13 @@
       };
 
       try {
-        const res = await withProgress('Añadiendo juego y extrayendo portadas...', () =>
+        const res = await withProgress(t('Añadiendo juego y extrayendo portadas...'), () =>
           apiPost('/api/games/add', payload)
         );
         $('add-game-modal').setAttribute('hidden', '');
         ingestState(res.state, false);
         if (res.added_slug) selectGame(res.added_slug);
-        showToast('Juego añadido a Biblioteca con su portada');
+        showToast(t('Juego añadido a Biblioteca con su portada'));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3290,7 +3320,7 @@
     document.querySelectorAll('.mods-filter-option').forEach((opt) => {
       opt.addEventListener('click', () => {
         state.modsFilter = opt.getAttribute('data-value') || 'all';
-        $('mods-filter-label').textContent = opt.querySelector('span')?.textContent || 'Todos';
+        $('mods-filter-label').textContent = opt.querySelector('span')?.textContent || t('Todos');
         document.querySelectorAll('.mods-filter-option').forEach((o) => {
           const sel = o === opt;
           o.classList.toggle('bg-dark-surface-container-high', sel);
@@ -3325,10 +3355,10 @@
       const g = getSelectedGame();
       if (!g) return;
       try {
-        const res = await withProgress('Actualizando mods...', () =>
+        const res = await withProgress(t('Actualizando mods...'), () =>
           apiPost('/api/mods/update', { game: g.slug })
         );
-        if (!showUpdateProblems(res)) showToast(`${res.updated_count} mods actualizados correctamente`);
+        if (!showUpdateProblems(res)) showToast(t('{n} mods actualizados correctamente', { n: res.updated_count }));
         await loadInstalledMods();
         const st = await apiGet('/api/state');
         ingestState(st, true);
@@ -3342,12 +3372,12 @@
       if (!g) return;
       const p = await pickNativePath({
         mode: 'file',
-        title: `Importar mod local (.zip, .7z, .rar o .dll) para ${g.name}`,
-        filter: 'Mods (*.zip *.7z *.rar *.dll)|*.zip *.7z *.rar *.dll',
+        title: t('Importar mod local (.zip, .7z, .rar o .dll) para {name}', { name: g.name }),
+        filter: `${t('Mods')} (*.zip *.7z *.rar *.dll)|*.zip *.7z *.rar *.dll`,
       });
       if (p) {
         try {
-          const res = await withProgress('Importando mod local...', () =>
+          const res = await withProgress(t('Importando mod local...'), () =>
             apiPost('/api/mods/install-local', { game: g.slug, file_path: p })
           );
           localImportToast(g, res);
@@ -3389,7 +3419,7 @@
       opt.addEventListener('click', () => {
         state.tsSort = opt.getAttribute('data-value') || 'downloads';
         state.tsPage = 1;
-        $('thunderstore-sort-label').textContent = opt.querySelector('span')?.textContent || 'Más descargados';
+        $('thunderstore-sort-label').textContent = opt.querySelector('span')?.textContent || t('Más descargados');
         document.querySelectorAll('.ts-sort-option').forEach((o) => {
           const sel = o === opt;
           o.classList.toggle('bg-dark-surface-container-high', sel);
@@ -3467,7 +3497,7 @@
           await apiPost('/api/configs/save', { game: g.slug, file: state.activeConfigFile, mode: 'structured', entries: updates });
           await openConfigFile(state.activeConfigFile);
         }
-        showToast(`Configuración guardada: ${state.activeConfigFile}`);
+        showToast(t('Configuración guardada: {name}', { name: state.activeConfigFile }));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3490,14 +3520,14 @@
     });
     $('logs-copy-btn')?.addEventListener('click', () => {
       navigator.clipboard?.writeText($('logs-console-output')?.textContent || '').catch(() => {});
-      showToast('Log copiado al portapapeles');
+      showToast(t('Log copiado al portapapeles'));
     });
     $('logs-folder-btn')?.addEventListener('click', () => {
       if (state.logsPath) apiPost('/api/open-path', { target: state.logsPath }).catch(() => {});
     });
     $('logs-refresh-btn')?.addEventListener('click', () => {
       loadLogs();
-      showToast('Registros actualizados');
+      showToast(t('Registros actualizados'));
     });
 
     // Proton view actions
@@ -3505,7 +3535,7 @@
       const g = getSelectedGame();
       if (!g) return;
       try {
-        const res = await withProgress('Configurando prefijo Proton y winhttp=native,builtin...', () =>
+        const res = await withProgress(t('Configurando prefijo Proton y winhttp=native,builtin...'), () =>
           apiPost('/api/proton/fix', { game: g.slug, action: 'apply' })
         );
         ingestState(res.state, true);
@@ -3529,7 +3559,7 @@
 
     $('proton-copy-launch-btn')?.addEventListener('click', () => {
       navigator.clipboard?.writeText($('proton-launch-cmd')?.textContent || '').catch(() => {});
-      showToast('Parámetros de lanzamiento copiados');
+      showToast(t('Parámetros de lanzamiento copiados'));
     });
 
     $('proton-install-integration-btn')?.addEventListener('click', async () => {
@@ -3546,12 +3576,12 @@
       const g = getSelectedGame();
       if (!g) return;
       try {
-        const res = await withProgress('Subiendo perfil y generando código Thunderstore...', () =>
+        const res = await withProgress(t('Subiendo perfil y generando código Thunderstore...'), () =>
           apiPost('/api/profiles/export-code', { game: g.slug })
         );
-        $('settings-exported-code-display').textContent = `Código generado (copiado al portapapeles): ${res.code}`;
+        $('settings-exported-code-display').textContent = t('Código generado (copiado al portapapeles): {code}', { code: res.code });
         navigator.clipboard?.writeText(res.code).catch(() => {});
-        showToast(`Código copiado: ${res.code}`);
+        showToast(t('Código copiado: {code}', { code: res.code }));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3562,14 +3592,14 @@
       if (!g) return;
       const p = await pickNativePath({
         mode: 'save',
-        title: 'Guardar perfil como archivo .r2z',
+        title: t('Guardar perfil como archivo .r2z'),
         default_name: `${g.slug}-${g.active_profile}.r2z`,
-        filter: 'Perfil r2modman (*.r2z)|*.r2z',
+        filter: `${t('Perfil r2modman')} (*.r2z)|*.r2z`,
       });
       if (p) {
         try {
           const res = await apiPost('/api/profiles/save-r2z', { game: g.slug, file_path: p });
-          showToast(`Perfil guardado en ${res.saved_path}`);
+          showToast(t('Perfil guardado en {path}', { path: res.saved_path }));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -3582,11 +3612,11 @@
       const g = getSelectedGame();
       if (!g || !codeStr) return;
       try {
-        const res = await withProgress(`Importando perfil ${codeStr}...`, () =>
+        const res = await withProgress(t('Importando perfil {code}...', { code: codeStr }), () =>
           apiPost('/api/profiles/import-code', { game: g.slug, code: codeStr })
         );
         ingestState(res.state, true);
-        showToast(`Perfil '${res.profile}' importado (${res.installed_count} mods)`);
+        showToast(t("Perfil '{name}' importado ({n} mods)", { name: res.profile, n: res.installed_count }));
       } catch (err) {
         showToast(err.message, true);
       }
@@ -3601,17 +3631,17 @@
       if (!g) return;
       const p = await pickNativePath({
         mode: 'file',
-        title: 'Seleccionar archivo de perfil .r2z',
-        filter: 'Perfil r2modman (*.r2z *.zip)|*.r2z *.zip',
+        title: t('Seleccionar archivo de perfil .r2z'),
+        filter: `${t('Perfil r2modman')} (*.r2z *.zip)|*.r2z *.zip`,
       });
       if (p) {
         try {
-          const res = await withProgress('Importando archivo .r2z...', () =>
+          const res = await withProgress(t('Importando archivo .r2z...'), () =>
             apiPost('/api/profiles/import-r2z', { game: g.slug, file_path: p })
           );
           ingestState(res.state, true);
           $('profiles-modal')?.setAttribute('hidden', '');
-          showToast(`Perfil '${res.profile}' importado (${res.installed_count} mods)`);
+          showToast(t("Perfil '{name}' importado ({n} mods)", { name: res.profile, n: res.installed_count }));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -3629,12 +3659,12 @@
       reader.onload = async () => {
         const b64 = String(reader.result).split(',')[1] || '';
         try {
-          const res = await withProgress(`Importando ${file.name}...`, () =>
+          const res = await withProgress(t('Importando {name}...', { name: file.name }), () =>
             apiPost('/api/profiles/import-r2z', { game: g.slug, file_base64: b64 })
           );
           ingestState(res.state, true);
           $('profiles-modal')?.setAttribute('hidden', '');
-          showToast(`Perfil '${res.profile}' importado (${res.installed_count} mods)`);
+          showToast(t("Perfil '{name}' importado ({n} mods)", { name: res.profile, n: res.installed_count }));
         } catch (err) {
           showToast(err.message, true);
         }
@@ -3660,7 +3690,7 @@
         $('settings-launch-mode-menu').setAttribute('hidden', '');
         const res = await apiPost('/api/games/update', { slug: g.slug, launch_mode: val });
         ingestState(res.state, true);
-        showToast('Modo de lanzamiento actualizado');
+        showToast(t('Modo de lanzamiento actualizado'));
       });
     });
 
@@ -3737,7 +3767,7 @@
       if (!g) return;
       const res = await apiPost('/api/games/update', { slug: g.slug, proton_name: e.target.value });
       ingestState(res.state, true);
-      showToast('Versión de Proton guardada');
+      showToast(t('Versión de Proton guardada'));
     });
 
     $('network-retry-btn')?.addEventListener('click', () => checkNetwork(true));
@@ -3767,7 +3797,7 @@
       const val = ($('settings-extra-args-input')?.value || '').trim();
       const res = await apiPost('/api/games/update', { slug: g.slug, extra_launch_args: val });
       ingestState(res.state, true);
-      showToast('Parámetros adicionales guardados');
+      showToast(t('Parámetros adicionales guardados'));
     });
 
     $('nexus-suggestion-link-btn')?.addEventListener('click', () => answerNexusSuggestion(true));
@@ -3833,17 +3863,17 @@
       delete state.tsPrefetchCache[g.slug];
       const res = await apiPost('/api/games/update', { slug: g.slug, thunderstore_slug: val });
       ingestState(res.state, true);
-      showToast(val ? `Comunidad Thunderstore vinculada: ${val}` : 'Comunidad Thunderstore desvinculada');
+      showToast(val ? t('Comunidad Thunderstore vinculada: {slug}', { slug: val }) : t('Comunidad Thunderstore desvinculada'));
     });
 
     $('settings-change-gamedir-btn')?.addEventListener('click', async () => {
       const g = getSelectedGame();
       if (!g) return;
-      const p = await pickNativePath({ mode: 'folder', title: `Seleccionar carpeta de ${g.name}` });
+      const p = await pickNativePath({ mode: 'folder', title: t('Seleccionar carpeta de {name}', { name: g.name }) });
       if (!p) return;
       const res = await apiPost('/api/games/update', { slug: g.slug, game_dir: p });
       ingestState(res.state, true);
-      showToast('Carpeta del juego actualizada');
+      showToast(t('Carpeta del juego actualizada'));
     });
 
     $('settings-change-exe-btn')?.addEventListener('click', async () => {
@@ -3851,13 +3881,13 @@
       if (!g) return;
       const p = await pickNativePath({
         mode: 'file',
-        title: `Seleccionar ejecutable de ${g.name}`,
-        filter: 'Ejecutables (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh',
+        title: t('Seleccionar ejecutable de {name}', { name: g.name }),
+        filter: `${t('Ejecutables')} (*.exe *.x86_64 *.AppImage *.sh)|*.exe *.x86_64 *.AppImage *.sh`,
       });
       if (!p) return;
       const res = await apiPost('/api/games/update', { slug: g.slug, exe_path: p });
       ingestState(res.state, true);
-      showToast('Ejecutable del juego actualizado');
+      showToast(t('Ejecutable del juego actualizado'));
     });
 
     $('settings-pick-cover-btn')?.addEventListener('click', () => pickCustomArtwork('cover'));
@@ -3877,7 +3907,7 @@
       const val = ($('settings-steam-bin-input')?.value || '').trim();
       const res = await apiPost('/api/settings/update', { steam_executable: val });
       ingestState(res.state, true);
-      showToast('Ruta de Steam guardada');
+      showToast(t('Ruta de Steam guardada'));
     });
 
     $('settings-clean-doorstop-btn')?.addEventListener('click', async () => {
@@ -3906,7 +3936,7 @@
       const res = await apiPost('/api/games/remove', { slug: g.slug });
       ingestState(res.state, false);
       setActiveView('biblioteca');
-      showToast(`${g.name} quitado de la biblioteca (archivos intactos)`);
+      showToast(t('{name} quitado de la biblioteca (archivos intactos)', { name: g.name }));
     });
 
     // Profiles Modal
@@ -3920,7 +3950,7 @@
       $('profile-create-input').value = '';
       ingestState(res.state, true);
       renderProfilesModalList(getSelectedGame());
-      showToast(`Perfil creado: ${res.profile}`);
+      showToast(t('Perfil creado: {name}', { name: res.profile }));
     });
     $('profile-modal-import-code-btn')?.addEventListener('click', async () => {
       const code = ($('profile-modal-code-input')?.value || '').trim();
@@ -4092,19 +4122,19 @@
 
       if (ror2mm) {
         try {
-          const res = await withProgress('Instalando mod desde enlace Thunderstore (ror2mm://)...', () =>
+          const res = await withProgress(t('Instalando mod desde enlace Thunderstore (ror2mm://)...'), () =>
             apiPost('/api/ror2mm', { uri: ror2mm, game: state.selectedSlug })
           );
           const nextState = await apiGet('/api/state');
           ingestState(nextState, true);
           selectGame(res.game, { openMods: true });
-          showToast(`Instalado ${res.mod} v${res.version}`);
+          showToast(t('Instalado {name} v{version}', { name: res.mod, version: res.version }));
         } catch (err) {
           showToast(err.message, true);
         }
       }
     } catch (err) {
-      showToast(`Error iniciando AT Launcher: ${err.message}`, true);
+      showToast(t('Error iniciando AT Launcher: {error}', { error: err.message }), true);
     }
   }
 
