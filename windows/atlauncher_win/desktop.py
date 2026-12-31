@@ -319,6 +319,7 @@ def run_desktop_app(initial_game: str = "", ror2mm_uri: str = "", port: int = 0,
                 text_select=True,
             )
             window_ref[0] = window
+            ctx.updater.quit_app = window.destroy
             window.events.shown += lambda: _apply_win11_dark_titlebar()
 
             icon_path = ASSETS_ROOT / "at_launcher.ico"

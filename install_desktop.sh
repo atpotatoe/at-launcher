@@ -26,7 +26,7 @@ cat > "${APPS_DIR}/at-launcher.desktop" <<EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=AT Launcher (Beta)
+Name=AT Launcher
 GenericName=Mod Manager & Game Launcher
 Comment=Mod manager (Thunderstore / BepInEx / r2modman) and game launcher for Steam and local executables via Proton
 Exec=${ROOT_DIR}/at-launcher %u

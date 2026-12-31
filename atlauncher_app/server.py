@@ -42,6 +42,7 @@ from atlauncher_shared.programs import NotAModError
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
 from atlauncher_shared.sources import build_default_sources
+from atlauncher_shared.updater import Updater
 from .core.launcher import GameLauncher, configure_bepinex_console, find_bepinex_preloader
 from .core.native_linux import wrapper_status
 from .core.proton_reg import ensure_dll_override, get_user_reg_path, is_dll_override_native, remove_dll_override
@@ -180,6 +181,14 @@ class BackendContext:
         self.nexus = NexusController(
             self.nexus_keys, self.online.sources["nexus"], self.online, lambda: list(self.games), self.events,  # type: ignore[arg-type]
             entry_fn=lambda slug: next((e for e in self.storage.settings.custom_games if e.get("slug") == slug), {}),
+        )
+        self.updater = Updater(
+            self.ts_client.session,
+            __version__,
+            Path(__file__).resolve().parent.parent,
+            lambda: self.storage.cache_dir / "updates",
+            self.set_progress,
+            offline=lambda: self.storage.settings.offline_mode,
         )
         self.dialog_picker = dialog_picker
         self.api_token = secrets.token_urlsafe(24)
@@ -852,6 +861,10 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 game = self.ctx.get_game((qs.get("game") or [""])[0].strip())
                 status, payload = handle_online_get(self.ctx.online, game, path, {k: v[0] for k, v in qs.items()})
                 self._send_json(payload, status)
+                return
+
+            if path == "/api/update":
+                self._send_json(self.ctx.updater.status(force=(qs.get("force") or ["0"])[0] == "1"))
                 return
 
             if path == "/api/network":
@@ -1608,6 +1621,15 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     return
                 prof = self.ctx.storage.get_active_profile(game.slug)
                 self.ctx.installer.uninstall_mod(game.slug, prof, full_name)
+                self._send_json({"ok": True})
+                return
+
+            if path == "/api/update/install":
+                self._send_json(self.ctx.updater.install())
+                return
+
+            if path == "/api/update/restart":
+                self.ctx.updater.restart()
                 self._send_json({"ok": True})
                 return
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AT Launcher (v0.3.0-beta) — Universal Linux Installer (Ubuntu/Debian, Fedora, Arch, SteamOS)
+# AT Launcher (v1.0.0) — Universal Linux Installer (Ubuntu/Debian, Fedora, Arch, SteamOS)
 set -euo pipefail
 
 SRC_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -13,7 +13,7 @@ for arg in "$@"; do
 done
 
 echo "=========================================================="
-echo "  AT Launcher v0.3.0-beta — Linux Installer"
+echo "  AT Launcher v1.0.0 — Linux Installer"
 echo "=========================================================="
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -58,5 +58,5 @@ echo "[3/3] Registering desktop launcher entry and ror2mm:// protocol..."
 bash "${TARGET_DIR}/install_desktop.sh"
 
 echo ""
-echo "[DONE] AT Launcher v0.3.0-beta installed!"
+echo "[DONE] AT Launcher v1.0.0 installed!"
 echo "  • Open it from your application launcher ('AT Launcher') or run: ~/.local/bin/at-launcher"

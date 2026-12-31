@@ -654,7 +654,7 @@
       const vLabel = $('rail-version-label');
       if (vLabel) vLabel.textContent = `v${sys.version}`;
       const infoVer = $('info-version-text');
-      if (infoVer) infoVer.textContent = t('Versión {v} • Beta', { v: `v${sys.version}` });
+      if (infoVer) infoVer.textContent = t('Versión {v}', { v: `v${sys.version}` });
       const infoEnv = $('info-env-text');
       if (infoEnv) infoEnv.textContent = `${sys.os_name} (${sys.desktop_session.split('•').pop().trim()})`;
       const infoOrig = $('info-origin-text');
@@ -1669,6 +1669,61 @@
     if (retry) retry.hidden = Boolean(net.offline_mode);
     const off = $('network-offline-off-btn');
     if (off) off.hidden = !net.offline_mode;
+  }
+
+  // ---- App updates ----
+
+  let updateHidden = '';  // Version whose notice was closed; it shows again the next time the app opens
+
+  function renderUpdate(upd) {
+    state.update = upd;
+    const banner = $('update-banner');
+    if (!banner) return;
+    banner.hidden = !upd.restart_needed && (!upd.available || updateHidden === upd.version);
+    $('update-banner-text').textContent = upd.restart_needed
+      ? t('AT Launcher v{v} está instalado. Reinicia para usarlo.', { v: upd.version })
+      : t('Hay una nueva versión de AT Launcher: v{v} (tienes la v{current}).', { v: upd.version, current: upd.current });
+    $('update-notes-link').href = upd.page;
+    $('update-install-label').textContent = upd.restart_needed ? t('Reiniciar ahora') : upd.can_install ? t('Actualizar') : t('Descargar');
+  }
+
+  async function checkUpdate(manual = false) {
+    try {
+      const upd = await apiGet(`/api/update${manual ? '?force=1' : ''}`);
+      if (manual) updateHidden = '';
+      renderUpdate(upd);
+      if (!manual) return;
+      if (upd.offline) showToast(t('Desactiva el modo sin conexión para buscar actualizaciones.'), true);
+      else if (upd.error) showToast(t(upd.error), true);
+      else if (upd.available) $('info-modal')?.setAttribute('hidden', '');
+      else showToast(t('Ya tienes la última versión.'));
+    } catch (err) {
+      if (manual) showToast(err.message, true);
+    }
+  }
+
+  async function installUpdate() {
+    const upd = state.update;
+    if (!upd) return;
+    if (!upd.restart_needed && !upd.can_install) {
+      $('update-notes-link').click();
+      return;
+    }
+    const btn = $('update-install-btn');
+    btn.disabled = true;
+    try {
+      if (upd.restart_needed) {
+        await apiPost('/api/update/restart');
+        return;
+      }
+      const res = await withProgress(t('Actualizando AT Launcher...'), () => apiPost('/api/update/install'));
+      if (res.closing) showToast(t('Se abrirá el instalador y AT Launcher se cerrará.'));
+      else renderUpdate({ ...upd, restart_needed: true });
+    } catch (err) {
+      showToast(t(err.message), true);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   let networkRetryTimer = null;
@@ -4141,6 +4196,12 @@
 
     $('network-retry-btn')?.addEventListener('click', () => checkNetwork(true));
     $('network-offline-off-btn')?.addEventListener('click', () => setOfflineMode(false));
+    $('update-install-btn')?.addEventListener('click', installUpdate);
+    $('update-later-btn')?.addEventListener('click', () => {
+      updateHidden = state.update ? state.update.version : '';
+      $('update-banner').hidden = true;
+    });
+    $('info-update-btn')?.addEventListener('click', () => checkUpdate(true));
     $('settings-offline-toggle')?.addEventListener('click', () => setOfflineMode(!(state.network && state.network.offline_mode)));
 
     $('settings-autofix-toggle')?.addEventListener('click', async () => {
@@ -4515,6 +4576,8 @@
 
       ingestState(fullState, false);
       startEventPolling();
+      setTimeout(checkUpdate, 3000);  // Not in the way of the first screen
+      setInterval(checkUpdate, 3600000);
       if (qGame && state.games.some((g) => g.slug === qGame)) {
         selectGame(qGame);
       } else if (state.selectedSlug) {

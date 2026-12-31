@@ -3,7 +3,7 @@
 ; Visual C++ 2015-2022 x64 Runtime, and .NET Framework 4.8) during installation.
 
 #define MyAppName "AT Launcher"
-#define MyAppVersion "0.3.0-beta"
+#define MyAppVersion "1.0.0"
 #define MyAppPublisher "AT Launcher Contributors"
 #define MyAppURL "https://github.com/atpotatoe/at-launcher"
 #define MyAppExeName "ATLauncher.exe"

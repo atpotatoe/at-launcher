@@ -1,26 +1,21 @@
 <div align="center">
 
-<img src="assets/github-hero.svg" alt="AT Launcher v0.3.0-beta" width="100%" />
+<img src="assets/github-hero.svg" alt="AT Launcher v1.0.0" width="100%" />
 
 <br />
 
 What is **AT Launcher**? It's a fast, open-source mod manager and desktop game launcher for **Linux** and **Windows** — built for **Thunderstore**, **Nexus Mods**, **BepInEx**, **MelonLoader**, and **r2modman (`.r2z`)** profiles, with automatic cover artwork and zero telemetry.  
-Now in beta, so expect a few rough edges and feel free to report any bugs!
+Version 1.0 is out! Found a bug? Open an issue.
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v0.3.0--beta-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.0-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%2010%2F11-22c55e?style=flat-square&labelColor=1c1b1b)](#how-to-install)
 [![Profiles](https://img.shields.io/badge/profiles-r2modman%20(.r2z)-dbb8ff?style=flat-square&labelColor=1c1b1b)](#some-preview)
 [![Languages](https://img.shields.io/badge/languages-EN%20%7C%20ES%20%7C%20PT%20%7C%20FR%20%7C%20DE%20%7C%20JA-38bdf8?style=flat-square&labelColor=1c1b1b)](#highlights)
 [![License](https://img.shields.io/badge/license-MIT-adabaa?style=flat-square&labelColor=1c1b1b)](LICENSE)
 
 </div>
-
----
-
-> [!WARNING]
-> **AT Launcher is currently in beta (`v0.3.0-beta`).** Core modding, profile sharing, Nexus Mods, and Proton / Doorstop injection are ready for daily use, and opening an issue when something breaks helps a lot.
 
 ---
 
@@ -33,27 +28,27 @@ Now in beta, so expect a few rough edges and feel free to report any bugs!
 
 | Build | Use it when |
 | :--- | :--- |
-| **`ATLauncher-Setup-v0.3.0-beta-Windows-x64.exe`** | **Windows 10 / 11 (Recommended).** Standard Windows Setup Wizard: checks and auto-installs missing Microsoft runtimes (WebView2, VC++ x64, .NET 4.8), creates Start Menu/Desktop shortcuts, registers `ror2mm://`, and adds a clean Windows Uninstaller. |
-| **`ATLauncher-v0.3.0-beta-Windows-Portable-x64.zip`** | **Windows 10 / 11 Portable.** Extract anywhere and run `ATLauncher.exe` with no installation or Python required. |
-| **`at-launcher_0.3.0-beta_all.deb`** | **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin.** Installs native GTK window dependencies and desktop shortcuts automatically. |
-| **`ATLauncher-v0.3.0-beta-Linux.tar.gz`** | **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS.** User-local install (`~/.local`), no root needed. |
+| **`ATLauncher-Setup-v1.0.0-Windows-x64.exe`** | **Windows 10 / 11 (Recommended).** Standard Windows Setup Wizard: checks and auto-installs missing Microsoft runtimes (WebView2, VC++ x64, .NET 4.8), creates Start Menu/Desktop shortcuts, registers `ror2mm://`, and adds a clean Windows Uninstaller. |
+| **`ATLauncher-v1.0.0-Windows-Portable-x64.zip`** | **Windows 10 / 11 Portable.** Extract anywhere and run `ATLauncher.exe` with no installation or Python required. |
+| **`at-launcher_1.0.0_all.deb`** | **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin.** Installs native GTK window dependencies and desktop shortcuts automatically. |
+| **`ATLauncher-v1.0.0-Linux.tar.gz`** | **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS.** User-local install (`~/.local`), no root needed. |
 
 3. Run the installer for your platform:
    - **Windows 10 / 11 Setup Wizard (`.exe`)**
-     - Double-click **`ATLauncher-Setup-v0.3.0-beta-Windows-x64.exe`** and follow the setup wizard (no Administrator password required for per-user install).
+     - Double-click **`ATLauncher-Setup-v1.0.0-Windows-x64.exe`** and follow the setup wizard (no Administrator password required for per-user install).
    - **Debian / Ubuntu (`.deb`)**
      ```bash
-     sudo apt install ./at-launcher_0.3.0-beta_all.deb
+     sudo apt install ./at-launcher_1.0.0_all.deb
      ```
    - **Universal Linux (`.tar.gz`)**
      ```bash
-     tar -xzf ATLauncher-v0.3.0-beta-Linux.tar.gz
-     cd ATLauncher-v0.3.0-beta-Linux
+     tar -xzf ATLauncher-v1.0.0-Linux.tar.gz
+     cd ATLauncher-v1.0.0-Linux
      ./install_linux.sh
      ```
 4. Open **AT Launcher**. Your installed Steam library is detected automatically, and you can add any standalone or portable local executable using **+ Add game**.
 
-Updating works the same way: run the new installer over the old one and all of your mod profiles, `.cfg` settings, and custom covers stay untouched.
+AT Launcher tells you when a new version is out, and **Update** installs it (portable and source copies get a link to the download). You can also run the new installer over the old one. Either way, all of your mod profiles, `.cfg` settings, and custom covers stay untouched.
 
 > [!NOTE]
 > AT Launcher requires no account and works without internet once your mods are installed. Turn on **Offline mode** in Settings to keep it from going online at all. On Linux, Native Steam, Snap Steam, and Flatpak Steam libraries are all supported automatically.
@@ -123,6 +118,6 @@ Or invoke directly from the repository: `python3 -m atlauncher_app.mcp_server`.
 
 ## Security & Legal Notice
 
-- **Local-only & zero telemetry:** AT Launcher runs on your machine, collects no analytics, and binds its internal UI bridge exclusively to `127.0.0.1` with per-session cryptographic token (`X-AT-Token`) and `Origin`/`Host` verification. It only contacts the services you use (Thunderstore, Nexus Mods, GitHub for mod loaders, Steam for cover art); the interface also loads its fonts from Google Fonts. **Offline mode** stops the app's own requests. See [SECURITY.md](SECURITY.md) for details.
+- **Local-only & zero telemetry:** AT Launcher runs on your machine, collects no analytics, and binds its internal UI bridge exclusively to `127.0.0.1` with per-session cryptographic token (`X-AT-Token`) and `Origin`/`Host` verification. It only contacts the services you use (Thunderstore, Nexus Mods, GitHub for mod loaders and new AT Launcher versions, Steam for cover art); the interface also loads its fonts from Google Fonts. **Offline mode** stops the app's own requests. See [SECURITY.md](SECURITY.md) for details.
 - **Nexus Mods:** you connect with your own personal API key, which stays on your computer and is sent only to Nexus Mods. AT Launcher is not yet a registered Nexus Mods application; downloads for non-Premium accounts go through the **Mod Manager Download** button on the Nexus website.
 - **Trademarks & content:** AT Launcher is an independent open-source tool licensed under the [MIT License](LICENSE); third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). It is not affiliated with, endorsed by, or sponsored by Valve Corporation, Steam, Thunderstore, Nexus Mods, the BepInEx or MelonLoader projects, or any game developer or publisher. It is also unrelated to the Minecraft launcher named ATLauncher. This repository distributes **zero** copyrighted game binaries, commercial assets, or DRM circumvention tools — it only manages user-supplied game installations and community mods.

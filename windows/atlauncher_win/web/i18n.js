@@ -1,5 +1,5 @@
 /**
- * AT Launcher — Multi-Language Internationalization Engine (v0.3.0-beta)
+ * AT Launcher — Multi-Language Internationalization Engine (v1.0.0)
  * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
  * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
  */
@@ -7,21 +7,38 @@
   'use strict';
 
   const LANGUAGES = {
-    en: { label: 'English', locale: 'en-US', alphaBadge: 'BETA' },
-    es: { label: 'Español', locale: 'es-ES', alphaBadge: 'BETA' },
-    pt: { label: 'Português', locale: 'pt-BR', alphaBadge: 'BETA' },
-    fr: { label: 'Français', locale: 'fr-FR', alphaBadge: 'BÊTA' },
-    de: { label: 'Deutsch', locale: 'de-DE', alphaBadge: 'BETA' },
-    ja: { label: '日本語', locale: 'ja-JP', alphaBadge: 'ベータ' },
+    en: { label: 'English', locale: 'en-US' },
+    es: { label: 'Español', locale: 'es-ES' },
+    pt: { label: 'Português', locale: 'pt-BR' },
+    fr: { label: 'Français', locale: 'fr-FR' },
+    de: { label: 'Deutsch', locale: 'de-DE' },
+    ja: { label: '日本語', locale: 'ja-JP' },
   };
 
   // Array order per Spanish source phrase: [en, pt, fr, de, ja]
   const TABLE = {
-    // Brand & Beta badge
-    'BETA': ['BETA', 'BETA', 'BÊTA', 'BETA', 'ベータ'],
-    'Versión beta': ['Beta release', 'Versão beta', 'Version bêta', 'Beta-Version', 'ベータ版'],
-    'Versión {v} • Beta': ['Version {v} • Beta', 'Versão {v} • Beta', 'Version {v} • Bêta', 'Version {v} • Beta', 'バージョン {v} • ベータ'],
-    'Versión v0.3.0-beta': ['Version v0.3.0-beta', 'Versão v0.3.0-beta', 'Version v0.3.0-beta', 'Version v0.3.0-beta', 'バージョン v0.3.0-beta'],
+    // Version & app updates
+    "Versión {v}": ["Version {v}", "Versão {v}", "Version {v}", "Version {v}", "バージョン {v}"],
+    "AT Launcher v{v} está instalado. Reinicia para usarlo.": ["AT Launcher v{v} is installed. Restart to use it.", "O AT Launcher v{v} está instalado. Reinicie para usá-lo.", "AT Launcher v{v} est installé. Redémarrez pour l’utiliser.", "AT Launcher v{v} ist installiert. Starte neu, um es zu verwenden.", "AT Launcher v{v} をインストールしました。再起動すると使えます。"],
+    "Hay una nueva versión de AT Launcher: v{v} (tienes la v{current}).": ["A new version of AT Launcher is out: v{v} (you have v{current}).", "Há uma nova versão do AT Launcher: v{v} (você tem a v{current}).", "Une nouvelle version d’AT Launcher est disponible : v{v} (vous avez la v{current}).", "Eine neue Version von AT Launcher ist da: v{v} (du hast v{current}).", "AT Launcher の新しいバージョン v{v} があります(現在 v{current})。"],
+    "Reiniciar ahora": ["Restart now", "Reiniciar agora", "Redémarrer", "Jetzt neu starten", "今すぐ再起動"],
+    "Descargar": ["Download", "Baixar", "Télécharger", "Herunterladen", "ダウンロード"],
+    "Novedades": ["What’s new", "Novidades", "Nouveautés", "Neuigkeiten", "更新内容"],
+    "Más tarde": ["Later", "Mais tarde", "Plus tard", "Später", "後で"],
+    "Actualizaciones": ["Updates", "Atualizações", "Mises à jour", "Updates", "アップデート"],
+    "Buscar actualizaciones": ["Check for updates", "Buscar atualizações", "Rechercher des mises à jour", "Nach Updates suchen", "アップデートを確認"],
+    "Desactiva el modo sin conexión para buscar actualizaciones.": ["Turn off offline mode to check for updates.", "Desative o modo offline para buscar atualizações.", "Désactivez le mode hors ligne pour rechercher des mises à jour.", "Schalte den Offline-Modus aus, um nach Updates zu suchen.", "アップデートを確認するにはオフラインモードをオフにしてください。"],
+    "Ya tienes la última versión.": ["You already have the latest version.", "Você já tem a versão mais recente.", "Vous avez déjà la dernière version.", "Du hast bereits die neueste Version.", "すでに最新バージョンです。"],
+    "Actualizando AT Launcher...": ["Updating AT Launcher...", "Atualizando o AT Launcher...", "Mise à jour d’AT Launcher...", "AT Launcher wird aktualisiert...", "AT Launcher を更新中..."],
+    "Descargando AT Launcher v{v}...": ["Downloading AT Launcher v{v}...", "Baixando o AT Launcher v{v}...", "Téléchargement d’AT Launcher v{v}...", "AT Launcher v{v} wird heruntergeladen...", "AT Launcher v{v} をダウンロード中..."],
+    "Instalando AT Launcher v{v}...": ["Installing AT Launcher v{v}...", "Instalando o AT Launcher v{v}...", "Installation d’AT Launcher v{v}...", "AT Launcher v{v} wird installiert...", "AT Launcher v{v} をインストール中..."],
+    "Se abrirá el instalador y AT Launcher se cerrará.": ["The installer will open and AT Launcher will close.", "O instalador será aberto e o AT Launcher será fechado.", "L’installateur va s’ouvrir et AT Launcher va se fermer.", "Das Installationsprogramm öffnet sich und AT Launcher wird geschlossen.", "インストーラーが開き、AT Launcher は終了します。"],
+    "No se pudo comprobar si hay actualizaciones.": ["Couldn’t check for updates.", "Não foi possível buscar atualizações.", "Impossible de rechercher des mises à jour.", "Suche nach Updates fehlgeschlagen.", "アップデートを確認できませんでした。"],
+    "No hay ninguna actualización que instalar.": ["There is no update to install.", "Não há nenhuma atualização para instalar.", "Aucune mise à jour à installer.", "Es gibt kein Update zu installieren.", "インストールするアップデートはありません。"],
+    "Ya se está instalando la actualización.": ["The update is already being installed.", "A atualização já está sendo instalada.", "La mise à jour est déjà en cours d’installation.", "Das Update wird bereits installiert.", "アップデートはすでにインストール中です。"],
+    "La descarga llegó dañada, así que no se instaló. Inténtalo de nuevo.": ["The download arrived damaged, so it wasn’t installed. Try again.", "O download chegou corrompido e não foi instalado. Tente de novo.", "Le téléchargement est endommagé et n’a pas été installé. Réessayez.", "Der Download war beschädigt und wurde nicht installiert. Versuche es erneut.", "ダウンロードが破損していたため、インストールしませんでした。もう一度お試しください。"],
+    "Actualización cancelada: hace falta la contraseña del sistema.": ["Update cancelled: your system password is needed.", "Atualização cancelada: é necessária a senha do sistema.", "Mise à jour annulée : le mot de passe du système est nécessaire.", "Update abgebrochen: Das Systempasswort wird benötigt.", "アップデートを中止しました。システムのパスワードが必要です。"],
+    "El archivo de actualización no es válido.": ["The update file isn’t valid.", "O arquivo de atualização não é válido.", "Le fichier de mise à jour n’est pas valide.", "Die Update-Datei ist ungültig.", "アップデートファイルが無効です。"],
 
     // Left Navigation Rail
     'Navegación principal': ['Main navigation', 'Navegação principal', 'Navigation principale', 'Hauptnavigation', 'メインナビゲーション'],

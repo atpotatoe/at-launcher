@@ -185,6 +185,7 @@ def run_desktop_app(
     win = ATLauncherDesktopWindow(target_url, ctx.storage.settings.theme_tone)
     window_ref[0] = win
     win.connect("destroy", lambda *_: Gtk.main_quit())
+    ctx.updater.quit_app = lambda: GLib.idle_add(win.destroy)
     win.show_all()
 
     try:

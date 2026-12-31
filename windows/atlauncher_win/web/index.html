@@ -144,13 +144,28 @@
         <button id="open-info-btn" type="button" aria-haspopup="dialog" title="Información" class="sb-item text-dark-on-surface-variant">
           <span class="material-symbols-outlined" aria-hidden="true">info</span>
           <span class="sb-label flex-1 truncate" data-i18n="nav_info">Información</span>
-          <span id="rail-version-label" class="sb-label sb-count !bg-transparent">v0.3.0-beta</span>
+          <span id="rail-version-label" class="sb-label sb-count !bg-transparent">v1.0.0</span>
         </button>
       </div>
     </aside>
 
     <!-- ==================== MAIN WORKSPACE ==================== -->
     <main class="flex-1 min-w-0 flex flex-col">
+
+      <!-- New Version Banner -->
+      <div id="update-banner" hidden role="status" class="mx-gutter-xl mt-gutter-md px-4 py-2.5 rounded-md bg-dark-surface-container-high border border-accent/40 flex flex-wrap items-center gap-3">
+        <span class="material-symbols-outlined text-accent" aria-hidden="true">system_update_alt</span>
+        <span id="update-banner-text" data-no-i18n class="flex-1 min-w-0 font-body text-body-md text-dark-on-surface"></span>
+        <a id="update-notes-link" href="https://github.com/atpotatoe/at-launcher/releases/latest" target="_blank" rel="noopener" class="at-btn-secondary !h-8">
+          <span>Novedades</span>
+        </a>
+        <button id="update-later-btn" type="button" class="at-btn-secondary !h-8">
+          <span>Más tarde</span>
+        </button>
+        <button id="update-install-btn" type="button" class="at-btn-primary !h-8">
+          <span id="update-install-label" data-no-i18n>Actualizar</span>
+        </button>
+      </div>
 
       <!-- Offline / No Internet Banner -->
       <div id="network-banner" hidden role="status" class="mx-gutter-xl mt-gutter-md px-4 py-2.5 rounded-md bg-dark-surface-container-high border border-warning/40 flex flex-wrap items-center gap-3">
@@ -1884,9 +1899,8 @@
             <div class="flex flex-col">
               <div class="flex items-center gap-2">
                 <span class="font-title text-title-md text-dark-on-surface">AT Launcher</span>
-                <span class="at-badge bg-dark-surface-container-lowest border-dark-outline-variant text-dark-primary">BETA</span>
               </div>
-              <span id="info-version-text" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Versión v0.3.0-beta</span>
+              <span id="info-version-text" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">Versión v1.0.0</span>
             </div>
           </div>
           <span class="font-mono text-mono-sm text-dark-on-surface-variant">MIT • Local</span>
@@ -1909,6 +1923,16 @@
             <span class="font-body text-body-md text-dark-on-surface-variant">Servidor IA</span>
             <span class="font-mono text-mono-sm text-dark-primary">MCP JSON-RPC 2.0 (stdio)</span>
           </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-dark-on-surface-variant" aria-hidden="true">system_update_alt</span>
+            <span class="font-body text-body-md text-dark-on-surface">Actualizaciones</span>
+          </div>
+          <button id="info-update-btn" type="button" class="at-btn-secondary">
+            <span>Buscar actualizaciones</span>
+          </button>
         </div>
 
         <div class="flex items-center justify-between gap-3 pt-1">

@@ -113,7 +113,7 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 st = requests.get(f"{base_url}/api/state", timeout=5).json()
                 self.assertEqual(st["system"]["platform"], "windows")
                 self.assertEqual(st["system"]["version"], __version__)
-                self.assertEqual(__version__, "0.3.0-beta")
+                self.assertEqual(__version__, "1.0.0")
 
                 r_i18n = requests.get(f"{base_url}/i18n.js", timeout=5)
                 self.assertEqual(r_i18n.status_code, 200)
@@ -517,6 +517,12 @@ class ATLauncherWindowsTests(unittest.TestCase):
                 self.assertTrue(json.loads((tmp / "cfg" / "settings.json").read_text(encoding="utf-8"))["offline_mode"])
                 r = requests.post(f"{base_url}/api/network/check", headers=headers, json={}, timeout=30)
                 self.assertFalse(r.json()["network"]["online"])
+
+                # Updates: not looked for in offline mode, and there's nothing to install
+                r = requests.get(f"{base_url}/api/update?force=1", headers=headers, timeout=30)
+                self.assertEqual((r.status_code, r.json()["available"], r.json()["offline"]), (200, False, True))
+                r = requests.post(f"{base_url}/api/update/install", headers=headers, json={}, timeout=30)
+                self.assertEqual((r.status_code, r.json()["error"]), (500, "No hay ninguna actualización que instalar."))
 
                 r = requests.get(f"{base_url}/api/thunderstore/packages?game=valheim", headers=headers, timeout=30)
                 self.assertEqual((r.status_code, r.json()["offline"], r.json()["error"]), (503, True, OFFLINE_MESSAGE))
