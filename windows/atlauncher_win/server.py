@@ -40,6 +40,7 @@ from atlauncher_shared.network import NetworkState, friendly_error, guard_sessio
 from atlauncher_shared.loaders import get_loader, loader_choices, loader_for_package, normalize_loader_id, other_loader_name
 from atlauncher_shared.loaders.folder import ModFolderLoader
 from atlauncher_shared.logs import log_candidates, read_log
+from atlauncher_shared.package_store import PackageIndex, find_package
 from atlauncher_shared.programs import NotAModError
 from atlauncher_shared.routes import ONLINE_DETAIL, ONLINE_INSTALL, ONLINE_LIST, describe_sources, thunderstore_route_alias
 from atlauncher_shared.service import OnlineModsService, handle_online_get, handle_online_install, prepare_modded_launch
@@ -729,31 +730,13 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 per_page = max(10, min(100, int(q("per_page", "25") or 25)))
                 prof = ctx.storage.get_active_profile(game.slug)
                 installed = {m.full_name.lower(): m for m in ctx.storage.load_installed_mods(game.slug, prof)}
-                cats: set[str] = set()
-                filtered = []
-                for p in pkgs:
-                    cats.update(p.categories)
-                    if (p.is_deprecated and not inc_dep) or (p.has_nsfw_content and not inc_nsfw):
-                        continue
-                    if category != "all" and not any(c.lower() == category.lower() for c in p.categories):
-                        continue
-                    if search_q and search_q not in f"{p.name} {p.owner} {p.description}".lower():
-                        continue
-                    filtered.append(p)
-                if sort_by == "rating":
-                    filtered.sort(key=lambda x: (x.is_pinned, x.rating_score, x.total_downloads), reverse=True)
-                elif sort_by == "name":
-                    filtered.sort(key=lambda x: (not x.is_pinned, x.name.lower()))
-                elif sort_by == "updated":
-                    filtered.sort(key=lambda x: (x.is_pinned, x.date_updated), reverse=True)
-                else:
-                    filtered.sort(key=lambda x: (x.is_pinned, x.total_downloads), reverse=True)
-                total = len(filtered)
-                total_pages = max(1, (total + per_page - 1) // per_page)
-                page = min(page, total_pages)
+                assert isinstance(pkgs, PackageIndex)  # The game has a Thunderstore community
+                found = pkgs.page(search=search_q, category=category, sort=sort_by, deprecated=inc_dep, nsfw=inc_nsfw,
+                                  page=page, per_page=per_page)
+                total, page, total_pages = found.total, found.page, found.total_pages
                 start = (page - 1) * per_page
                 items = []
-                for p in filtered[start:start + per_page]:
+                for p in found.items:
                     inst = installed.get(p.full_name.lower())
                     items.append({
                         "full_name": p.full_name, "name": p.name, "owner": p.owner, "version": p.latest.version_number,
@@ -766,7 +749,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                     })
                 return self._json({
                     "has_thunderstore": True, "thunderstore_slug": game.effective_ts_slug, "packages": items,
-                    "categories": sorted(cats), "total": total, "total_catalog": len(pkgs), "page": page,
+                    "categories": pkgs.categories, "total": total, "total_catalog": len(pkgs), "page": page,
                     "per_page": per_page, "start_index": start + 1 if total else 0,
                     "end_index": min(start + per_page, total), "total_pages": total_pages,
                     "saved_at": ctx.ts_client.saved_list_at.get(game.effective_ts_slug),  # Set: a saved copy
@@ -777,8 +760,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 game = ctx.get_game(q("game"))
                 if not game or not game.has_thunderstore:
                     return self._json({"error": "Comunidad no disponible"}, 404)
-                fname = q("full_name").lower()
-                pkg = next((p for p in ctx.ts_client.get_packages(game) if p.full_name.lower() == fname), None)
+                pkg = find_package(ctx.ts_client.get_packages(game), q("full_name"))
                 if not pkg:
                     return self._json({"error": "Mod no encontrado"}, 404)
                 return self._json({
@@ -1147,7 +1129,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 ctx.set_progress(True, f"Preparando instalación de {s('full_name')}...")
                 try:
                     pkgs = ctx.ts_client.get_packages(game)
-                    pkg = next((p for p in pkgs if p.full_name.lower() == s("full_name").lower()), None)
+                    pkg = find_package(pkgs, s("full_name"))
                     if not pkg:
                         return self._json({"error": f"No se encontró {s('full_name')} en Thunderstore."}, 404)
                     ver = next((v for v in pkg.versions if v.version_number == s("version")), pkg.latest)
@@ -1172,10 +1154,9 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                         return self._json({"ok": True, "updated_count": count, **report})
                     pkgs = ctx.ts_client.get_packages(game)
                     avail = ctx.installer.find_available_updates(ctx.storage.load_installed_mods(game.slug, prof), pkgs)
-                    by_full = {p.full_name.lower(): p for p in pkgs}
                     items = [(k, v) for k, v in avail.items() if not targets or k.lower() in targets]
                     for i, (fname, ver) in enumerate(items, 1):
-                        pkg = by_full.get(fname.lower())
+                        pkg = find_package(pkgs, fname)
                         if not pkg:
                             continue
                         ctx.set_progress(True, f"[{i}/{len(items)}] Actualizando {pkg.name} → v{ver.version_number}...")
@@ -1388,7 +1369,7 @@ class ATLauncherRequestHandler(BaseHTTPRequestHandler):
                 ctx.set_progress(True, f"Instalando {full_name} v{ver_num}...")
                 try:
                     pkgs = ctx.ts_client.get_packages(game)
-                    pkg = next((p for p in pkgs if p.full_name.lower() == full_name.lower()), None)
+                    pkg = find_package(pkgs, full_name)
                     if not pkg:
                         return self._json({"error": f"El mod {full_name} no pertenece a {game.name}."}, 404)
                     ver = next((v for v in pkg.versions if v.version_number == ver_num), pkg.latest)

@@ -6,12 +6,15 @@ import base64
 import hashlib
 import json
 import re
+import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Optional, Union
 
 import requests
+
+from atlauncher_shared.package_store import READ_CHUNK, BadListError, PackageIndex, PackageStore
 
 from .. import __version__
 from ..games_catalog import slugify
@@ -26,6 +29,9 @@ COMMUNITIES_URL = "https://thunderstore.io/api/experimental/community/"
 
 # Without internet a saved list is shown; its download is tried again at most this often (seconds)
 SAVED_LIST_RETRY_S = 60
+
+# A game's mod list: on disk, or a plain list. Look mods up with `find_package()`
+Packages = Union[PackageIndex[ThunderstorePackage], list[ThunderstorePackage]]
 
 
 def _parse_package(raw: dict) -> Optional[ThunderstorePackage]:
@@ -75,7 +81,8 @@ class ThunderstoreClient:
         self.storage = storage
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": USER_AGENT})
-        self._mem_cache: dict[str, list[ThunderstorePackage]] = {}
+        self.store: PackageStore[ThunderstorePackage] = PackageStore(lambda: self.storage.packages_cache_dir, _parse_package)
+        self._mem_cache: dict[str, PackageIndex[ThunderstorePackage]] = {}  # Lists in use; the mods stay on disk
         # Lists served from the disk copy because the download failed (no internet): when that copy was saved
         self.saved_list_at: dict[str, float] = {}
         self._saved_retry_at: dict[str, float] = {}  # A saved list is kept; the download is tried again after this
@@ -86,91 +93,76 @@ class ThunderstoreClient:
         ts_slug = game.effective_ts_slug
         if not ts_slug:
             return 0
-        if ts_slug in self._mem_cache:
-            return len(self._mem_cache[ts_slug])
-        cache_file = self.storage.packages_cache_dir / f"{ts_slug}.json"
-        if cache_file.is_file():
-            try:
-                raw = json.loads(cache_file.read_text(encoding="utf-8"))
-                if isinstance(raw, list):
-                    return len(raw)
-            except Exception:
-                pass
-        return None
+        index = self._mem_cache.get(ts_slug)
+        if index is None:
+            index = self.store.open_saved(ts_slug, wait=False)
+        return len(index) if index is not None and index.usable else None
 
     def get_packages(
         self,
         game: GameDef,
         force_refresh: bool = False,
         progress_cb: Optional[Callable[[str], None]] = None,
-    ) -> list[ThunderstorePackage]:
+    ) -> Packages:
+        """The game's mod list. It stays on disk: use `find_package()` or `.page()` to load mods from it."""
         ts_slug = game.effective_ts_slug
         if not ts_slug:
             return []
+        if not force_refresh and (index := self._opened(ts_slug)) is not None:
+            return index
+        before = self._mem_cache.get(ts_slug)
+        with self.store.import_lock(ts_slug):
+            # Another request may have fetched it while this one waited
+            index = self._opened(ts_slug)
+            if index is not None and (not force_refresh or index is not before):
+                return index
+            return self._fetch_packages(game, ts_slug, force_refresh, progress_cb)
 
-        if not force_refresh and ts_slug in self._mem_cache:
-            if ts_slug not in self.saved_list_at or time.time() < self._saved_retry_at.get(ts_slug, 0):
-                return self._mem_cache[ts_slug]
-
-        cache_file = self.storage.packages_cache_dir / f"{ts_slug}.json"
-        ttl_sec = max(1, self.storage.settings.cache_ttl_minutes) * 60
-
-        raw_list: Optional[list[dict]] = None
-        if not force_refresh and cache_file.is_file():
-            age = time.time() - cache_file.stat().st_mtime
-            if age < ttl_sec:
-                try:
-                    raw_list = json.loads(cache_file.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    raw_list = None
-
-        if raw_list is None:
-            if progress_cb:
-                progress_cb(f"Descargando catálogo de {game.name} desde Thunderstore...")
-            try:
-                resp = self.session.get(game.api_url(), timeout=35)
-                resp.raise_for_status()
-                raw_list = resp.json()
-            except requests.RequestException:
-                # No internet (or offline mode): the saved copy, however old, beats no list at all
-                self._saved_retry_at[ts_slug] = time.time() + SAVED_LIST_RETRY_S
-                if ts_slug in self.saved_list_at and ts_slug in self._mem_cache:
-                    return self._mem_cache[ts_slug]
-                saved = self._read_saved_list(cache_file)
-                if saved is None:
-                    raise
-                self.saved_list_at[ts_slug] = cache_file.stat().st_mtime
-                pkgs = [p for p in (_parse_package(i) for i in saved if isinstance(i, dict)) if p]
-                self._mem_cache[ts_slug] = pkgs  # Pages and searches use it; "Reintentar" asks for a fresh list
-                return pkgs
-            self.saved_list_at.pop(ts_slug, None)
-            self._saved_retry_at.pop(ts_slug, None)
-            try:
-                cache_file.parent.mkdir(parents=True, exist_ok=True)
-                cache_file.write_text(
-                    json.dumps(raw_list, separators=(",", ":")),
-                    encoding="utf-8",
-                )
-            except OSError:
-                pass
-
-        pkgs: list[ThunderstorePackage] = []
-        for item in raw_list:
-            if isinstance(item, dict):
-                parsed = _parse_package(item)
-                if parsed:
-                    pkgs.append(parsed)
-
-        self._mem_cache[ts_slug] = pkgs
-        return pkgs
-
-    @staticmethod
-    def _read_saved_list(cache_file: Path) -> Optional[list]:
-        try:
-            data = json.loads(cache_file.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+    def _opened(self, ts_slug: str) -> Optional[PackageIndex[ThunderstorePackage]]:
+        """The list already in use since the app started, unless it's a saved copy whose download is due a new try."""
+        index = self._mem_cache.get(ts_slug)
+        if index is None or not index.usable:
             return None
-        return data if isinstance(data, list) else None
+        if ts_slug in self.saved_list_at and time.time() >= self._saved_retry_at.get(ts_slug, 0):
+            return None
+        return index
+
+    def _fetch_packages(
+        self, game: GameDef, ts_slug: str, force_refresh: bool, progress_cb: Optional[Callable[[str], None]]
+    ) -> PackageIndex[ThunderstorePackage]:
+        ttl_sec = max(1, self.storage.settings.cache_ttl_minutes) * 60
+        saved_at = self.store.saved_at(ts_slug)
+        if not force_refresh and saved_at is not None and time.time() - saved_at < ttl_sec:
+            index = self.store.open_saved(ts_slug)
+            if index is not None:
+                self._mem_cache[ts_slug] = index
+                return index
+
+        if progress_cb:
+            progress_cb(f"Descargando catálogo de {game.name} desde Thunderstore...")
+        try:
+            with self.session.get(game.api_url(), timeout=35, stream=True) as resp:
+                resp.raise_for_status()
+                index = self.store.save(ts_slug, resp.iter_content(READ_CHUNK))
+        except (OSError, BadListError, sqlite3.Error):  # requests' errors are OSErrors
+            # No internet (or offline mode, a download cut short, a full disk): the saved copy, however old, beats no list at all
+            self._saved_retry_at[ts_slug] = time.time() + SAVED_LIST_RETRY_S
+            in_use = self._mem_cache.get(ts_slug)
+            if ts_slug in self.saved_list_at and in_use is not None and in_use.usable:
+                return in_use
+            saved = self._read_saved_list(ts_slug)
+            if saved is None:
+                raise
+            self.saved_list_at[ts_slug] = saved.fetched_at
+            self._mem_cache[ts_slug] = saved  # Pages and searches use it; "Reintentar" asks for a fresh list
+            return saved
+        self.saved_list_at.pop(ts_slug, None)
+        self._saved_retry_at.pop(ts_slug, None)
+        self._mem_cache[ts_slug] = index
+        return index
+
+    def _read_saved_list(self, ts_slug: str) -> Optional[PackageIndex[ThunderstorePackage]]:
+        return self.store.open_saved(ts_slug)
 
     def download_package_zip(
         self,
@@ -355,7 +347,7 @@ class ThunderstoreClient:
 
         # 1. Check local package cache or existing Thunderstore mods in profile (works 100% offline!)
         for cand in candidates:
-            if (self.storage.packages_cache_dir / f"{cand}.json").is_file():
+            if self.store.has(cand):
                 return {"identifier": cand, "name": name or cand}
             prof_mods = self.storage.profiles_root / cand / "Default" / "mods.json"
             if prof_mods.is_file():

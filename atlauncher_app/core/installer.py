@@ -18,12 +18,13 @@ from atlauncher_shared.loaders import get_loader, other_loader_name
 from atlauncher_shared.loaders.base import METADATA_FILES, is_safe_relpath  # noqa: F401  (METADATA_FILES re-exported)
 from atlauncher_shared.loaders.bepinex import detect_bepinex_pack, resolve_bepinex_destination
 from atlauncher_shared.loaders.lovely import set_mod_ignored as set_lovely_mod_ignored
+from atlauncher_shared.package_store import find_package
 from atlauncher_shared.programs import NotAModError, check_is_mod, is_installer_file
 
 from ..models import GameDef, InstalledMod, PackageVersion, ThunderstorePackage
 from .launcher import configure_bepinex_console
 from .storage import StorageManager
-from .thunderstore import ThunderstoreClient
+from .thunderstore import Packages, ThunderstoreClient
 
 ROR2MM_URI_RE = re.compile(
     r"^ror2mm://v1/install/thunderstore\.io/([^/]+)/([^/]+)/([^/]+)/?$",
@@ -64,7 +65,7 @@ class ModInstaller:
         game: GameDef,
         profile_name: str,
         pkg: ThunderstorePackage,
-        packages_index: list[ThunderstorePackage],
+        packages_index: Packages,
         version: Optional[PackageVersion] = None,
         install_dependencies: bool = True,
         exact_dep_versions: bool = False,
@@ -77,7 +78,6 @@ class ModInstaller:
         visited.add(pkg.full_name.lower())
 
         target_ver = version or pkg.latest
-        by_full = {p.full_name.lower(): p for p in packages_index}
 
         if install_dependencies and target_ver.dependencies:
             current_mods = {
@@ -89,7 +89,7 @@ class ModInstaller:
                 dep_key = dep_full.lower()
                 if dep_key in visited:
                     continue
-                dep_pkg = by_full.get(dep_key)
+                dep_pkg = find_package(packages_index, dep_full)
                 if not dep_pkg:
                     if progress_cb:
                         progress_cb(f"Aviso: dependencia no encontrada: {dep_str}")
@@ -263,7 +263,7 @@ class ModInstaller:
         left: list[str] = []
         if not get_loader(loader_id).adopts_other_layouts:
             return moved, left  # DLL mods built for another loader can't be moved: they keep their "won't load" mark
-        index: Optional[list[ThunderstorePackage]] = None
+        index: Optional[Packages] = None
         for profile in self.storage.list_profiles(game.slug):
             for mod in list(self.storage.load_installed_mods(game.slug, profile)):
                 if not other_loader_name(mod.loader, loader_id):
@@ -274,7 +274,7 @@ class ModInstaller:
                     if not zip_path.is_file() and mod.effective_source == "thunderstore":
                         if index is None:
                             index = self.client.get_packages(game)
-                        pkg = next((p for p in index if p.full_name.lower() == mod.full_name.lower()), None)
+                        pkg = find_package(index, mod.full_name)
                         ver = pkg and next((v for v in pkg.versions if v.version_number == mod.version), pkg.latest)
                         if ver is not None:
                             if progress_cb:
@@ -567,14 +567,13 @@ class ModInstaller:
 
     @staticmethod
     def find_available_updates(
-        installed_mods: list[InstalledMod], packages: list[ThunderstorePackage]
+        installed_mods: list[InstalledMod], packages: Packages
     ) -> dict[str, PackageVersion]:
-        by_full = {p.full_name.lower(): p for p in packages}
         updates: dict[str, PackageVersion] = {}
         for mod in installed_mods:
             if mod.is_local or mod.effective_source != "thunderstore":
                 continue
-            pkg = by_full.get(mod.full_name.lower())
+            pkg = find_package(packages, mod.full_name)
             if not pkg or not pkg.versions:
                 continue
             if pkg.latest.version_tuple > mod.version_tuple:
@@ -617,7 +616,7 @@ class ModInstaller:
         self,
         game: GameDef,
         r2z_bytes: bytes,
-        packages_index: list[ThunderstorePackage],
+        packages_index: Packages,
         target_profile_name: Optional[str] = None,
         progress_cb: Optional[Callable[[str], None]] = None,
     ) -> tuple[str, int, list[str]]:
@@ -643,7 +642,6 @@ class ModInstaller:
             profile_name = self.storage.create_profile(game.slug, final_name)
             pdir = self.storage.profile_dir(game.slug, profile_name)
 
-            by_full = {p.full_name.lower(): p for p in packages_index}
             mod_entries = r2x_data.get("mods") or []
             installed_count = 0
 
@@ -663,7 +661,7 @@ class ModInstaller:
                     )
                 enabled = bool(entry.get("enabled", True))
 
-                pkg = by_full.get(mod_full.lower())
+                pkg = find_package(packages_index, mod_full)
                 if not pkg:
                     warnings.append(f"Mod no encontrado en Thunderstore: {mod_full}")
                     continue
