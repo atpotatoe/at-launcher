@@ -43,6 +43,12 @@ jobs:
       - name: Build Linux & Windows Installer Bundles
         run: bash packaging/build_installers.sh
 
+      - name: Install the .deb and start the app as a normal user
+        run: |
+          sudo dpkg -i --force-depends installers/at-launcher_*_all.deb
+          test -z "$(find /opt/at-launcher ! -readable)"
+          cd / && at-launcher --help
+
       - name: Upload Linux & Cross-Platform Installers Artifact
         uses: actions/upload-artifact@v4
         with:

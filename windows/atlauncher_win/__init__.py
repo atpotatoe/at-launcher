@@ -1,6 +1,6 @@
 """AT Launcher — Windows Mod Manager & Game Launcher."""
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 
 def _ensure_shared_package_importable() -> None:

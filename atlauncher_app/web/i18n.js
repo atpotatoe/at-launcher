@@ -1,5 +1,5 @@
 /**
- * AT Launcher — Multi-Language Internationalization Engine (v1.0.0)
+ * AT Launcher — Multi-Language Internationalization Engine (v1.0.1)
  * Supports: English (en), Español (es), Português (pt), Français (fr), Deutsch (de), 日本語 (ja).
  * Translates both static DOM text/placeholders/tooltips and dynamic JS renders in real time.
  */

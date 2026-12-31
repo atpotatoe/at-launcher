@@ -86,7 +86,13 @@ exit 0
 EOF
 chmod 0755 "${DEB_ROOT}/DEBIAN/postinst"
 
+# The files become root's: one that only its owner could read here (mode 600) would keep the app from starting
+chmod -R u=rwX,go=rX "${DEB_ROOT}"
 dpkg-deb --root-owner-group --build "${DEB_ROOT}" "${OUT_DIR}/at-launcher_${VERSION}_all.deb" >/dev/null
+if dpkg-deb -c "${OUT_DIR}/at-launcher_${VERSION}_all.deb" | awk '$1 !~ /^l/ && $1 !~ /^.......r/ {bad = 1; print "Not readable by users: " $NF} END {exit !bad}'; then
+  echo "[ERROR] The .deb has files that users can't read" >&2
+  exit 1
+fi
 
 # ==============================================================================
 # 2. Universal Linux Tarball (.tar.gz)
@@ -110,6 +116,7 @@ cp -f \
   "${LIN_STAGE}/"
 chmod +x "${LIN_STAGE}/at-launcher" "${LIN_STAGE}/at-launcher-mcp" "${LIN_STAGE}/install_linux.sh" "${LIN_STAGE}/uninstall_linux.sh" "${LIN_STAGE}/install_desktop.sh"
 
+chmod -R u=rwX,go=rX "${LIN_STAGE}"
 tar -C "${WORK_DIR}" -czf "${OUT_DIR}/ATLauncher-v${VERSION}-Linux.tar.gz" "ATLauncher-v${VERSION}-Linux"
 
 # ==============================================================================

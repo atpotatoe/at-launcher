@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/github-hero.svg" alt="AT Launcher v1.0.0" width="100%" />
+<img src="assets/github-hero.svg" alt="AT Launcher v1.0.1" width="100%" />
 
 <br />
 
@@ -9,7 +9,7 @@ Version 1.0 is out! Found a bug? Open an issue.
 
 <br />
 
-[![Release](https://img.shields.io/badge/release-v1.0.0-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
+[![Release](https://img.shields.io/badge/release-v1.0.1-965fd4?style=flat-square&labelColor=1c1b1b)](https://github.com/atpotatoe/at-launcher/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%2010%2F11-22c55e?style=flat-square&labelColor=1c1b1b)](#how-to-install)
 [![Profiles](https://img.shields.io/badge/profiles-r2modman%20(.r2z)-dbb8ff?style=flat-square&labelColor=1c1b1b)](#some-preview)
 [![Languages](https://img.shields.io/badge/languages-EN%20%7C%20ES%20%7C%20PT%20%7C%20FR%20%7C%20DE%20%7C%20JA-38bdf8?style=flat-square&labelColor=1c1b1b)](#highlights)
@@ -28,22 +28,22 @@ Version 1.0 is out! Found a bug? Open an issue.
 
 | Build | Use it when |
 | :--- | :--- |
-| **`ATLauncher-Setup-v1.0.0-Windows-x64.exe`** | **Windows 10 / 11 (Recommended).** Standard Windows Setup Wizard: checks and auto-installs missing Microsoft runtimes (WebView2, VC++ x64, .NET 4.8), creates Start Menu/Desktop shortcuts, registers `ror2mm://`, and adds a clean Windows Uninstaller. |
-| **`ATLauncher-v1.0.0-Windows-Portable-x64.zip`** | **Windows 10 / 11 Portable.** Extract anywhere and run `ATLauncher.exe` with no installation or Python required. |
-| **`at-launcher_1.0.0_all.deb`** | **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin.** Installs native GTK window dependencies and desktop shortcuts automatically. |
-| **`ATLauncher-v1.0.0-Linux.tar.gz`** | **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS.** User-local install (`~/.local`), no root needed. |
+| **`ATLauncher-Setup-v1.0.1-Windows-x64.exe`** | **Windows 10 / 11 (Recommended).** Standard Windows Setup Wizard: checks and auto-installs missing Microsoft runtimes (WebView2, VC++ x64, .NET 4.8), creates Start Menu/Desktop shortcuts, registers `ror2mm://`, and adds a clean Windows Uninstaller. |
+| **`ATLauncher-v1.0.1-Windows-Portable-x64.zip`** | **Windows 10 / 11 Portable.** Extract anywhere and run `ATLauncher.exe` with no installation or Python required. |
+| **`at-launcher_1.0.1_all.deb`** | **Ubuntu, Debian, Linux Mint, Pop!_OS, or Zorin.** Installs native GTK window dependencies and desktop shortcuts automatically. |
+| **`ATLauncher-v1.0.1-Linux.tar.gz`** | **Fedora, Arch, CachyOS, EndeavourOS, openSUSE, or SteamOS.** User-local install (`~/.local`), no root needed. |
 
 3. Run the installer for your platform:
    - **Windows 10 / 11 Setup Wizard (`.exe`)**
-     - Double-click **`ATLauncher-Setup-v1.0.0-Windows-x64.exe`** and follow the setup wizard (no Administrator password required for per-user install).
+     - Double-click **`ATLauncher-Setup-v1.0.1-Windows-x64.exe`** and follow the setup wizard (no Administrator password required for per-user install).
    - **Debian / Ubuntu (`.deb`)**
      ```bash
-     sudo apt install ./at-launcher_1.0.0_all.deb
+     sudo apt install ./at-launcher_1.0.1_all.deb
      ```
    - **Universal Linux (`.tar.gz`)**
      ```bash
-     tar -xzf ATLauncher-v1.0.0-Linux.tar.gz
-     cd ATLauncher-v1.0.0-Linux
+     tar -xzf ATLauncher-v1.0.1-Linux.tar.gz
+     cd ATLauncher-v1.0.1-Linux
      ./install_linux.sh
      ```
 4. Open **AT Launcher**. Your installed Steam library is detected automatically, and you can add any standalone or portable local executable using **+ Add game**.
